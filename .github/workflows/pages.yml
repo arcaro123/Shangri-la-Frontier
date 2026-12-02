@@ -39,6 +39,8 @@ jobs:
           python patches/native_audio_build.py prepare game
           cp patches/main_web.py game/main.py
           python patches/browser_pointer_build.py prepare game
+          python patches/enemy_ai_build.py game
+          python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
           python -m py_compile game/main.py game/deepcells/browser_audio.py game/deepcells/sound.py
@@ -62,6 +64,12 @@ jobs:
           cd game
           python test_pointer_game.py
           rm test_pointer_game.py
+      - name: Prova la IA i els moviments dels enemics
+        run: |
+          cp patches/test_enemy_motion.py game/test_enemy_motion.py
+          cd game
+          python test_enemy_motion.py
+          rm test_enemy_motion.py
       - name: Prova el mapa, el so i els objectes reals
         run: |
           cd game

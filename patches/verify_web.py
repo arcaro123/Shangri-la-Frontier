@@ -6,7 +6,7 @@ game=Path(sys.argv[1])
 web=game/"build/web"
 apks=list(web.rglob("*.apk"))
 assert apks,"No game archive"
-targets=["deepcells/game.py","deepcells/browser_pointer.py","main.py","deepcells/browser_audio.py","deepcells/entities.py","assets/audio/roll.ogg","assets/native_audio_lengths.json","deepcells/map_art.py","deepcells/sound.py","deepcells/sprites.py",
+targets=["deepcells/enemy_motion.py","deepcells/pixel_enemies.py","deepcells/game.py","deepcells/browser_pointer.py","main.py","deepcells/browser_audio.py","deepcells/entities.py","assets/audio/roll.ogg","assets/native_audio_lengths.json","deepcells/map_art.py","deepcells/sound.py","deepcells/sprites.py",
          "assets/props.png","assets/sanctuary/chronicle.png","assets/sanctuary/settings.png","assets/sanctuary/altar.png"]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("chest_*.png")]
