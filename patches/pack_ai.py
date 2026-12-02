@@ -95,7 +95,9 @@ def motion(e,dt):
     return True
 def go(e,g,tx,ty,speed,dt,force=False):
     room=g.room;dx=tx-e.cx;dy=ty-e.cy
-    if abs(dx)<15 and abs(dy)<30:e.vx=0.;return True
+    if abs(dx)<15 and abs(dy)<30:
+        if force:e.vx=0.
+        return force
     direction=sign(dx)
     safe=e.safe_step(room,direction)
     need=abs(dy)>36 or (not safe and abs(dx)>40)
@@ -121,6 +123,7 @@ def begin_retreat(e,g):
     if mode=="bold" or e.hp>e.max_hp*.30 or getattr(e,"_retreat_used",False):return False
     e._retreat_used=True;e._tactic="retreat";e._tactic_time=0.
     e._retreat_hp=e.hp;e._retreat_style=mode
+    e._retreat_dir=-sign(g.player.cx-e.cx)
     e._rally_target=None;e.cool=max(e.cool,.5)
     if mode=="rally":
         candidates=[o for o in allies(g,e) if o.state in LOCO and o.hp>o.max_hp*.40
@@ -172,7 +175,8 @@ def social(e,g,dt,sees):
             return go(e,g,target.cx,target.cy,145,dt,True)
         if e._retreat_style=="heal" and e.on_ground and distance>=165:
             e._tactic="heal";e._heal_elapsed=0.;e._retreat_hp=e.hp;e.vx=0.;return True
-        away=-sign(p.cx-e.cx)
+        if sees:e._retreat_dir=-sign(p.cx-e.cx)
+        away=e._retreat_dir
         if not sees and distance>=110 and e.on_ground and e._retreat_style=="heal":
             e._tactic="heal";e._heal_elapsed=0.;e._retreat_hp=e.hp;e.vx=0.;return True
         return go(e,g,e.cx+away*170,e.cy,150,dt,True)
@@ -199,8 +203,10 @@ def update(e,g,dt):
     e._pursuit_drop=False
     p=g.player;sees=visible(e,g)
     if sees:
+        first=e.alert_t<=0
         e.last_seen=(p.cx,p.cy)
-        e.alert_t=max(e.alert_t,.6)
+        e.alert_t=max(e.alert_t,3.)
+        if first and hasattr(g,'alert_nearby'):g.alert_nearby(e)
     if not e.flying and social(e,g,dt,sees):return True
     if e.flying:
         # Swoops already in progress may finish; no tracking a hidden player.
