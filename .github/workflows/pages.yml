@@ -40,6 +40,7 @@ jobs:
           cp patches/main_web.py game/main.py
           python patches/browser_pointer_build.py prepare game
           python patches/enemy_ai_build.py game
+          python patches/combat_balance_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -52,8 +53,10 @@ jobs:
           python-version: '3.12'
       - name: Instal·la Pygbag
         run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
-      - name: Redissenya els objectes del joc
-        run: python patches/redesign_props.py game/assets props-preview
+      - name: Redissenya els objectes i les armes del joc
+        run: |
+          python patches/redesign_props.py game/assets props-preview
+          python patches/redesign_weapons.py game props-preview
       - uses: actions/upload-artifact@v4
         with:
           name: object-design-preview
@@ -70,6 +73,9 @@ jobs:
           cd game
           python test_enemy_motion.py
           rm test_enemy_motion.py
+          cp ../patches/test_combat_balance.py test_combat_balance.py
+          python test_combat_balance.py
+          rm test_combat_balance.py
       - name: Prova el mapa, el so i els objectes reals
         run: |
           cd game
