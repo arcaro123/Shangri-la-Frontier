@@ -70,6 +70,8 @@ jobs:
           text = re.sub(r'<title>.*?</title>', '<title>Shangri-La Frontier</title>', text, count=1, flags=re.I|re.S)
           path.write_text(text, encoding='utf-8')
           PY
+      - name: Adapta el joc a pantalla completa
+        run: python patches/fullscreen_web.py game/build/web/index.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
