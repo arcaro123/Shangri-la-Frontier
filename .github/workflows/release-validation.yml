@@ -1,0 +1,133 @@
+name: Validació independent del candidat
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/release-validation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprova els dos arxius
+        run: |
+          echo 'cffef35d09ffafae76d317b315826026336466725633e0a2dce4e123ab919d80  shangri-web-part-1.zip' | sha256sum -c -
+          echo '7a9f97d15aabacfae973d2d0a4bd0afd7e588a60517358d4291f5559b0a4d6d0  shangri-web-part-2.zip' | sha256sum -c -
+          mkdir -p game
+          unzip -q shangri-web-part-1.zip -d game
+          unzip -q shangri-web-part-2.zip -d game
+          test -f game/main.py
+          cp patches/story.py game/deepcells/story.py
+          cp patches/map_art.py game/deepcells/map_art.py
+          cp patches/sound.py game/deepcells/sound.py
+          cp patches/browser_audio.py game/deepcells/browser_audio.py
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python patches/final_music_build.py game
+          python patches/native_audio_build.py prepare game
+          cp patches/main_web.py game/main.py
+          python patches/browser_pointer_build.py prepare game
+          python patches/enemy_ai_build.py game
+          python patches/combat_balance_build.py game
+          python patches/quality_build.py game
+          python patches/performance_build.py game
+          python patches/combat_polish_build.py game
+          python patches/boss_map_build.py game
+          python patches/release_polish_build.py game
+          python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
+          node patches/test_browser_pointer.cjs
+          python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
+          python -m py_compile game/main.py game/deepcells/browser_audio.py game/deepcells/sound.py
+          node --check patches/native_audio.js
+          cp patches/test_polish.py game/test_polish.py
+          cp patches/test_story.py game/test_story.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instal·la Pygbag
+        run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
+      - name: Redissenya els objectes i les armes del joc
+        run: |
+          python patches/redesign_props.py game/assets props-preview
+          python patches/redesign_weapons.py game props-preview
+      - name: Prova el ratolí al menú real
+        run: |
+          cp patches/test_pointer_game.py game/test_pointer_game.py
+          cd game
+          python test_pointer_game.py
+          rm test_pointer_game.py
+      - name: Prova la IA i els moviments dels enemics
+        run: |
+          cp patches/test_enemy_motion.py game/test_enemy_motion.py
+          cd game
+          python test_enemy_motion.py
+          rm test_enemy_motion.py
+          cp ../patches/test_combat_balance.py test_combat_balance.py
+          python test_combat_balance.py
+          rm test_combat_balance.py
+          cp ../patches/test_quality.py test_quality.py
+          python test_quality.py
+          rm test_quality.py
+      - name: Prova el mapa, el so i els objectes reals
+        run: |
+          cd game
+          python test_polish.py
+          rm test_polish.py
+      - name: Neteja les captures de revisió
+        run: rm -rf game/polish-preview
+      - name: Prova de rendiment amb el motor real
+        run: |
+          cp patches/test_performance.py game/test_performance.py
+          cd game
+          python test_performance.py
+          rm test_performance.py
+      - name: Neteja captures de rendiment
+        run: rm -rf game/performance-preview
+      - name: Prova el combat i les animacions de les 19 armes
+        run: |
+          cp patches/test_combat_polish.py game/test_combat_polish.py
+          cd game
+          python test_combat_polish.py
+          rm test_combat_polish.py
+      - name: Neteja captures del combat
+        run: rm -rf game/combat-preview
+      - name: Prova els bosses i els vuit biomes
+        run: |
+          cp patches/test_boss_map.py game/test_boss_map.py
+          cd game
+          python test_boss_map.py
+          rm test_boss_map.py
+      - name: Neteja captures de bosses
+        run: rm -rf game/boss-map-preview
+      - name: Prova les pantalles finals i configuració
+        run: |
+          cp patches/test_release_polish.py game/test_release_polish.py
+          cd game
+          python test_release_polish.py
+          rm test_release_polish.py
+      - name: Neteja captures finals
+        run: rm -rf game/release-preview
+      - name: Prova les escenes del pròleg
+        run: |
+          cd game
+          python test_story.py
+          rm test_story.py
+      - name: Neteja les captures de prova
+        run: rm -rf game/prologue-preview
+      - name: Inventari de recursos per revisar llicències
+        run: |
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('game/assets')
+          files=[]
+          for p in sorted(root.rglob('*')):
+              if p.is_file():files.append(dict(path=str(p.relative_to(root)),size=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),commercial_rights='not verified'))
+          Path('asset-inventory.json').write_text(json.dumps(files,ensure_ascii=False,indent=2))
+          print('Asset inventory:',len(files),'files; commercial rights not verified.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commercial-asset-inventory
+          path: asset-inventory.json
