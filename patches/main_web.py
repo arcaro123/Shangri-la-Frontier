@@ -21,10 +21,11 @@ async def main():
             elapsed=now-last
             if elapsed+0.001>=interval:
                 last=now
-                game.step(min(elapsed,1/30))
+                # Preserve real-time simulation at low rendering rates, while capping long tab suspensions.
+                game.step(min(elapsed,0.10))
             await asyncio.sleep(0)
         else:
-            game.step(min(game.clock.tick(FPS)/1000.0,1/30))
+            game.step(min(game.clock.tick(FPS)/1000.0,0.10))
             await asyncio.sleep(0)
     game.save()
     game.save_meta()
