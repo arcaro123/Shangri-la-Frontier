@@ -18,6 +18,13 @@ def entities(s):
     s=method(s,"Enemy","hit",lambda m:rep(m,"        g.burst(self.cx, self.cy, (255, 246, 210), 5, 380, 2, 0, 0.16)\n        g.burst(self.cx, self.cy, BLOOD.get(type(self).__name__, (255, 90, 80)), 9, 250, 3, 700, 0.5)","        impact_polish.impact(g,self,kbx,dmg,tags)"))
     s=method(s,"Player","_draw_trail",lambda m:'''    def _draw_trail(self,s,a,w,px,py,f):
         impact_polish.trail(s,self,a,w,px,py,f)''')
+    def archer(m):
+        return rep(m,'                self.state, self.cool = "idle", 2.2',
+            '''                self._pixel_release_until=self.t+.34
+                if hasattr(g,"fx"):
+                    impact_polish.emit(g,self.cx+self.face*12,self.cy-4,(241,217,164),4,115,self.face,"spark",.16)
+                self.state, self.cool = "idle", 2.2''')
+    s=method(s,"Archer","ai",archer)
     s=method(s,"Proj","update",lambda m:rep(m,"            g.burst(self.x, self.y, self.color, 6, 120, 3, 200, 0.3)","            impact_polish.projectile_wall(g,self)"))
     return s
 edit("entities",entities)
