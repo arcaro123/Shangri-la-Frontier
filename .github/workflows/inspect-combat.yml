@@ -17,13 +17,11 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import ast
-          p=Path('game/deepcells/entities.py')
-          s=p.read_text()
-          for n in ast.parse(s).body:
-              if isinstance(n,ast.ClassDef):
-                  methods=[m for m in n.body if isinstance(m,ast.FunctionDef) and m.name in ('__init__','draw')]
-                  if methods and any('goblin' in ast.get_source_segment(s,m).lower() for m in methods):
-                      print('GOBLIN_CLASS',n.name)
-                      for m in methods:print(ast.get_source_segment(s,m))
-          print('SCALE',Path('game/deepcells/enemy_scale.py').read_text())
+          root=Path('game/deepcells')
+          for name,methods in {'game':('step','update','draw','__init__','draw_minimap','draw_world','new_run','start_run','load_level','draw_decor','draw_architecture','draw_background'),'cartography':('minimap',),'sprites':('scaled','fade','fit','load','glow','variant','weapon_icon'),'spatial':('query','rebuild')}.items():
+              s=(root/(name+'.py')).read_text();a=ast.parse(s)
+              print('MODULE',name)
+              for node in ast.walk(a):
+                  if isinstance(node,ast.FunctionDef) and node.name in methods:
+                      print('FUNC',node.name,ast.get_source_segment(s,node)[:18000])
           PY
