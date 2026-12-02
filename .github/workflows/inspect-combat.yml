@@ -18,18 +18,15 @@ jobs:
           from pathlib import Path
           import ast
           root=Path('game/deepcells')
-          for name in ('game','fracture','npc_life','resident_visits','relics','longquest','chronicle','bestiary'):
+          for name,methods in {'entities':('__init__','can_see','update'),'rooms':('line_clear','is_solid','ground_px','solid_px'),'game':('alert_nearby','near_player')}.items():
               s=(root/(name+'.py')).read_text();a=ast.parse(s)
               print('MODULE',name)
-              if name=='game':
-                  for n in ast.walk(a):
-                      if isinstance(n,ast.FunctionDef) and n.name in ('menu_items','menu_rects','draw_options_panel','draw_pause_panel','update_menu','update_options_panel','draw_item_card','draw_overlays','save_settings','save_meta','record_expedition','update','draw_keycap'):
-                          print('FUNC',n.name,ast.get_source_segment(s,n)[:12000])
+              for cls in a.body:
+                  if isinstance(cls,ast.ClassDef):
+                      if name=='entities' and cls.name not in ('Walker','Archer','Charger','Enemy','Ghost','Body','Flyer','Imp','Slime','Spider','Wolf','Golem','Ogre','Knight'):continue
+                      for node in cls.body:
+                          if isinstance(node,ast.FunctionDef) and node.name in methods and (name!='entities' or node.name!='update' or cls.name=='Ghost'):print('CLASSFUNC',cls.name,node.name,ast.get_source_segment(s,node))
+              if name=='entities':
                   for line in s.splitlines():
-                      if 'DEFAULT_OPTS' in line or 'PICK_MODES' in line or 'KEYS' in line:print('LINE',line)
-              elif name in ('npc_life','longquest','relics','resident_visits'):print(s[:18000])
-              elif name=='fracture':
-                  for n in ast.walk(a):
-                      if isinstance(n,ast.FunctionDef) and any(k in n.name for k in ('dialog','memory','talk','choose','reply','npc')):print('FUNC',n.name,ast.get_source_segment(s,n)[:9000])
-          print('LICENSE',Path('game/LICENSE').read_text()[:2500])
+                      if 'CLS =' in line or 'Walker,' in line or 'Archer,' in line or 'Charger,' in line:print('LINE',line)
           PY
