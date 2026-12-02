@@ -6,6 +6,7 @@ on:
       - 'shangri-web-part-1.zip'
       - 'shangri-web-part-2.zip'
       - '.github/workflows/pages.yml'
+      - 'patches/**'
   workflow_dispatch:
 
 permissions:
@@ -30,11 +31,24 @@ jobs:
           unzip -q shangri-web-part-1.zip -d game
           unzip -q shangri-web-part-2.zip -d game
           test -f game/main.py
+          cp patches/story.py game/deepcells/story.py
+          cp patches/test_story.py game/test_story.py
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Instal·la Pygbag
-        run: python -m pip install pygbag==0.9.3
+        run: python -m pip install pygbag==0.9.3 pygame-ce
+      - name: Prova les escenes del pròleg
+        run: |
+          cd game
+          python test_story.py
+          rm test_story.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prologue-preview
+          path: game/prologue-preview
+      - name: Neteja les captures de prova
+        run: rm -rf game/prologue-preview
       - name: Compila el joc
         run: python -m pygbag --build --no_opt game
       - name: Comprova la compilació
