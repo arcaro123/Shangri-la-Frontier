@@ -27,7 +27,7 @@ if sys.argv[1]=="prepare":
     # Native fullscreen must not recreate SDL's canvas in the browser.
     old='        on = not self.opts["fullscreen"]'
     assert source.count(old)==1
-    source=source.replace(old,'        if sys.platform=="emscripten":\\n            return\\n'+old,1)
+    source=source.replace(old,'        if sys.platform=="emscripten":\n            return\n'+old,1)
     path.write_text(source,encoding="utf-8")
     print("Pointer adapter integrated into input and menu coordinate paths.")
 elif sys.argv[1]=="publish":

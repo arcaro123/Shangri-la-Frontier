@@ -13,7 +13,6 @@ g.mode="title";g.menu_sel=0;g.prev_mouse=(-1,-1)
 g.inp=Input()
 g.sfx=SimpleNamespace(play=lambda *args:None)
 g.opts={"vol":1.,"music":.5}
-g.menu_items=lambda:[("Jugar","start"),("Opcions","options"),("Sortir","quit")]
 g.item_enabled=lambda action:True
 # Test actual menu selection by hover. Avoid triggering game state transitions.
 pygame.mouse.get_pos=pointer.position
@@ -25,6 +24,8 @@ assert g.menu_sel==1
 pointer._pressed=1
 pointer.feed(g.inp)
 assert g.inp.pressed("attack")
+g.update_menu(0.)
+assert g.mode=="options" and g.back_mode=="title", "Click did not open Options"
 g.inp.clear()
 pointer._pressed=4
 pointer.feed(g.inp)
