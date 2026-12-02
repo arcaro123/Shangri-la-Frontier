@@ -237,7 +237,7 @@ def stone(s,r,c,rng):
     pygame.draw.rect(s,q,(x+1,y+1,w-2,h-2))
     pygame.draw.line(s,tint(q,1.33),(x+1,y+1),(x+w-2,y+1))
     pygame.draw.line(s,tint(q,.73),(x+1,y+h-2),(x+w-2,y+h-2))
-    for _ in range(max(1,w*h//35)):
+    for _ in range(max(1,w*h//35) if w>2 and h>2 else 0):
         px=rng.randrange(x+1,x+w-1);py=rng.randrange(y+1,y+h-1)
         s.set_at((max(0,min(s.get_width()-1,px)),max(0,min(s.get_height()-1,py))),tint(q,rng.choice((.78,.91,1.16))))
 
