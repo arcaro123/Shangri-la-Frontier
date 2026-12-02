@@ -37,6 +37,7 @@ jobs:
           python patches/release_polish_build.py game
           python patches/pack_ai_build.py game
           python patches/lift_polish_build.py game
+          python patches/impact_polish_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -71,12 +72,21 @@ jobs:
           cp ../patches/test_lift_polish.py test_lift_polish.py
           python test_lift_polish.py
           rm test_lift_polish.py
+          cp ../patches/test_impact_polish.py test_impact_polish.py
+          python test_impact_polish.py
+          rm test_impact_polish.py
           cp ../patches/test_combat_balance.py test_combat_balance.py
           python test_combat_balance.py
           rm test_combat_balance.py
           cp ../patches/test_quality.py test_quality.py
           python test_quality.py
           rm test_quality.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: impact-preview
+          path: game/impact-preview
+      - name: Neteja captures d'impacte
+        run: rm -rf game/impact-preview
       - name: Prova el mapa, el so i els objectes reals
         run: |
           cd game
