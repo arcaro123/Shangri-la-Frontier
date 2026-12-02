@@ -36,6 +36,7 @@ jobs:
           cp patches/sound.py game/deepcells/sound.py
           cp patches/browser_audio.py game/deepcells/browser_audio.py
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python patches/final_music_build.py game
           python patches/native_audio_build.py prepare game
           cp patches/main_web.py game/main.py
           python patches/browser_pointer_build.py prepare game
@@ -44,6 +45,7 @@ jobs:
           python patches/quality_build.py game
           python patches/performance_build.py game
           python patches/combat_polish_build.py game
+          python patches/boss_map_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -117,6 +119,18 @@ jobs:
           path: game/combat-preview
       - name: Neteja captures del combat
         run: rm -rf game/combat-preview
+      - name: Prova els bosses i els vuit biomes
+        run: |
+          cp patches/test_boss_map.py game/test_boss_map.py
+          cd game
+          python test_boss_map.py
+          rm test_boss_map.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boss-map-preview
+          path: game/boss-map-preview
+      - name: Neteja captures de bosses
+        run: rm -rf game/boss-map-preview
       - name: Prova les escenes del pròleg
         run: |
           cd game
