@@ -43,6 +43,7 @@ jobs:
           python patches/combat_balance_build.py game
           python patches/quality_build.py game
           python patches/performance_build.py game
+          python patches/combat_polish_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -104,6 +105,18 @@ jobs:
           path: game/performance-preview
       - name: Neteja captures de rendiment
         run: rm -rf game/performance-preview
+      - name: Prova el combat i les animacions de les 19 armes
+        run: |
+          cp patches/test_combat_polish.py game/test_combat_polish.py
+          cd game
+          python test_combat_polish.py
+          rm test_combat_polish.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combat-preview
+          path: game/combat-preview
+      - name: Neteja captures del combat
+        run: rm -rf game/combat-preview
       - name: Prova les escenes del pròleg
         run: |
           cd game
