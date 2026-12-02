@@ -1,26 +1,27 @@
 """Clean two-channel mix: exactly one background track and one effect."""
 from pathlib import Path
 import random
+import sys
 import time
 import pygame
 
 RATE=22050
-EVENTS="slash heavy hit jump djump dash hurt coin spell shoot bomb explode heal pickup boss die land step light_attack thrust shield whip magic_fire magic_ice magic_lightning ui_move ui_confirm ui_back ui_adjust ui_error dialogue door portal chest rest lift hit_armor trap_warning curse".split()
+EVENTS="roll slash heavy hit jump djump dash hurt coin spell shoot bomb explode heal pickup boss die land step light_attack thrust shield whip magic_fire magic_ice magic_lightning ui_move ui_confirm ui_back ui_adjust ui_error dialogue door portal chest rest lift hit_armor trap_warning curse".split()
 GROUPS={
     "attack":("slash","heavy","light_attack","thrust","shield","whip","spell","shoot","bomb","magic_fire","magic_ice","magic_lightning"),
     "impact":("hit","hit_armor","hurt","explode","die"),
-    "movement":("jump","djump","dash","land","step"),
+    "movement":("roll","jump","djump","dash","land","step"),
     "reward":("coin","heal","pickup","chest","rest"),
     "ui":("ui_move","ui_confirm","ui_back","ui_adjust","ui_error","dialogue"),
     "world":("boss","door","portal","lift","trap_warning","curse"),
 }
 CHANNELS={group:(1,) for group in GROUPS}
 GAIN={"attack":.34,"impact":.32,"movement":.16,"reward":.30,"ui":.24,"world":.33}
-COOLDOWNS={"coin":.25,"pickup":.22,"hit":.15,"hit_armor":.18,"hurt":.24,"step":.28,"ui_move":.14,"trap_warning":.45,"boss":.8,"die":.35,"door":.3,"portal":.35,"explode":.26}
+COOLDOWNS={"roll":.36,"coin":.25,"pickup":.22,"hit":.15,"hit_armor":.18,"hurt":.24,"step":.28,"ui_move":.14,"trap_warning":.45,"boss":.8,"die":.35,"door":.3,"portal":.35,"explode":.26}
 GROUP_GAP={"attack":.105,"impact":.13,"movement":.12,"reward":.18,"ui":.10,"world":.18}
 EVENT_GROUP={name:group for group,events in GROUPS.items() for name in events}
 PRIORITY={"hurt":3,"die":4,"boss":4,"portal":3,"ui_confirm":3,"ui_back":3,"ui_error":3,"heal":3,"explode":2,"chest":2,"curse":3}
-PRIORITY.update({"hit":2,"hit_armor":2,"hurt":4,"trap_warning":4,"die":5,"boss":4})
+PRIORITY.update({"roll":3,"hit":2,"hit_armor":2,"hurt":4,"trap_warning":4,"die":5,"boss":4})
 MAX_EFFECTS=1
 MUSIC_GAIN=.46
 STORY_GAIN=.42
@@ -36,26 +37,41 @@ class Sfx:
         self.pending_time=0.;self.retry_after=0.;self.current_gain=None
         root=Path(__file__).resolve().parent.parent/"assets"
         self.music_folder=root/"music"
-        try:
-            if not pygame.mixer.get_init():pygame.mixer.init(RATE,-16,1,512)
-            # Stop any previous mixer channels before shrinking the pool.
-            pygame.mixer.stop()
-            pygame.mixer.music.stop()
-            pygame.mixer.set_num_channels(2)
-            pygame.mixer.set_reserved(2)
-            self.music_channel=pygame.mixer.Channel(0)
-            self.effect_channels={1:pygame.mixer.Channel(1)}
-        except pygame.error:return
+        self.native_web=False
+        self._sound=pygame.mixer.Sound
+        if sys.platform=="emscripten":
+            try:
+                from . import browser_audio
+                if browser_audio.available():
+                    self.music_channel=browser_audio.BrowserChannel(0)
+                    self.effect_channels={1:browser_audio.BrowserChannel(1)}
+                    self._sound=browser_audio.BrowserSound
+                    self.native_web=True
+                    # Prevent SDL audio and Web Audio from playing concurrently.
+                    if pygame.mixer.get_init():pygame.mixer.quit()
+            except Exception:
+                self.native_web=False
+        if not self.native_web:
+            try:
+                if not pygame.mixer.get_init():pygame.mixer.init(RATE,-16,1,512)
+                pygame.mixer.stop()
+                pygame.mixer.music.stop()
+                pygame.mixer.set_num_channels(2)
+                pygame.mixer.set_reserved(2)
+                self.music_channel=pygame.mixer.Channel(0)
+                self.effect_channels={1:pygame.mixer.Channel(1)}
+                self._sound=pygame.mixer.Sound
+            except pygame.error:return
         for name in EVENTS:
             clips=[]
-            for suffix in ("","_2","_3"):
+            for suffix in (("",) if name=="roll" else ("","_2","_3")):
                 try:
-                    snd=pygame.mixer.Sound(str(root/"audio"/(name+suffix+".ogg")))
+                    snd=self._sound(str(root/"audio"/(name+suffix+(".wav" if name=="roll" else ".ogg"))))
                     clips.append(snd)
                 except (pygame.error,OSError):pass
             if clips:self.sounds[name]=clips
         self.enabled=bool(self.sounds)
-        try:self.story_sound=pygame.mixer.Sound(str(root/"audio"/"story_ambient.ogg"))
+        try:self.story_sound=self._sound(str(root/"audio"/"story_ambient.ogg"))
         except (pygame.error,OSError):pass
         self.set_volume(self.volume)
         self.set_music_volume(self.music_volume)
@@ -63,7 +79,7 @@ class Sfx:
     def set_volume(self,v):
         self.volume=max(0.,min(1.,v))
         for name,clips in self.sounds.items():
-            for snd in clips:snd.set_volume(GAIN[EVENT_GROUP[name]]*self.volume)
+            for snd in clips:snd.set_volume((0.31 if name=="roll" else GAIN[EVENT_GROUP[name]])*self.volume)
         if self.volume==0:self._stop_effect()
 
     def _stop_effect(self):
@@ -114,9 +130,9 @@ class Sfx:
     def _music_clip(self,key):
         if key=="__story__":return self.story_sound
         if key not in self.music_clips:
-            try:self.music_clips[key]=pygame.mixer.Sound(str(self.music_folder/(key+".ogg")))
+            try:self.music_clips[key]=self._sound(str(self.music_folder/(key+".ogg")))
             except (pygame.error,OSError):
-                try:self.music_clips[key]=pygame.mixer.Sound(str(self.music_folder/"coves.ogg"))
+                try:self.music_clips[key]=self._sound(str(self.music_folder/"coves.ogg"))
                 except (pygame.error,OSError):return None
         return self.music_clips[key]
 

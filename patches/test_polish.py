@@ -39,7 +39,7 @@ for i,w in enumerate((60,52,80,64,72,80,48)):
     pygame.image.save(pygame.transform.scale(prop,(w*3,264)),str(out/("prop-%s.png"%i)))
 mix=sound.Sfx()
 assert mix.enabled and mix.effect_channels, "Audio mixer did not initialize"
-for name in ("slash","hit","coin","step","ui_move","trap_warning"):
+for name in ("roll","slash","hit","coin","step","ui_move","trap_warning"):
     assert name in mix.sounds,name
 for _ in range(50):mix.play("hit")
 assert sum(v[0]=="hit" for v in mix.active.values())<=1
@@ -48,6 +48,12 @@ for _ in range(12):
     for name in sound.EVENTS:mix.play(name)
 assert len(mix.active)<=sound.MAX_EFFECTS
 assert len({v[0] for v in mix.active.values()})==len(mix.active)
+mix._stop_effect()
+mix.last.clear();mix.group_last.clear()
+mix.play("roll")
+assert mix.active[1][0]=="roll" and .28<=mix.sounds["roll"][0].get_length()<=.30
+for _ in range(50):mix.play("step");mix.play("land");mix.play("roll")
+assert mix.active[1][0]=="roll"
 mix.set_volume(0)
 assert not mix.active and not any(ch.get_busy() for ch in mix.effect_channels.values())
 mix.set_volume(.8)

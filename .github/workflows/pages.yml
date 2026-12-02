@@ -34,6 +34,8 @@ jobs:
           cp patches/story.py game/deepcells/story.py
           cp patches/map_art.py game/deepcells/map_art.py
           cp patches/sound.py game/deepcells/sound.py
+          cp patches/browser_audio.py game/deepcells/browser_audio.py
+          python patches/native_audio_build.py prepare game
           cp patches/test_polish.py game/test_polish.py
           cp patches/test_story.py game/test_story.py
       - uses: actions/setup-python@v5
@@ -88,6 +90,8 @@ jobs:
         run: python patches/fullscreen_web.py game/build/web/index.html
       - name: Verifica els fitxers dins del paquet web
         run: python patches/verify_web.py game
+      - name: Afegeix el motor d'àudio natiu del navegador
+        run: python patches/native_audio_build.py publish game
       - name: Publica amb una versió única per evitar la memòria cau
         run: python patches/version_web.py game/build/web
       - uses: actions/configure-pages@v5
