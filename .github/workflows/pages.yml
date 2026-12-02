@@ -37,7 +37,13 @@ jobs:
         with:
           python-version: '3.12'
       - name: Instal·la Pygbag
-        run: python -m pip install pygbag==0.9.3 pygame-ce
+        run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
+      - name: Redissenya els objectes del joc
+        run: python patches/redesign_props.py game/assets props-preview
+      - uses: actions/upload-artifact@v4
+        with:
+          name: object-design-preview
+          path: props-preview
       - name: Prova les escenes del pròleg
         run: |
           cd game
