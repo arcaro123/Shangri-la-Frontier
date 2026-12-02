@@ -18,11 +18,20 @@ jobs:
           from pathlib import Path
           import ast
           root=Path('game/deepcells')
-          for name,methods in {'game':('on_boss_dead','start_boss','draw_world','portal_open','is_final_level','draw_win','spawn_boss'),'expedition_features':('generate','draw','objects','status','close'),'rooms':('add_lift','update_lifts','spawn','tile','carve','plat'),'levels':('build_level',),'sound':('update_music',)}.items():
-              s=(root/(name+'.py')).read_text();a=ast.parse(s)
+          print('MODULES',[p.name for p in root.glob('*.py')])
+          for name in ('game','sanctuary','chronicle','relics','longquest','progression','expedition_features','settings','persistence'):
+              p=root/(name+'.py')
+              s=p.read_text();a=ast.parse(s)
               print('MODULE',name)
+              if name=='settings':print(s);continue
               for node in ast.walk(a):
-                  if isinstance(node,ast.FunctionDef) and node.name in methods:print('FUNC',node.name,ast.get_source_segment(s,node))
-              if name=='levels':
-                  print(s[:15000])
+                  if isinstance(node,ast.FunctionDef):
+                      if name=='game' and (node.name in ('draw_hud','draw_win','draw_dead','draw_options','update_options','draw_inventory','draw_pause','draw_title','draw_menu','draw_armory','draw_choose','draw_text','on_boss_dead','load_settings','save_settings','load_meta','reset_progress','draw_dialog','update_dialog','draw','start_boss') or node.name in ('__init__','feed','held','pressed','axis','poll_pad','refresh_pad')):
+                          print('FUNC',node.name,ast.get_source_segment(s,node)[:14000])
+                      elif name!='game':
+                          print('FUNC',node.name,ast.get_source_segment(s,node)[:6500])
+              if name in ('relics','longquest','sanctuary','chronicle','expedition_features'):
+                  print('TOP',s[:8500])
+          print('MUSIC',[p.name for p in Path('game/assets/music').iterdir()])
+          print('DOCS',[str(p) for p in Path('game').glob('*')])
           PY
