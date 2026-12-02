@@ -44,7 +44,7 @@ replace('        elif w["startup"] <= t < w["startup"] + w["active"]:',
         '        elif t >= w["startup"] and previous_t < w["startup"] + w["active"]:')
 
 # Replace the ogre's single leap loop with proximity-based, readable attacks.
-start=s.index("    def ai(self, dt, g):",s.index("class Ogre(Enemy):"))
+start=s.index("    def ai(self, dt, g):",s.index("class Ogre("))
 end=s.index("    def draw(",start)
 s=s[:start]+'''    def ai(self, dt, g):
         p, room = g.player, g.room
