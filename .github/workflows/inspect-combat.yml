@@ -1,0 +1,41 @@
+name: Inspect combat source
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/inspect-combat.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p game
+          unzip -q shangri-web-part-1.zip -d game
+          unzip -q shangri-web-part-2.zip -d game
+          python - <<'PY'
+          from pathlib import Path
+          import ast
+          root=Path('game/deepcells')
+          print('MODULES', [p.name for p in root.glob('*.py')])
+          for p in root.glob('*.py'):
+              s=p.read_text(encoding='utf-8')
+              if p.name=='entities.py':
+                  a=ast.parse(s)
+                  for node in a.body:
+                      if isinstance(node,ast.ClassDef):
+                          if 'ogre' in node.name.lower() or node.name in ('Enemy','Player'):
+                              print('CLASS',node.name)
+                              for m in node.body:
+                                  if isinstance(m,ast.FunctionDef) and ('ogre' in node.name.lower() or any(x in m.name for x in ('hit','hurt','attack','damage','update','draw','init'))):
+                                      print(ast.get_source_segment(s,m))
+              elif 'weapon' in p.name or p.name in ('items.py','combat.py','equipment.py'):
+                  print('SOURCE',p.name)
+                  print(s[:60000])
+              elif p.name=='game.py':
+                  a=ast.parse(s)
+                  for node in ast.walk(a):
+                      if isinstance(node,ast.FunctionDef) and node.name in ('step','draw','attackers','draw_world','update'):
+                          print('METHOD',node.name,ast.get_source_segment(s,node)[:18000])
+          PY
