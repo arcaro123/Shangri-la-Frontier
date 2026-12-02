@@ -14,7 +14,7 @@ out=Path("boss-map-preview");out.mkdir(exist_ok=True)
 for kind in ("dragon","king"):
     for role in boss_art.ROLES:
         for ph in (1,2,3):
-            a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,4,ph,1)
+            a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,2,ph,1)
             assert a.get_bounding_rect().width>80
             if role in ("idle","attack","windup","flight","phase","death"):
                 assert pygame.image.tobytes(a,"RGBA")!=pygame.image.tobytes(b,"RGBA"),(kind,role,ph)
