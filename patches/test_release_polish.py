@@ -1,0 +1,36 @@
+import os
+os.environ["SDL_VIDEODRIVER"]="dummy"
+os.environ["SDL_AUDIODRIVER"]="dummy"
+import pygame
+from pathlib import Path
+from types import SimpleNamespace
+pygame.init();pygame.display.set_mode((960,540))
+from deepcells import release_polish as RP,longquest,relics
+from deepcells.game import Game
+assert RP.translate("OPCIONS","en")=="OPTIONS"
+assert RP.translate("OPCIONS","es")=="OPCIONES"
+assert RP.translate("OPCIONS","ca")=="OPCIONS"
+g=SimpleNamespace(opts={"keybinds":{}},save_settings=lambda:None)
+assert RP.bind(g,"jump",pygame.K_b)
+assert RP.KEYS["jump"]==[pygame.K_b]
+assert not RP.bind(g,"dash",pygame.K_b)
+RP.install_keys({})
+assert RP.KEYS["jump"]==RP.DEFAULT_KEYS["jump"]
+assert longquest.TRIALS[2][1]==1.30
+meta={"relics":{"owned":["merchant","traveler"],"equipped":["merchant","traveler"]}}
+assert relics.pair(meta,"merchant","traveler")
+old=pygame.display.set_mode
+pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
+game=Game();pygame.display.set_mode=old
+out=Path("release-preview");out.mkdir(exist_ok=True)
+game.draw();pygame.image.save(game.screen,str(out/"title.png"))
+RP.open_settings(game);game.draw()
+pygame.image.save(game.screen,str(out/"settings.png"))
+game.mode="armory";game.draw_armory()
+pygame.image.save(game.screen,str(out/"armory.png"))
+game.load_level(0);game.mode="win";game.draw_win()
+pygame.image.save(game.screen,str(out/"epilogue.png"))
+game.mode="dead";game.dead_t=2.;RP.death(game)
+pygame.image.save(game.screen,str(out/"results.png"))
+pygame.quit()
+print("Release polish checks: settings, localization, key remapping, relic synergy and real UI rendering passed.")

@@ -46,6 +46,7 @@ jobs:
           python patches/performance_build.py game
           python patches/combat_polish_build.py game
           python patches/boss_map_build.py game
+          python patches/release_polish_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -131,6 +132,18 @@ jobs:
           path: game/boss-map-preview
       - name: Neteja captures de bosses
         run: rm -rf game/boss-map-preview
+      - name: Prova les pantalles finals i configuració
+        run: |
+          cp patches/test_release_polish.py game/test_release_polish.py
+          cd game
+          python test_release_polish.py
+          rm test_release_polish.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-preview
+          path: game/release-preview
+      - name: Neteja captures finals
+        run: rm -rf game/release-preview
       - name: Prova les escenes del pròleg
         run: |
           cd game

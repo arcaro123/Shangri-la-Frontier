@@ -7,6 +7,7 @@ from deepcells.game import Game, DATA_DIR
 from deepcells.settings import FPS
 from deepcells.persistence import restore_browser_files
 from deepcells.performance import FrameMonitor
+from deepcells.release_polish import quality
 
 async def main():
     restore_browser_files(DATA_DIR)
@@ -24,8 +25,8 @@ async def main():
                 elapsed=now-last
                 last=now
                 due=max(due+interval,now)
-                game._perf_level=monitor.level
-                game._web_low_detail=monitor.level>0
+                game._perf_level=quality(game,monitor.level)
+                game._web_low_detail=game._perf_level>0
                 start=time.perf_counter()
                 # Real elapsed time, capped only for severe stalls/tab suspension.
                 game.step(min(elapsed,.075))
