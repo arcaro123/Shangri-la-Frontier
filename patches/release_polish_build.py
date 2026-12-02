@@ -43,8 +43,8 @@ def game(s):
             return list(items[:2])+[("Diari i guia","pause_archive")]+list(items[8:])
         return MENU_ITEMS[self.mode]'''))
     def pause_action(m):
-        head,body=m.split("\\n",1)
-        return head+"\\n"+'''        if act in ("pause_archive","pause_archive_back"):
+        head,body=m.split("\n",1)
+        return head+"\n"+'''        if act in ("pause_archive","pause_archive_back"):
             self._pause_archive=act=="pause_archive"
             self.menu_sel=0
             return
