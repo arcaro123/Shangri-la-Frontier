@@ -18,15 +18,18 @@ jobs:
           from pathlib import Path
           import ast
           root=Path('game/deepcells')
-          for name,methods in {'entities':('__init__','can_see','update'),'rooms':('line_clear','is_solid','ground_px','solid_px'),'game':('alert_nearby','near_player')}.items():
+          for name in ('rooms','maze','game','entities','expedition_features','settings','map_geometry','levels'):
               s=(root/(name+'.py')).read_text();a=ast.parse(s)
               print('MODULE',name)
-              for cls in a.body:
-                  if isinstance(cls,ast.ClassDef):
-                      if name=='entities' and cls.name not in ('Walker','Archer','Charger','Enemy','Ghost','Body','Flyer','Imp','Slime','Spider','Wolf','Golem','Ogre','Knight'):continue
-                      for node in cls.body:
-                          if isinstance(node,ast.FunctionDef) and node.name in methods and (name!='entities' or node.name!='update' or cls.name=='Ghost'):print('CLASSFUNC',cls.name,node.name,ast.get_source_segment(s,node))
-              if name=='entities':
-                  for line in s.splitlines():
-                      if 'CLS =' in line or 'Walker,' in line or 'Archer,' in line or 'Charger,' in line:print('LINE',line)
+              for n in ast.walk(a):
+                  if isinstance(n,ast.FunctionDef):
+                      code=ast.get_source_segment(s,n)
+                      if name=='rooms' and 'lift' in n.name or name=='maze' and n.name=='build' or name=='game' and ('lift' in code and n.name in ('update_play','interact','draw_hud','spawn_all','find_prompt','update_prompt','update_lifts','load_level','do_interact')) or name=='expedition_features' and n.name=='draw' or name=='levels' and n.name=='place_treasures':
+                          print('FUNC',n.name,code[:35000])
+              if name=='game':
+                  lines=s.splitlines()
+                  for i,l in enumerate(lines):
+                      if 'lift' in l.lower() and any(k in l for k in ('prompt','interact','pressed','held','call','update','kind','spawn')):
+                          print('LIFT',i+1, '\n'.join(lines[max(0,i-2):i+5]))
+              if name=='settings':print(s)
           PY
