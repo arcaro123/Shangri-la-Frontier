@@ -1,4 +1,4 @@
-"""Bounded original sound mix, with independent channels and anti-repeat gates."""
+"""Clean two-channel mix: exactly one background track and one effect."""
 from pathlib import Path
 import random
 import time
@@ -14,37 +14,43 @@ GROUPS={
     "ui":("ui_move","ui_confirm","ui_back","ui_adjust","ui_error","dialogue"),
     "world":("boss","door","portal","lift","trap_warning","curse"),
 }
-CHANNELS={"attack":(3,4),"impact":(5,6),"movement":(7,),"reward":(8,),"ui":(9,),"world":(10,11)}
-GAIN={"attack":.40,"impact":.36,"movement":.22,"reward":.36,"ui":.34,"world":.40}
+CHANNELS={group:(1,) for group in GROUPS}
+GAIN={"attack":.34,"impact":.32,"movement":.16,"reward":.30,"ui":.24,"world":.33}
 COOLDOWNS={"coin":.25,"pickup":.22,"hit":.15,"hit_armor":.18,"hurt":.24,"step":.28,"ui_move":.14,"trap_warning":.45,"boss":.8,"die":.35,"door":.3,"portal":.35,"explode":.26}
 GROUP_GAP={"attack":.105,"impact":.13,"movement":.12,"reward":.18,"ui":.10,"world":.18}
 EVENT_GROUP={name:group for group,events in GROUPS.items() for name in events}
 PRIORITY={"hurt":3,"die":4,"boss":4,"portal":3,"ui_confirm":3,"ui_back":3,"ui_error":3,"heal":3,"explode":2,"chest":2,"curse":3}
-MAX_EFFECTS=4
+PRIORITY.update({"hit":2,"hit_armor":2,"hurt":4,"trap_warning":4,"die":5,"boss":4})
+MAX_EFFECTS=1
+MUSIC_GAIN=.46
+STORY_GAIN=.42
 
 class Sfx:
     def __init__(self):
         self.sounds={};self.enabled=False;self.volume=1.
-        self.story_sound=None;self.story_channel=None;self.story_active=False
+        self.story_sound=None;self.story_active=False
         self.last={};self.group_last={};self.previous={};self.rng=random.Random()
         self.effect_channels={};self.active={};self.music_volume=.45
-        self.music_key=None;self.music_clips={};self.music_channel=None;self.combat_channel=None;self.combat_mix=0.
+        self.music_key=None;self.music_clips={};self.music_channel=None
+        self.effect_until=0.;self.combat_tail=0.;self.pending_theme=None
+        self.pending_time=0.;self.retry_after=0.;self.current_gain=None
         root=Path(__file__).resolve().parent.parent/"assets"
         self.music_folder=root/"music"
         try:
             if not pygame.mixer.get_init():pygame.mixer.init(RATE,-16,1,512)
-            pygame.mixer.set_num_channels(12)
-            pygame.mixer.set_reserved(12)
-            self.music_channel=pygame.mixer.Channel(0);self.combat_channel=pygame.mixer.Channel(1)
-            self.story_channel=pygame.mixer.Channel(2)
-            self.effect_channels={i:pygame.mixer.Channel(i) for ids in CHANNELS.values() for i in ids}
+            # Stop any previous mixer channels before shrinking the pool.
+            pygame.mixer.stop()
+            pygame.mixer.music.stop()
+            pygame.mixer.set_num_channels(2)
+            pygame.mixer.set_reserved(2)
+            self.music_channel=pygame.mixer.Channel(0)
+            self.effect_channels={1:pygame.mixer.Channel(1)}
         except pygame.error:return
         for name in EVENTS:
             clips=[]
             for suffix in ("","_2","_3"):
                 try:
                     snd=pygame.mixer.Sound(str(root/"audio"/(name+suffix+".ogg")))
-                    snd.set_volume(GAIN[EVENT_GROUP[name]])
                     clips.append(snd)
                 except (pygame.error,OSError):pass
             if clips:self.sounds[name]=clips
@@ -58,9 +64,17 @@ class Sfx:
         self.volume=max(0.,min(1.,v))
         for name,clips in self.sounds.items():
             for snd in clips:snd.set_volume(GAIN[EVENT_GROUP[name]]*self.volume)
-        if self.volume==0:
-            for ch in self.effect_channels.values():ch.stop()
-            self.active.clear()
+        if self.volume==0:self._stop_effect()
+
+    def _stop_effect(self):
+        for ch in self.effect_channels.values():ch.stop()
+        self.active.clear()
+        self.effect_until=0.
+
+    def _expire_effect(self,now):
+        # Do not rely on get_busy() for effect gating: web audio state may lag.
+        if self.active and now>=self.effect_until:
+            self._stop_effect()
 
     def play(self,name):
         if not self.enabled or self.volume<=0:return
@@ -69,78 +83,121 @@ class Sfx:
         group=EVENT_GROUP[name]
         if self.story_active and group!="ui":return
         now=time.monotonic()
-        for i in tuple(self.active):
-            if not self.effect_channels[i].get_busy():self.active.pop(i,None)
-        # One copy of any sound, even when several enemies report the same event.
-        if any(event==name for event,_,_ in self.active.values()):return
-        if now-self.last.get(name,-100)<COOLDOWNS.get(name,.16):return
+        self._expire_effect(now)
+        if now-self.last.get(name,-100)<COOLDOWNS.get(name,.18):return
+        if now-self.group_last.get(group,-100)<GROUP_GAP[group]:return
         rank=PRIORITY.get(name,1)
-        if rank<3 and now-self.group_last.get(group,-100)<GROUP_GAP[group]:return
-        free=next((i for i in CHANNELS[group] if i not in self.active),None)
-        if free is None:
-            weaker=[i for i in CHANNELS[group] if self.active[i][1]<rank]
-            if not weaker:return
-            free=min(weaker,key=lambda i:(self.active[i][1],self.active[i][2]))
-            self.effect_channels[free].stop();self.active.pop(free,None)
-        if len(self.active)>=MAX_EFFECTS:
-            weaker=[i for i in self.active if self.active[i][1]<rank]
-            if not weaker:return
-            victim=min(weaker,key=lambda i:(self.active[i][1],self.active[i][2]))
-            self.effect_channels[victim].stop();self.active.pop(victim,None)
+        if self.active:
+            old_event,old_rank,old_time=self.active[1]
+            # No overlapping effects or queued bursts. Important cues can replace
+            # a less important cue, but cannot continuously restart themselves.
+            if old_event==name or rank<=old_rank or now-old_time<.045:return
         candidates=[i for i in range(len(clips)) if i!=self.previous.get(name)] or [0]
         idx=self.rng.choice(candidates)
-        try:self.effect_channels[free].play(clips[idx])
+        snd=clips[idx]
+        ch=self.effect_channels[1]
+        self._stop_effect()
+        try:
+            ch.play(snd,loops=0)
+            ch.set_volume(1.)
         except pygame.error:return
         self.previous[name]=idx;self.last[name]=now;self.group_last[group]=now
-        self.active[free]=(name,rank,now)
+        self.active[1]=(name,rank,now)
+        # Keep a small silent guard between effects, even if get_busy is inaccurate.
+        self.effect_until=now+max(.12,float(snd.get_length()))+.045
+        self._apply_music_gain(now)
+
+    def _stop_music(self):
+        if self.music_channel is not None:self.music_channel.stop()
+        self.music_key=None;self.current_gain=None
+
+    def _music_clip(self,key):
+        if key=="__story__":return self.story_sound
+        if key not in self.music_clips:
+            try:self.music_clips[key]=pygame.mixer.Sound(str(self.music_folder/(key+".ogg")))
+            except (pygame.error,OSError):
+                try:self.music_clips[key]=pygame.mixer.Sound(str(self.music_folder/"coves.ogg"))
+                except (pygame.error,OSError):return None
+        return self.music_clips[key]
+
+    def _apply_music_gain(self,now):
+        if self.music_channel is None:return
+        gain=self.music_volume*(STORY_GAIN if self.story_active else MUSIC_GAIN)
+        if self.active and now<self.effect_until:gain*=.65
+        if self.current_gain is None or abs(gain-self.current_gain)>.002:
+            self.music_channel.set_volume(gain)
+            self.current_gain=gain
+
+    def _select_music(self,key,now):
+        if self.music_channel is None:return
+        if self.music_volume<=0:
+            if self.music_key is not None:self._stop_music()
+            return
+        if key==self.music_key:return
+        if now<self.retry_after:return
+        clip=self._music_clip(key)
+        if clip is None:
+            self.retry_after=now+2.
+            return
+        # The SAME physical channel is used for story, biome, menu and combat.
+        # Hard-stop before changing tracks; never crossfade two concurrent tracks.
+        self._stop_music()
+        try:
+            clip.set_volume(1.)
+            self.music_channel.play(clip,loops=-1,fade_ms=180)
+            self.music_key=key
+            self._apply_music_gain(now)
+        except pygame.error:
+            self._stop_music()
+            self.retry_after=now+2.
 
     def start_story(self):
-        if self.story_channel is None:return
+        if self.story_active:return
         self.story_active=True
-        for ch in self.effect_channels.values():ch.stop()
-        self.active.clear()
-        if self.music_channel:self.music_channel.stop()
-        if self.combat_channel:self.combat_channel.stop()
-        self.music_key=None;self.combat_mix=0.
-        if self.story_sound and not self.story_channel.get_busy():
-            self.story_channel.play(self.story_sound,loops=-1,fade_ms=500)
+        self._stop_effect()
+        self._stop_music()
+        self.pending_theme=None;self.pending_time=0.;self.combat_tail=0.;self.retry_after=0.
+        self._select_music("__story__",time.monotonic())
 
     def stop_story(self):
         self.story_active=False
-        if self.story_channel:self.story_channel.stop()
+        self._stop_effect()
+        self._stop_music()
+        self.pending_theme=None;self.pending_time=0.;self.combat_tail=0.;self.retry_after=0.
 
     def set_music_volume(self,value):
         self.music_volume=max(0.,min(1.,value))
-        if self.story_sound:self.story_sound.set_volume(.42*self.music_volume)
-        if self.music_channel:self.music_channel.set_volume(.55*self.music_volume)
-        if self.combat_channel:self.combat_channel.set_volume(.25*self.music_volume*self.combat_mix)
+        if self.music_volume<=0:self._stop_music()
+        else:self._apply_music_gain(time.monotonic())
 
     def update_music(self,theme,combat,dt):
         if self.music_channel is None:return
-        if theme is None or self.story_active:
-            if self.music_key is not None or self.music_channel.get_busy():self.music_channel.stop()
-            if self.combat_channel.get_busy():self.combat_channel.stop()
-            self.music_key=None;self.combat_mix=0.
+        now=time.monotonic()
+        self._expire_effect(now)
+        if self.story_active:
+            self._select_music("__story__",now)
+            self._apply_music_gain(now)
             return
+        if theme is None:
+            if self.music_key is not None:self._stop_music()
+            self.combat_tail=0.;self.pending_theme=None;self.pending_time=0.
+            return
+        dt=max(0.,min(.25,dt))
         theme={"arena":"combat","torre":"tron"}.get(theme,theme)
-        # Never layer the same combat track over itself.
-        combat=bool(combat and theme!="combat")
-        if theme!=self.music_key or not self.music_channel.get_busy():
-            if theme not in self.music_clips:
-                try:self.music_clips[theme]=pygame.mixer.Sound(str(self.music_folder/(theme+".ogg")))
-                except (pygame.error,OSError):
-                    try:self.music_clips[theme]=pygame.mixer.Sound(str(self.music_folder/"coves.ogg"))
-                    except (pygame.error,OSError):return
-            self.music_channel.play(self.music_clips[theme],loops=-1,fade_ms=600)
-            self.music_key=theme
-        if combat and not self.combat_channel.get_busy():
-            try:
-                if "combat" not in self.music_clips:self.music_clips["combat"]=pygame.mixer.Sound(str(self.music_folder/"combat.ogg"))
-                self.combat_channel.set_volume(0.)
-                self.combat_channel.play(self.music_clips["combat"],loops=-1,fade_ms=300)
-            except (pygame.error,OSError):pass
-        goal=1. if combat else 0.
-        self.combat_mix+=(goal-self.combat_mix)*min(1.,dt*2.8)
-        self.music_channel.set_volume(self.music_volume*.55*(1-.48*self.combat_mix))
-        self.combat_channel.set_volume(self.music_volume*.25*self.combat_mix)
-        if not combat and self.combat_mix<.01 and self.combat_channel.get_busy():self.combat_channel.stop()
+        if theme in ("menu","santuari"):
+            self.combat_tail=0.
+        elif combat:
+            self.combat_tail=2.
+        else:
+            self.combat_tail=max(0.,self.combat_tail-dt)
+        target="combat" if self.combat_tail>0. and theme not in ("menu","santuari") else theme
+        if target!=self.pending_theme:
+            self.pending_theme=target;self.pending_time=0.
+        else:
+            self.pending_time+=dt
+        # Require a stable theme for a short time when crossing biome boundaries.
+        # On the browser, never restart an infinite loop just because get_busy
+        # briefly reports false. Only a deliberate change can start a new one.
+        if self.music_key is None or self.pending_time>=.35:
+            self._select_music(target,now)
+        self._apply_music_gain(now)

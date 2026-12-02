@@ -54,7 +54,51 @@ mix.set_volume(.8)
 mix.start_story()
 mix.update_music(None,False,.03)
 mix.play("hit")
-assert not mix.active and not mix.music_channel.get_busy() and not mix.combat_channel.get_busy()
+assert not mix.active and mix.music_key=="__story__" and mix.music_channel.get_busy()
 mix.stop_story()
+assert mix.music_key is None and not mix.music_channel.get_busy()
+assert pygame.mixer.get_num_channels()==2
+mix.update_music("coves",False,.03)
+assert mix.music_key=="coves"
+for _ in range(20):mix.update_music("coves",True,.03)
+assert mix.music_key=="combat"
+for _ in range(100):mix.update_music("coves",False,.03)
+assert mix.music_key=="coves"
+mix.set_music_volume(0.)
+assert not mix.music_channel.get_busy()
+mix.set_music_volume(.45)
+mix.update_music("menu",False,.03)
+assert mix.music_key=="menu"
+# Fake web channel whose get_busy always returns false. Music should not
+# restart, and every effect/track must stop before its replacement starts.
+class WebChannel:
+    def __init__(self):
+        self.calls=0;self.stops=0;self.playing=False
+    def get_busy(self):return False
+    def play(self,*args,**kwargs):
+        assert not self.playing
+        self.playing=True;self.calls+=1
+    def stop(self):self.stops+=1;self.playing=False
+    def set_volume(self,v):assert 0<=v<=1
+mix._stop_music()
+mix._stop_effect()
+mix.music_channel=WebChannel()
+mix.effect_channels={1:WebChannel()}
+mix.update_music("coves",False,.03)
+for _ in range(100):mix.update_music("coves",False,.03)
+assert mix.music_channel.calls==1
+mix.last.clear();mix.group_last.clear()
+mix.play("hit")
+for _ in range(100):mix.play("hit")
+assert mix.effect_channels[1].calls==1 and len(mix.active)==1
+for _ in range(20):mix.update_music("coves",True,.03)
+assert mix.music_channel.calls==2
+for _ in range(50):mix.update_music("coves",True,.03)
+assert mix.music_channel.calls==2
+mix.start_story()
+for _ in range(100):mix.update_music(None,False,.03)
+assert mix.music_channel.calls==3 and mix.music_key=="__story__"
+mix.stop_story()
+assert not mix.music_channel.playing and not mix.active
 pygame.quit()
-print("Polish checks: coloured map, fog, seven runtime props, bounded sound mix and story isolation passed.")
+print("Polish checks: coloured map, fog, seven runtime props, single music channel, single effect channel, track switching and false-busy web regression passed.")
