@@ -109,7 +109,7 @@ def patterns(s):
 edit("boss_patterns",patterns)
 def game(s):
     s=rep(s,"        world_art.draw_chamber_profiles(self, cam)","        world_art.draw_chamber_profiles(self, cam)\n        from . import boss_art\n        boss_art.arena(self,cam)")
-    s=rep(s,'        if b and not b.dead:\\n            bw2 = 336',
+    s=rep(s,'        if b and not b.dead:\n            bw2 = 336',
       '''        if b and not b.dead and type(b).__name__=="KingBoss":
             from .boss_art import final_hud
             final_hud(self,b)
