@@ -17,14 +17,13 @@ jobs:
           python - <<'PY'
           from pathlib import Path
           import ast
-          root=Path('game/deepcells')
-          for name,methods in {'sanctuary':('render_people','render_architecture'),'pixel_enemies':('draw_enemy','frame_for','draw','frame'),'game':('draw_minimap','scroll_rects','draw_ambient','bake_chunk'),'entities':('move','setup'),'sprites':('fade','fit','set_light_target','pop_lights'),'rooms':('is_solid','tile','solid_px')}.items():
-              s=(root/(name+'.py')).read_text();a=ast.parse(s)
-              print('MODULE',name)
-              for node in ast.walk(a):
-                  if isinstance(node,ast.FunctionDef) and node.name in methods:print('FUNC',node.name,ast.get_source_segment(s,node)[:18000])
-              if name=='pixel_enemies':
-                  for line in s.splitlines():
-                      if 'height' in line.lower() or 'golem' in line.lower() or 'ogre' in line.lower() or 'slam' in line:print('LINE',line)
-          print('ASSETS', [str(p) for p in Path('game/assets').rglob('*') if any(k in p.name.lower() for k in ('forge','anvil','altar','portrait','goblin'))][:80])
+          p=Path('game/deepcells/entities.py')
+          s=p.read_text()
+          for n in ast.parse(s).body:
+              if isinstance(n,ast.ClassDef):
+                  methods=[m for m in n.body if isinstance(m,ast.FunctionDef) and m.name in ('__init__','draw')]
+                  if methods and any('goblin' in ast.get_source_segment(s,m).lower() for m in methods):
+                      print('GOBLIN_CLASS',n.name)
+                      for m in methods:print(ast.get_source_segment(s,m))
+          print('SCALE',Path('game/deepcells/enemy_scale.py').read_text())
           PY
