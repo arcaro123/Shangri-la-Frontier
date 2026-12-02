@@ -1,0 +1,27 @@
+const assert=require("node:assert/strict");
+const vm=require("node:vm");
+const fs=require("node:fs");
+let rect={left:100,top:50,width:1440,height:810};
+const handlers={},docHandlers={};
+const canvas={tabIndex:-1,getBoundingClientRect:()=>rect,contains:()=>false,focus(){},setPointerCapture(){}};
+const window={addEventListener:(n,fn)=>handlers[n]=fn};
+const document={hidden:false,querySelector:()=>canvas,addEventListener:(n,fn)=>docHandlers[n]=fn};
+vm.runInNewContext(fs.readFileSync(__dirname+"/browser_pointer.js","utf8"),{window,document,Math,JSON});
+const read=()=>JSON.parse(window.shangriPointer.read());
+const evt=(x,y,b=0)=>({clientX:x,clientY:y,button:b,pointerId:1,target:canvas});
+handlers.pointermove(evt(820,455));
+assert.deepEqual(read(),[480,270,0,0]);
+handlers.pointerdown(evt(820,455));handlers.pointerup(evt(820,455));
+assert.deepEqual(read(),[480,270,0,1]); // Fast click is preserved between frames.
+assert.deepEqual(read(),[480,270,0,0]);
+handlers.pointerdown(evt(820,455,2));assert.deepEqual(read(),[480,270,4,4]);
+handlers.pointerup(evt(820,455,2));assert.deepEqual(read(),[480,270,0,0]);
+rect={left:0,top:0,width:1920,height:1080};
+handlers.pointerdown(evt(1420,620));assert.deepEqual(read(),[710,310,1,1]);
+handlers.blur();assert.deepEqual(read(),[-1,-1,0,0]);
+rect={left:30,top:250,width:640,height:360};
+handlers.pointerdown(evt(510,450));assert.deepEqual(read(),[720,300,1,1]);
+handlers.pointerup(evt(510,450));
+handlers.pointerdown({...evt(10,10),target:{}});
+assert.equal(read()[3],0);
+console.log("Browser pointer: scaled/offset/fullscreen positions, fast click, right click, blur and outside rejection passed.");

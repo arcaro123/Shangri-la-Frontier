@@ -5,7 +5,7 @@ p=Path(sys.argv[1])
 s=p.read_text(encoding="utf-8")
 patch="""<style id="shangri-viewport">
 html,body{margin:0!important;padding:0!important;width:100%;height:100%;overflow:hidden!important;background:#000!important;}
-canvas#canvas,canvas.emscripten{position:fixed!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(100vw,177.7777778vh)!important;height:min(100vh,56.25vw)!important;max-width:none!important;max-height:none!important;margin:0!important;padding:0!important;border:0!important;object-fit:contain;display:block;}
+canvas#canvas,canvas.emscripten{position:fixed!important;inset:0!important;transform:none!important;width:min(100vw,177.7777778vh)!important;height:min(100vh,56.25vw)!important;max-width:none!important;max-height:none!important;margin:auto!important;padding:0!important;border:0!important;object-fit:contain;display:block;pointer-events:auto!important;touch-action:none;}
 @supports(height:100dvh){canvas#canvas,canvas.emscripten{width:min(100vw,177.7777778dvh)!important;height:min(100dvh,56.25vw)!important;}}
 </style>
 <script id="shangri-auto-fullscreen">

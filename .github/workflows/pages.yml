@@ -38,6 +38,9 @@ jobs:
           command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python patches/native_audio_build.py prepare game
           cp patches/main_web.py game/main.py
+          python patches/browser_pointer_build.py prepare game
+          node patches/test_browser_pointer.cjs
+          python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
           python -m py_compile game/main.py game/deepcells/browser_audio.py game/deepcells/sound.py
           node --check patches/native_audio.js
           cp patches/test_polish.py game/test_polish.py
@@ -96,6 +99,8 @@ jobs:
         run: python patches/verify_web.py game
       - name: Afegeix el motor d'àudio natiu del navegador
         run: python patches/native_audio_build.py publish game
+      - name: Connecta el ratolí a les coordenades del joc
+        run: python patches/browser_pointer_build.py publish game
       - name: Publica amb una versió única per evitar la memòria cau
         run: python patches/version_web.py game/build/web
       - uses: actions/configure-pages@v5
