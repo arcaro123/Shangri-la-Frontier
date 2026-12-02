@@ -35,6 +35,7 @@ jobs:
           python patches/combat_polish_build.py game
           python patches/boss_map_build.py game
           python patches/release_polish_build.py game
+          python patches/pack_ai_build.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -63,6 +64,9 @@ jobs:
           cd game
           python test_enemy_motion.py
           rm test_enemy_motion.py
+          cp ../patches/test_pack_ai.py test_pack_ai.py
+          python test_pack_ai.py
+          rm test_pack_ai.py
           cp ../patches/test_combat_balance.py test_combat_balance.py
           python test_combat_balance.py
           rm test_combat_balance.py
