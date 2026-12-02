@@ -3,7 +3,7 @@ os.environ["SDL_VIDEODRIVER"]="dummy"
 os.environ["SDL_AUDIODRIVER"]="dummy"
 import pygame
 pygame.init();pygame.display.set_mode((960,540))
-from deepcells.entities import Player,Golem,Ogre
+from deepcells.entities import Player,Golem,Ogre,Walker,Archer,Charger
 from deepcells.rooms import Room
 from deepcells.collision import covered_tiles
 from deepcells.settings import TILE
@@ -28,6 +28,14 @@ assert p.y<7*TILE
 a=Ogre(600,288,"og",size="gran")
 b=Golem(600,288,"go",size="gran")
 assert (a.w,a.h)==(b.w,b.h)
+for size in ("petit","mitja","gran"):
+    for elite in (False,True):
+        giant=Ogre(600,288,"og",size=size,elite=elite)
+        for cls in (Walker,Archer,Charger):
+            goblin=cls(600,288,"gob",size=size,elite=elite)
+            assert p.h<goblin.h<giant.h,(cls.__name__,size,goblin.h,giant.h)
+            assert goblin.y+goblin.h==288
+print("Goblin variants: smaller hitboxes and unchanged foot anchoring passed.")
 assert ui_polish.portrait().get_bounding_rect().width>40
 assert ui_polish.station_art("forge").get_bounding_rect().bottom==88
 for i in range(3):assert ui_polish.scroll_icon(i).get_bounding_rect().height>70
