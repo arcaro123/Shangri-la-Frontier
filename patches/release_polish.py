@@ -7,6 +7,7 @@ ACTIONS=(("left","Esquerra","Izquierda","Left"),("right","Dreta","Derecha","Righ
 DEFAULT_KEYS={k:list(v) for k,v in KEYS.items()}
 LANGS=("ca","es","en")
 LABELS={
+"Diari i guia":("Diario y guía","Journal and guide"),"DIARI I GUIA":("DIARIO Y GUÍA","JOURNAL AND GUIDE"),
 "JUGAR":("JUGAR","PLAY"),"PAUSA":("PAUSA","PAUSED"),"OPCIONS":("OPCIONES","OPTIONS"),
 "Jugar":("Jugar","Play"),"Continuar":("Continuar","Continue"),"Opcions":("Opciones","Options"),
 "Tornar":("Volver","Back"),"Sortir":("Salir","Quit"),"HAS MORT":("HAS MUERTO","YOU DIED"),

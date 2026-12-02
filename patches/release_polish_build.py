@@ -35,7 +35,34 @@ def game(s):
     s=method(s,"Game","draw_menu",lambda m:rep(m,'            s.blit(SPR.fit(SPR.load(relief), r[2], r[3]), r[:2])','            RP.menu_panel(s,r,sel,enabled)'))
     s=method(s,"Game","draw_options_panel",lambda m:m+'        self.draw_text("F2 · Controls i qualitat",self.f_small,RP.GOLD,W//2,H-23,center=True)\n')
     s=method(s,"Game","draw_title",lambda m:m+'        self.draw_text("F2 · Controls i qualitat",self.f_small,RP.GOLD,14,H-26)\n')
-    s=method(s,"Game","draw_pause_panel",lambda m:m+'        self.draw_text("F2 · Controls i qualitat",self.f_small,RP.GOLD,14,H-24)\n')
+    # Keep one short pause menu and group the existing secondary actions.
+    s=method(s,"Game","menu_items",lambda m:rep(m,"        return MENU_ITEMS[self.mode]",'''        if self.mode=="pause":
+            items=MENU_ITEMS["pause"]
+            if getattr(self,"_pause_archive",False):
+                return list(items[2:8])+[("Tornar","pause_archive_back")]
+            return list(items[:2])+[("Diari i guia","pause_archive")]+list(items[8:])
+        return MENU_ITEMS[self.mode]'''))
+    def pause_action(m):
+        head,body=m.split("\\n",1)
+        return head+"\\n"+'''        if act in ("pause_archive","pause_archive_back"):
+            self._pause_archive=act=="pause_archive"
+            self.menu_sel=0
+            return
+        if self.mode=="pause":
+            self._pause_archive=False
+'''+body
+    s=method(s,"Game","do_menu",pause_action)
+    s=method(s,"Game","update_menu",lambda m:rep(m,'        if inp.pressed("m_back"):', '''        if self.mode=="pause" and getattr(self,"_pause_archive",False) and (inp.pressed("m_back") or inp.pressed("pause")):
+            self._pause_archive=False
+            self.menu_sel=0
+            self.sfx.play("ui_back")
+            return
+        if inp.pressed("m_back"):'''))
+    s=method(s,"Game","draw_pause_panel",lambda m:'''    def draw_pause_panel(self):
+        self.overlay(225)
+        self.draw_text("DIARI I GUIA" if getattr(self,"_pause_archive",False) else "PAUSA",self.f_big,RP.PAPER,W//2,72,center=True)
+        self.draw_menu()''')
+    s=method(s,"Game","draw",lambda m:rep(m,'        if self.mode != "dialog": self.draw_hud(cam)','        if self.mode not in ("dialog","pause"): self.draw_hud(cam)'))
     def armory(m):
         m=rep(m,'            pygame.draw.rect(s, (30, 26, 48) if sel else (18, 14, 28), (x, y, 166, 62), border_radius=8)\n            pygame.draw.rect(s, WEAPONS[wid]["color"] if (sel and un) else ((255, 255, 255) if sel else (80, 76, 108)), (x, y, 166, 62), 2, border_radius=8)',
            '            RP.menu_panel(s,(x,y,166,62),sel,un,WEAPONS[wid]["color"])')

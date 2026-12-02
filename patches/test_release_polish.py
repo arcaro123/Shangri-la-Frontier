@@ -24,6 +24,20 @@ pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 game=Game();pygame.display.set_mode=old
 out=Path("release-preview");out.mkdir(exist_ok=True)
 game.draw();pygame.image.save(game.screen,str(out/"title.png"))
+game.load_level(0);game.mode="pause";game.menu_sel=0
+original=list(__import__("deepcells.game",fromlist=["MENU_ITEMS"]).MENU_ITEMS["pause"])
+assert len(original)==10,original
+assert len(game.menu_items())==5
+assert game.menu_items()[2][1]=="pause_archive"
+assert game.item_enabled("pause_archive")
+game.draw();pygame.image.save(game.screen,str(out/"pause.png"))
+game.do_menu("pause_archive")
+assert len(game.menu_items())==7
+assert [v[1] for v in game.menu_items()[:-1]]==[v[1] for v in original[2:8]]
+game.draw();pygame.image.save(game.screen,str(out/"pause_archive.png"))
+game.do_menu("pause_archive_back")
+assert len(game.menu_items())==5
+game.mode="title"
 RP.open_settings(game);game.draw()
 pygame.image.save(game.screen,str(out/"settings.png"))
 game.mode="armory";game.draw_armory()
