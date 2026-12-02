@@ -1,0 +1,61 @@
+"""Run real renderer/cache regression and report headless frame timings."""
+import os
+os.environ["SDL_VIDEODRIVER"]="dummy"
+os.environ["SDL_AUDIODRIVER"]="dummy"
+import time,statistics
+from pathlib import Path
+import pygame
+pygame.init();pygame.display.set_mode((960,540))
+from deepcells.performance import ByteCache,FrameMonitor
+from deepcells import sprites as SPR
+from deepcells.game import Game
+
+# LRU budget and recent entries must survive eviction.
+c=ByteCache(32*32*4*2,2)
+for i in range(2):c[i]=pygame.Surface((32,32),pygame.SRCALPHA)
+assert c.get(0) is not None
+c[2]=pygame.Surface((32,32),pygame.SRCALPHA)
+assert c.get(1) is None and c.get(0) is not None
+assert c.bytes<=c.budget
+m=FrameMonitor()
+for _ in range(120):m.record(1/30,.027)
+assert m.level==2
+for _ in range(480):m.record(1/60,.006)
+assert m.level==0
+m.record(3.,.1);assert m.level==0
+
+# Stress the actual glow function with a representative moving-light workload.
+SPR._web_low_detail=False
+surface=pygame.Surface((640,360))
+for i in range(220):
+    SPR.glow(surface,320,180,(i%256,150,90),32+(i%45)*4,.65)
+assert SPR._glow_cache.bytes<=SPR._glow_cache.budget
+assert len(SPR._glow_shapes)<=24
+# Exercise the real world renderer in both quality modes, including minimap.
+original=pygame.display.set_mode
+pygame.display.set_mode=lambda size,flags=0,*a,**kw:original(size,0)
+g=Game()
+pygame.display.set_mode=original
+g.seed=1804
+g.load_level(0)
+g.mode="play"
+g._frame_monitor=FrameMonitor()
+g._show_perf=True
+g.opts["light"]=True;g.opts["bloom"]=True
+out=Path("performance-preview");out.mkdir(exist_ok=True)
+for level in (0,2):
+    g._perf_level=level;g._web_low_detail=level>0
+    for _ in range(8):g.draw()
+    samples=[]
+    for i in range(40):
+        g.real_t+=1/60
+        start=time.perf_counter()
+        g.draw()
+        samples.append((time.perf_counter()-start)*1000)
+    print("PERF real level renderer quality=%d median=%.2f ms p95=%.2f ms"%(level,statistics.median(samples),sorted(samples)[37]))
+    pygame.image.save(g.screen,str(out/("level-quality-%d.png"%level)))
+# Ensure a frame still accepts input and updates/draws without losing the world.
+g.step(1/60)
+assert g.running
+pygame.quit()
+print("Performance tests: memory budget, hysteresis, real world rendering and frame loop passed.")

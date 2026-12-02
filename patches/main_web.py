@@ -1,4 +1,4 @@
-"""Cooperative browser loop: never sleep inside the SDL clock."""
+"""Cooperative browser loop with measured adaptive quality, up to 60 FPS."""
 import asyncio
 import time
 import sys
@@ -6,29 +6,36 @@ import pygame
 from deepcells.game import Game, DATA_DIR
 from deepcells.settings import FPS
 from deepcells.persistence import restore_browser_files
+from deepcells.performance import FrameMonitor
 
 async def main():
     restore_browser_files(DATA_DIR)
-    game = Game()
+    game=Game()
+    monitor=game._frame_monitor=FrameMonitor()
     web=sys.platform=="emscripten"
     last=time.perf_counter()
-    # The browser schedules frames. Limit web rendering to 30 FPS to leave
-    # time for audio decoding/mixing and input; do not call SDL_Delay/tick.
-    interval=1/30
-    average=interval
+    due=last
+    interval=1/60
     while game.running:
         if web:
             now=time.perf_counter()
-            elapsed=now-last
-            if elapsed+0.001>=interval:
+            # Browser scheduling can arrive slightly early at 60 Hz.
+            if now>=due-.0015 and now-last>=.010:
+                elapsed=now-last
                 last=now
-                average=.92*average+.08*min(elapsed,.12)
-                game._web_low_detail=average>.043 if not getattr(game,'_web_low_detail',False) else average>.036
-                # Cap unusually long frames, not every frame at 1/30.
-                game.step(min(elapsed,0.075))
+                due=max(due+interval,now)
+                game._perf_level=monitor.level
+                game._web_low_detail=monitor.level>0
+                start=time.perf_counter()
+                # Real elapsed time, capped only for severe stalls/tab suspension.
+                game.step(min(elapsed,.075))
+                monitor.record(elapsed,time.perf_counter()-start)
             await asyncio.sleep(0)
         else:
-            game.step(min(game.clock.tick(FPS)/1000.0,1/30))
+            elapsed=game.clock.tick(FPS)/1000.
+            start=time.perf_counter()
+            game.step(min(elapsed,1/30))
+            monitor.record(elapsed,time.perf_counter()-start)
             await asyncio.sleep(0)
     game.save()
     game.save_meta()
