@@ -16,15 +16,15 @@ GROUPS={
     "world":("boss","door","portal","lift","trap_warning","curse"),
 }
 CHANNELS={group:(1,) for group in GROUPS}
-GAIN={"attack":.34,"impact":.32,"movement":.16,"reward":.30,"ui":.24,"world":.33}
+GAIN={"attack":.44,"impact":.42,"movement":.21,"reward":.39,"ui":.31,"world":.43}
 COOLDOWNS={"roll":.36,"coin":.25,"pickup":.22,"hit":.15,"hit_armor":.18,"hurt":.24,"step":.28,"ui_move":.14,"trap_warning":.45,"boss":.8,"die":.35,"door":.3,"portal":.35,"explode":.26}
 GROUP_GAP={"attack":.105,"impact":.13,"movement":.12,"reward":.18,"ui":.10,"world":.18}
 EVENT_GROUP={name:group for group,events in GROUPS.items() for name in events}
 PRIORITY={"hurt":3,"die":4,"boss":4,"portal":3,"ui_confirm":3,"ui_back":3,"ui_error":3,"heal":3,"explode":2,"chest":2,"curse":3}
 PRIORITY.update({"roll":3,"hit":2,"hit_armor":2,"hurt":4,"trap_warning":4,"die":5,"boss":4})
 MAX_EFFECTS=1
-MUSIC_GAIN=.46
-STORY_GAIN=.42
+MUSIC_GAIN=.56
+STORY_GAIN=.51
 
 class Sfx:
     def __init__(self):
@@ -79,7 +79,7 @@ class Sfx:
     def set_volume(self,v):
         self.volume=max(0.,min(1.,v))
         for name,clips in self.sounds.items():
-            for snd in clips:snd.set_volume((0.31 if name=="roll" else GAIN[EVENT_GROUP[name]])*self.volume)
+            for snd in clips:snd.set_volume((0.40 if name=="roll" else GAIN[EVENT_GROUP[name]])*self.volume)
         if self.volume==0:self._stop_effect()
 
     def _stop_effect(self):
