@@ -11,7 +11,7 @@ if sys.argv[1]=="prepare":
     source=source.replace(old,"from . import browser_pointer\n\n"+old,1)
     old="        elif event.type == pygame.MOUSEBUTTONDOWN:"
     assert source.count(old)==1
-    source=source.replace(old,"        elif event.type == pygame.MOUSEBUTTONDOWN and not browser_pointer.active():",1)
+    source=source.replace(old,"        elif event.type == pygame.MOUSEBUTTONDOWN and browser_pointer.native_event(event):",1)
     old="        self.inp.clear()\n        for ev in pygame.event.get():"
     assert source.count(old)==1
     source=source.replace(old,"        self.inp.clear()\n        browser_pointer.poll()\n        for ev in pygame.event.get():",1)
@@ -21,6 +21,13 @@ if sys.argv[1]=="prepare":
     old="        self.screen = pygame.display.set_mode((W, H), 0 if sys.platform"
     assert source.count(old)==1
     source=source.replace(old,"        browser_pointer.install()\n"+old,1)
+    old='pygame.mouse.set_visible(self.mode in PICK_MODES or self.mode in ("tree","bestiary"))'
+    assert source.count(old)==1
+    source=source.replace(old,'pygame.mouse.set_visible(sys.platform=="emscripten" or self.mode in PICK_MODES or self.mode in ("tree","bestiary"))',1)
+    # Native fullscreen must not recreate SDL's canvas in the browser.
+    old='        on = not self.opts["fullscreen"]'
+    assert source.count(old)==1
+    source=source.replace(old,'        if sys.platform=="emscripten":\\n            return\\n'+old,1)
     path.write_text(source,encoding="utf-8")
     print("Pointer adapter integrated into input and menu coordinate paths.")
 elif sys.argv[1]=="publish":

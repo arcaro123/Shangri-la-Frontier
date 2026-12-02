@@ -56,6 +56,12 @@ jobs:
         with:
           name: object-design-preview
           path: props-preview
+      - name: Prova el ratolí al menú real
+        run: |
+          cp patches/test_pointer_game.py game/test_pointer_game.py
+          cd game
+          python test_pointer_game.py
+          rm test_pointer_game.py
       - name: Prova el mapa, el so i els objectes reals
         run: |
           cd game
