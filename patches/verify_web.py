@@ -1,0 +1,23 @@
+"""Verify the generated Pygbag archive contains the actual patched game."""
+from pathlib import Path
+import zipfile
+import sys
+game=Path(sys.argv[1])
+web=game/"build/web"
+apks=list(web.rglob("*.apk"))
+assert apks,"No game archive"
+targets=["deepcells/map_art.py","deepcells/sound.py","deepcells/sprites.py",
+         "assets/props.png","assets/sanctuary/chronicle.png","assets/sanctuary/settings.png","assets/sanctuary/altar.png"]
+targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]
+targets += [str(p.relative_to(game)) for p in (game/"assets").glob("chest_*.png")]
+for apk in apks:
+    with zipfile.ZipFile(apk) as z:
+        names=z.namelist()
+        if not any(n.endswith("deepcells/map_art.py") for n in names):continue
+        for target in targets:
+            matches=[n for n in names if n==target or n.endswith("/"+target)]
+            assert matches,(apk,target,"missing from archive")
+            assert any(z.read(n)==(game/target).read_bytes() for n in matches),(apk,target,"different from patched source")
+        print("Verified",len(targets),"patched sources and sprites inside",apk)
+        break
+else:raise AssertionError("Game archive did not contain map module")

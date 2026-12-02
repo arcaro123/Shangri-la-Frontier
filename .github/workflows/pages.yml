@@ -32,6 +32,9 @@ jobs:
           unzip -q shangri-web-part-2.zip -d game
           test -f game/main.py
           cp patches/story.py game/deepcells/story.py
+          cp patches/map_art.py game/deepcells/map_art.py
+          cp patches/sound.py game/deepcells/sound.py
+          cp patches/test_polish.py game/test_polish.py
           cp patches/test_story.py game/test_story.py
       - uses: actions/setup-python@v5
         with:
@@ -44,6 +47,17 @@ jobs:
         with:
           name: object-design-preview
           path: props-preview
+      - name: Prova el mapa, el so i els objectes reals
+        run: |
+          cd game
+          python test_polish.py
+          rm test_polish.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: polish-preview
+          path: game/polish-preview
+      - name: Neteja les captures de revisió
+        run: rm -rf game/polish-preview
       - name: Prova les escenes del pròleg
         run: |
           cd game
@@ -72,6 +86,10 @@ jobs:
           PY
       - name: Adapta el joc a pantalla completa
         run: python patches/fullscreen_web.py game/build/web/index.html
+      - name: Verifica els fitxers dins del paquet web
+        run: python patches/verify_web.py game
+      - name: Publica amb una versió única per evitar la memòria cau
+        run: python patches/version_web.py game/build/web
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
