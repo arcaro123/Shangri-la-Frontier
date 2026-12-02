@@ -78,7 +78,7 @@ def king(s,role,i,phase):
     metal=((105,116,137),(115,88,133),(81,105,143))[phase-1]
     cloth=((76,54,94),(106,49,78),(42,71,104))[phase-1]
     light=((176,230,221),(249,132,165),(113,216,255))[phase-1]
-    u=i/7;w=math.sin(i*math.tau/8);cy=70+round(2*w)
+    u=i/7;w=math.sin(i*math.tau/8);cy=83+round(2*w)
     if role=="death":cy+=round(u*28)
     cx=96
     spread=8+phase*6+(round(10*math.sin(math.pi*u)) if role in ("windup","phase","attack") else 0)
@@ -122,7 +122,7 @@ def king(s,role,i,phase):
 
 @lru_cache(maxsize=160)
 def frame(kind,role,i,phase,face):
-    s=pygame.Surface((208,136),pygame.SRCALPHA)
+    s=pygame.Surface((208,164 if kind=='king' else 136),pygame.SRCALPHA)
     if kind=="dragon":dragon(s,role,i,phase)
     else:king(s,role,i,phase)
     if role=="death":s.set_alpha(max(0,255-round(230*i/7)))
@@ -145,7 +145,7 @@ def draw(b,s,cam,kind):
     if kind=="dragon":
         s.blit(im,(round(x-104),round(bottom-120)))
     else:
-        s.blit(im,(round(x-96),round(b.cy-cam[1]-70)))
+        s.blit(im,(round(x-96),round(b.cy-cam[1]-83)))
     if b.tele>0:
         col=(255,175,100) if kind=="dragon" else (160,225,255)
         pygame.draw.line(s,col,(round(x-20),round(b.y-cam[1]-7)),(round(x+20),round(b.y-cam[1]-7)),2)
@@ -161,7 +161,7 @@ class Defeat:
         i=min(7,int(self.t*5))
         im=frame(self.kind,"death",i,3,self.face if self.kind=="dragon" else 1)
         x=self.cx-cam[0]
-        y=self.bottom-cam[1]-120 if self.kind=="dragon" else self.cy-cam[1]-70
+        y=self.bottom-cam[1]-120 if self.kind=="dragon" else self.cy-cam[1]-83
         s.blit(im,(round(x-(104 if self.kind=="dragon" else 96)),round(y)))
 @lru_cache(maxsize=3)
 def monument(phase):
@@ -190,3 +190,17 @@ def arena(g,cam):
         y=b.floor_px-cam[1]
         if -180<x<g.screen.get_width()+180:
             g.screen.blit(monument(b.phase()),(round(x-160),round(y-260)))
+
+def final_hud(g,b):
+    s=g.screen
+    w=400;x=(s.get_width()-w)//2;y=80
+    col=((125,220,199),(235,133,182),(112,207,250))[b.phase()-1]
+    g.draw_text(b.title,g.f_mid,(244,228,192),s.get_width()//2,40,center=True)
+    pygame.draw.rect(s,(17,20,32),(x-7,y-5,w+14,24))
+    pygame.draw.rect(s,GOLD,(x-7,y-5,w+14,24),1)
+    pygame.draw.rect(s,(62,36,52),(x,y,w,14))
+    pygame.draw.rect(s,shade(col,.66),(x,y,int(w*max(0.,min(1.,b.hp/b.max_hp))),14))
+    pygame.draw.rect(s,col,(x,y,int(w*max(0.,min(1.,b.hp/b.max_hp))),3))
+    for j in (1,2):pygame.draw.line(s,GOLD,(x+j*w//3,y),(x+j*w//3,y+14),2)
+    gem(s,x-9,y+7,7,col);gem(s,x+w+9,y+7,7,col)
+    g.draw_text(("I · DESPERTAR","II · RESSONÀNCIA","III · ÚLTIMA LLUM")[b.phase()-1],g.f_small,col,s.get_width()//2,104,center=True)
