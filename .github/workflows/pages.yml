@@ -35,7 +35,11 @@ jobs:
           cp patches/map_art.py game/deepcells/map_art.py
           cp patches/sound.py game/deepcells/sound.py
           cp patches/browser_audio.py game/deepcells/browser_audio.py
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
           python patches/native_audio_build.py prepare game
+          cp patches/main_web.py game/main.py
+          python -m py_compile game/main.py game/deepcells/browser_audio.py game/deepcells/sound.py
+          node --check patches/native_audio.js
           cp patches/test_polish.py game/test_polish.py
           cp patches/test_story.py game/test_story.py
       - uses: actions/setup-python@v5

@@ -4,6 +4,8 @@
   const AudioContext = window.AudioContext || window.webkitAudioContext;
   let ctx = null;
   let unlocked = false;
+  let unlocking = false;
+  let preloaded = false;
   const buffers = new Map();
   const slots = [0,1].map(() => ({token:0,source:null,gain:null,volume:1,wanted:null}));
   function context(){
@@ -71,17 +73,22 @@
     if(s.gain)s.gain.gain.setTargetAtTime(s.volume,context().currentTime,.015);
   }
   async function unlock(){
+    if(unlocking || (unlocked && ctx && ctx.state==="running"))return;
+    unlocking=true;
     try{
       const audio=context();if(!audio)return;
-      await audio.resume();
+      if(audio.state!=="running")await audio.resume();
       unlocked=audio.state==="running";
       if(!unlocked)return;
       for(let i=0;i<slots.length;i++){
         const s=slots[i];if(s.wanted&&!s.source)launch(i,s.wanted);
       }
-      for(const path of ["audio/roll.wav","audio/step.ogg","audio/hit.ogg","audio/ui_confirm.ogg","audio/slash.ogg"])
-        load(path).catch(()=>{});
-    }catch(_){}
+      if(!preloaded){
+        preloaded=true;
+        for(const path of ["audio/roll.ogg","audio/step.ogg","audio/hit.ogg","audio/ui_confirm.ogg","audio/slash.ogg"])
+          load(path).catch(()=>{});
+      }
+    }catch(_){}finally{unlocking=false}
   }
   for(const name of ["pointerdown","click","keydown","touchend"])window.addEventListener(name,unlock,true);
   window.addEventListener("pagehide",()=>{stop(0);stop(1)});

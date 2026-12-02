@@ -66,7 +66,7 @@ class Sfx:
             clips=[]
             for suffix in (("",) if name=="roll" else ("","_2","_3")):
                 try:
-                    snd=self._sound(str(root/"audio"/(name+suffix+(".wav" if name=="roll" else ".ogg"))))
+                    snd=self._sound(str(root/"audio"/(name+suffix+".ogg")))
                     clips.append(snd)
                 except (pygame.error,OSError):pass
             if clips:self.sounds[name]=clips

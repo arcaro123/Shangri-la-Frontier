@@ -1,6 +1,6 @@
 """Generate a restrained cloth/air roll, and package native browser sound files."""
 from pathlib import Path
-import sys, wave, struct, random, math, json, shutil
+import sys, wave, struct, random, math, json, shutil, subprocess
 root=Path(sys.argv[2])
 def roll():
     p=root/"assets/audio/roll.wav"
@@ -17,6 +17,9 @@ def roll():
     data=b"".join(struct.pack("<h",round(v/peak*.27*32767)) for v in values)
     with wave.open(str(p),"wb") as w:
         w.setnchannels(1);w.setsampwidth(2);w.setframerate(rate);w.writeframes(data)
+    ogg=p.with_suffix(".ogg")
+    subprocess.run(["ffmpeg","-v","error","-y","-i",str(p),"-c:a","libvorbis","-q:a","5",str(ogg)],check=True)
+    p.unlink()
     # This one action had been sharing the enemies' dash effect.
     path=root/"deepcells/entities.py"
     source=path.read_text(encoding="utf-8")
@@ -44,7 +47,7 @@ def roll():
         for p in (root/"assets"/folder).iterdir():
             if p.suffix in (".ogg",".wav"):lengths[folder+"/"+p.name]=duration(p)
     (root/"assets/native_audio_lengths.json").write_text(json.dumps(lengths),encoding="utf-8")
-    assert .28<=lengths["audio/roll.wav"]<=.30
+    assert .28<=lengths["audio/roll.ogg"]<=.30
     print("New roll cue and",len(lengths),"native audio durations verified.")
 def publish():
     assets=root/"assets";web=root/"build/web"
