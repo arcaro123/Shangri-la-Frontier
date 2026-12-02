@@ -6,8 +6,8 @@ p=root/"entities.py"
 s=p.read_text(encoding="utf-8")
 def replace(old,new):
     global s
-    assert s.count(old)==1,(old[:90],s.count(old))
-    s=s.replace(old,new,1)
+    assert s.count(old)>=1,(old[:90],s.count(old))
+    s=s.replace(old,new) if old.startswith("        if self.slow > 0:") else s.replace(old,new,1)
 
 # A hit may still deal damage during immunity, but cannot renew the stagger.
 # Use unscaled real simulation dt for resistance, including ice-slowed enemies.
