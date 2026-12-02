@@ -18,21 +18,13 @@ jobs:
           from pathlib import Path
           import ast
           root=Path('game/deepcells')
-          for name in ('collision','enemy_scale','tree_ui','sprites','game','entities','pixel_enemies','sanctuary','fracture','legacy','settings','map_art'):
-              p=root/(name+'.py')
-              s=p.read_text()
-              a=ast.parse(s)
+          for name,methods in {'sanctuary':('render_people','render_architecture'),'pixel_enemies':('draw_enemy','frame_for','draw','frame'),'game':('draw_minimap','scroll_rects','draw_ambient','bake_chunk'),'entities':('move','setup'),'sprites':('fade','fit','set_light_target','pop_lights'),'rooms':('is_solid','tile','solid_px')}.items():
+              s=(root/(name+'.py')).read_text();a=ast.parse(s)
               print('MODULE',name)
-              if name in ('collision','enemy_scale','tree_ui','settings'):
-                  print(s)
-                  continue
               for node in ast.walk(a):
-                  if isinstance(node,ast.ClassDef) and node.name=='Golem':
-                      print(ast.get_source_segment(s,node))
-                  if isinstance(node,ast.FunctionDef) and (node.name in ('move','glow','apply_lighting','draw_hud','draw_scrolls','draw_hub_objects','draw_text','draw_decor','draw_background','draw_architecture','draw_tiles','weapon_blit','draw_pixel_enemy','draw_world') and name not in ('entities',) or name=='entities' and node.name=='move' or 'forge' in node.name or 'altar' in node.name):
-                      print('FUNC',node.name,ast.get_source_segment(s,node)[:18000])
-              if name in ('sanctuary','fracture','legacy','pixel_enemies','game'):
-                  for i,l in enumerate(s.splitlines()):
-                      if any(x in l.lower() for x in ('forja del llegat','altar dels camins','golem','forge','ui_head','ui_hp','portrait','pergamins de poder')):
-                          print('LINE',i+1,l[:300])
+                  if isinstance(node,ast.FunctionDef) and node.name in methods:print('FUNC',node.name,ast.get_source_segment(s,node)[:18000])
+              if name=='pixel_enemies':
+                  for line in s.splitlines():
+                      if 'height' in line.lower() or 'golem' in line.lower() or 'ogre' in line.lower() or 'slam' in line:print('LINE',line)
+          print('ASSETS', [str(p) for p in Path('game/assets').rglob('*') if any(k in p.name.lower() for k in ('forge','anvil','altar','portrait','goblin'))][:80])
           PY
