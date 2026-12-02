@@ -212,12 +212,15 @@ def update(e,g,dt):
             return True
         return False
     if not sees:return False
-    dx=p.cx-e.cx;dy=p.cy-e.cy
+    goal_y=p.y+p.h-e.h/2 if hasattr(p,"y") and hasattr(p,"h") else p.cy
+    dx=p.cx-e.cx;dy=goal_y-e.cy
     if not e.on_ground:return False
     # Keep ranged units' existing firing/spacing on the same elevation.
     if type(e).__name__ in ("Archer","Mage") and abs(dy)<95:return False
-    if go(e,g,p.cx,p.cy,135,dt):return True
-    if type(e).__name__ in ("Charger","Ogre","Golem","Knight") and abs(dx)>175 and abs(dy)<95 and e.safe_step(g.room,sign(dx)):
+    if go(e,g,p.cx,goal_y,135,dt):return True
+    name=type(e).__name__
+    reach={"Charger":420 if e.cool<=0 else 175,"Ogre":360,"Golem":420,"Knight":340}.get(name,999)
+    if abs(dx)>reach and abs(dy)<95 and e.safe_step(g.room,sign(dx)):
         e.face=sign(dx)
         if hasattr(e,"dirx"):e.dirx=e.face
         e.vx=e.face*(72 if e.h>=100 else 110)
