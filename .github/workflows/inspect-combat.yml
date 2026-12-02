@@ -18,10 +18,23 @@ jobs:
           from pathlib import Path
           import ast
           root=Path('game/deepcells')
-          for name,methods in {'game':('step','update','draw','__init__','draw_minimap','draw_world','new_run','start_run','load_level','draw_decor','draw_architecture','draw_background'),'cartography':('minimap',),'sprites':('scaled','fade','fit','load','glow','variant','weapon_icon'),'spatial':('query','rebuild')}.items():
+          for name in ('entities','game','pixel_enemies','animation_timing','progression','relics','enemy_scale'):
               s=(root/(name+'.py')).read_text();a=ast.parse(s)
               print('MODULE',name)
-              for node in ast.walk(a):
-                  if isinstance(node,ast.FunctionDef) and node.name in methods:
-                      print('FUNC',node.name,ast.get_source_segment(s,node)[:18000])
+              if name=='entities':
+                  for cls in a.body:
+                      if not isinstance(cls,ast.ClassDef):continue
+                      for node in cls.body:
+                          if isinstance(node,ast.FunctionDef) and (cls.name=='Player' and node.name in ('update','draw','draw_weapon','start_attack','update_attack','attack_total','attack_box') or cls.name=='Enemy' and node.name in ('update','hit','sees_player','safe_step','render','nav','setup') or node.name=='ai' and cls.name not in ('Boss',)):
+                              print('CLASSFUNC',cls.name,node.name,ast.get_source_segment(s,node))
+              elif name=='game':
+                  for node in ast.walk(a):
+                      if isinstance(node,ast.FunctionDef) and node.name in ('hit_targets','attackers','alert_nearby','near_player','update_play','spawn_all','add_hitstop','add_shake','add_punch','on_enemy_dead','burst'):
+                          print('FUNC',node.name,ast.get_source_segment(s,node))
+              elif name in ('pixel_enemies','animation_timing'):
+                  print(s)
+              else:
+                  for node in ast.walk(a):
+                      if isinstance(node,ast.FunctionDef) and (name=='enemy_scale' or any(x in node.name for x in ('weapon','damage','attack','hit','prepare','projectile'))):
+                          print('FUNC',node.name,ast.get_source_segment(s,node))
           PY
