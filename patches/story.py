@@ -9,28 +9,28 @@ from .settings import W, H
 
 # (chapter, subtitle, theme, seconds, two timed captions, accent)
 SCENES = (
-    ("01", "La ciutat que recordava", "fortalesa", 12.0, (
-        ("NARRADOR", "Sota la muntanya, els gremis van construir una ciutat.", "Els seus cristalls conservaven records, noms i camins."),
-        ("NARRADOR", "Cada generació hi deixava una part de la seva història.", "Creien que res no podria esborrar aquell llegat.")
+    ("01", "El llegat", "fortalesa", 12.0, (
+        ("NARRADOR", "Sota la muntanya, els gremis van alçar una ciutat.", "Els seus cristalls guardaven la memòria de generacions."),
+        ("NARRADOR", "Tot el que havien descobert vivia dins d'aquella llum.", "Fins que el cor de la ciutat va començar a fallar.")
     ), (242, 195, 131)),
-    ("02", "La nit de la Fractura", "cristall", 13.0, (
-        ("NARRADOR", "Una galeria es va enfonsar. La llum dels cristalls es va trencar.", "Els passadissos van quedar separats i els arxius, soterrats."),
-        ("NARRADOR", "Els supervivents es van dispersar pels vuit biomes.", "Ningú no va tornar a veure el cor de la ciutat.")
+    ("02", "La Fractura", "cristall", 13.0, (
+        ("NARRADOR", "Una nit, una galeria es va enfonsar.", "La llum es va trencar. Els camins es van separar."),
+        ("NARRADOR", "Els supervivents es van dispersar pels vuit biomes.", "El cor de la ciutat va quedar en silenci.")
     ), (163, 211, 255)),
     ("03", "El caminant", "coves", 11.0, (
-        ("NARRADOR", "Molt temps després, un goblin arriba a les profunditats.", "Entre les pedres descobreix un fragment que encara emet llum."),
-        ("NARRADOR", "No sap a qui pertanyia aquell record.", "Però la seva resplendor assenyala un refugi encara habitat.")
+        ("NARRADOR", "Molt temps després, un goblin troba un fragment.", "Encara conserva una espurna de la llum antiga."),
+        ("NARRADOR", "El fragment assenyala un lloc que encara respira.", "Un refugi, amagat entre les profunditats.")
     ), (152, 229, 187)),
     ("04", "Una veu entre les runes", "mines", 13.0, (
-        ("IORA · CARTÒGRAFA", "Has trobat un fragment? Creia que tots s'havien perdut.", "Els camins ja no són com els dels meus mapes."),
-        ("IORA · CARTÒGRAFA", "Vine al santuari. Hi trobaràs altres supervivents.", "Si recuperem els records, potser podrem obrir els camins.")
+        ("IORA · CARTÒGRAFA", "Aquesta llum... Creia que l'havíem perduda per sempre.", "Els meus mapes ja no reconeixen aquests camins."),
+        ("IORA · CARTÒGRAFA", "Vine al santuari. No som els únics que quedem.", "Potser encara podem reconstruir el nostre món.")
     ), (250, 212, 145)),
     ("05", "El darrer refugi", "panta", 12.0, (
-        ("NARRADOR", "La Casa dels Gremis és una ombra del que havia estat.", "Però encara hi ha una forja, un arxiu i persones que esperen."),
-        ("NARRADOR", "Cada fragment recuperat pot ajudar a restaurar la llar.", "Parla amb els habitants. Les teves decisions deixaran empremta.")
+        ("NARRADOR", "La Casa dels Gremis encara s'alça entre les ruïnes.", "La forja i l'arxiu esperen una nova oportunitat."),
+        ("NARRADOR", "Cada record recuperat pot retornar-li la vida.", "I cada decisió deixarà una empremta en els habitants.")
     ), (235, 181, 111)),
-    ("06", "El primer pas", "tron", 11.0, (
-        ("NARRADOR", "A les profunditats t'esperen guardians i secrets oblidats.", "Cada expedició és una oportunitat de recuperar el llegat."),
+    ("06", "Més enllà de la porta", "tron", 11.0, (
+        ("NARRADOR", "A l'altra banda, els guardians custodien els secrets.", "El camí cap al cor perdut encara és desconegut."),
         ("EL TEU VIATGE COMENÇA", "El santuari serà el teu punt de partida.", "Explora. Descobreix. Reconstrueix.")
     ), (246, 218, 159)),
 )
@@ -175,82 +175,184 @@ def crystal(s,x,y,t,accent,broken=False):
         pygame.draw.lines(s,(52,91,128),False,pts,7)
         pygame.draw.lines(s,accent,False,pts,2)
 
+@lru_cache(maxsize=1)
+def film_layer():
+    return pygame.Surface((W,H))
+
+def veil(s,color,alpha):
+    if alpha <= 0:
+        return
+    layer=film_layer()
+    layer.fill(color)
+    layer.set_alpha(max(0,min(255,int(alpha))))
+    s.blit(layer,(0,0))
+
+def shot(s,t,zoom,pan=0):
+    # One low-resolution composition and one bounded nearest-neighbour camera pass.
+    if zoom<=1.001 and not pan:
+        return
+    w=max(W,round(W*zoom)); h=max(H,round(H*zoom))
+    enlarged=pygame.transform.scale(s,(w,h))
+    s.blit(enlarged,((W-w)//2+int(pan),(H-h)//2))
+
+def dust(s,t,accent,origin=(480,190),strength=1.0):
+    # Deterministic particles: scrubbing or replaying a chapter gives the same frame.
+    for i in range(55):
+        angle=i*2.399
+        age=max(0,t)*(0.65+(i%7)*0.065)
+        px=origin[0]+math.cos(angle)*age*(28+i%11*5)
+        py=origin[1]+math.sin(angle)*age*(20+i%8*4)+age*age*10
+        if 0<px<W and 34<py<410:
+            size=max(1,int((4+i%4)*(1-clamp(t/9))))
+            col=tuple(int(v*(.40+.60*strength)) for v in accent)
+            pygame.draw.polygon(s,col,[(int(px),int(py)-size),(int(px)+size,int(py)),(int(px),int(py)+size),(int(px)-size,int(py))])
+
+def fragment(s,x,y,t,accent,scale=1.0):
+    a=round(13*scale); b=round(7*scale)
+    light(s,accent,max(24,round(56*scale)),x,y)
+    pygame.draw.polygon(s,(43,95,85),[(x,y-a),(x+b,y),(x,y+a),(x-b,y)])
+    pygame.draw.polygon(s,accent,[(x,y-a),(x+b,y),(x,y+a),(x-2,y)])
+    pygame.draw.polygon(s,(226,255,239),[(x,y-a),(x+2,y-2),(x,y+2),(x-b,y)])
+
+def portal(s,t,x,y,accent):
+    arch=pygame.Rect(x-83,y-244,166,244)
+    pygame.draw.rect(s,(24,26,38),arch,border_radius=77)
+    pygame.draw.rect(s,(102,91,84),arch,12,border_radius=77)
+    pygame.draw.rect(s,(176,144,99),arch.inflate(-16,-16),2,border_radius=65)
+    amount=ease((t-2.7)/3.7)
+    if amount>0:
+        for i in range(7):
+            radius=int((18+i*9)*amount)
+            pygame.draw.ellipse(s,(35+i*12,56+i*11,66+i*9),(x-radius,y-122-radius*1.35,radius*2,max(1,radius*2.7)),2)
+        light(s,accent,105,x,y-118)
+        for i in range(12):
+            ang=i*math.tau/12+t*.3
+            px=x+int(math.cos(ang)*58)
+            py=y-122+int(math.sin(ang)*91)
+            pygame.draw.circle(s,accent,(px,py),2)
+
 def scene(s,n,t,duration,theme,accent):
     u=ease(t/duration)
+    floor=384
     if n == 0:
-        # The original painted landscape establishes the world before the descent.
-        z=1.04+.06*u
-        # Quantize zoom to avoid an unbounded cache.
-        w=int(W*z)//16*16
-        h=round(w*H/W)
-        art=image("title_art.png",w,h)
-        s.blit(art,(-(w-W)//2+int(10*(.5-u)),-(h-H)//2))
-        light(s,(255,183,104),104,650,160)
+        # Establishing shot, then a descent into the city and its living crystal.
+        if t<5.7:
+            z=1.06+.12*ease(t/5.7)
+            w=max(W,int(W*z)//16*16)
+            h=round(w*H/W)
+            art=image("title_art.png",w,h)
+            s.blit(art,(-(w-W)//2+int(15*(.5-u)),-(h-H)//2))
+            light(s,(255,183,104),104,650,160)
+            veil(s,(7,10,19),95*ease((t-4.9)/.8))
+        else:
+            local=t-5.7
+            stage(s,theme,local,accent)
+            ground(s,theme,floor)
+            for x0 in (110,260,700,850):
+                at(s,fitted("decor_crystal_c.png",55),x0,floor)
+                light(s,accent,44,x0,floor-28)
+            crystal(s,W//2,220,local,accent)
+            shot(s,t,1.02+.08*ease(local/6))
+            veil(s,(7,10,19),95*(1-ease(local/.7)))
     elif n == 1:
+        fracture=3.3
+        dt=max(0,t-fracture)
         stage(s,theme,t,accent)
-        ground(s,theme)
-        for x in (100,245,715,860):
-            at(s,fitted("decor_crystal_c.png",55),x,344)
-        crystal(s,W//2,190,t,accent,broken=t>3)
-        if 3<t<3.45:
-            flash=pygame.Surface((W,H))
-            flash.fill((180,210,239))
-            flash.set_alpha(int(75*(1-(t-3)/.45)))
-            s.blit(flash,(0,0))
+        ground(s,theme,floor)
+        for i,x0 in enumerate((90,236,714,870)):
+            at(s,fitted("decor_crystal_c.png",60),x0,floor)
+            if t<fracture:
+                light(s,accent,45,x0,floor-33)
+        crystal(s,W//2,220,t,accent,broken=t>=fracture)
+        if t>=fracture:
+            # Fracture: travelling cracks, scattered fragments, dust and camera recoil.
+            for i in range(9):
+                x0=W//2+(i-4)*55
+                pts=[(x0,384),(x0+(i%3-1)*25,355),(x0+(i%4-2)*34,332)]
+                pygame.draw.lines(s,(56,81,106),False,pts,3)
+            dust(s,dt,accent,(W//2,205),max(.15,1-dt/10))
+            shot(s,t,1.06,int(math.sin(dt*39)*12*max(0,1-dt/1.1)))
+            veil(s,(204,229,247),110*max(0,1-dt/.42))
+            veil(s,(5,10,22),115*ease((dt-2)/6))
+        else:
+            shot(s,t,1.03+.04*ease(t/fracture))
     elif n == 2:
         stage(s,theme,t,accent)
-        ground(s,theme)
-        for x in (55,300,730,920):
-            at(s,fitted("decor_rock.png",28),x,344)
-        hx=160+int(365*ease(t/5.5))
-        hero(s,"run" if t<5.5 else "idle",t,hx,344)
-        fx=645
-        light(s,accent,80,fx,300)
-        cy=300+int(7*math.sin(t*2.5))
-        pygame.draw.polygon(s,accent,[(fx,cy-15),(fx+9,cy),(fx,cy+13),(fx-9,cy)])
-        pygame.draw.polygon(s,(220,255,234),[(fx,cy-13),(fx+4,cy),(fx,cy+3)])
+        ground(s,theme,floor)
+        for x0 in (55,300,730,920):
+            at(s,fitted("decor_rock.png",28),x0,floor)
+        approach=ease(t/4.6)
+        hx=125+int(450*approach)
+        hero(s,"run" if t<4.6 else "idle",t,hx,floor,130)
+        pickup=ease((t-4.6)/1.8)
+        fx=int(658+(hx+43-658)*pickup)
+        fy=int(342+(276-342)*pickup+5*math.sin(t*2.4))
+        fragment(s,fx,fy,t,accent,1.1)
+        if t>6.4:
+            for i in range(5):
+                p=clamp((t-6.4-i*.2)/1.4)
+                bx=fx+int((W-70-fx)*p)
+                by=fy-int(120*p)
+                pygame.draw.circle(s,accent,(bx,by),max(1,3-i//2))
+        shot(s,t,1.0+.08*ease((t-4.1)/3),-int(20*ease((t-4.1)/3)))
     elif n == 3:
         stage(s,theme,t,accent)
-        ground(s,theme)
-        light(s,(255,183,94),120,687,207)
-        at(s,fitted("decor_lantern.png",62),815,344)
-        hero(s,"idle",t,300,344,124)
-        # Iora's original portrait is a deliberately framed dialogue close-up.
-        at(s,fitted("sanctuary/iora_portrait.png",268),690,351)
-        pygame.draw.line(s,accent,(432,302),(510,302),1)
-        light(s,accent,39,472,302)
+        ground(s,theme,floor)
+        at(s,fitted("decor_lantern.png",62),815,floor)
+        light(s,(255,183,94),120,815,floor-45)
+        close=ease((t-5.8)/1.3)
+        hero(s,"idle",t,290-int(30*close),floor,124)
+        # Iora's portrait is framed as an intentional reverse-shot, not a world NPC sprite.
+        portrait_h=250+int(48*close)
+        px=686-int(38*close)
+        at(s,fitted("sanctuary/iora_portrait.png",portrait_h),px,floor+5)
+        fragment(s,399,308+int(4*math.sin(t*2)),t,accent,.65)
+        pygame.draw.line(s,accent,(422,308),(500,308),1)
+        shot(s,t,1.02+.06*close)
     elif n == 4:
         stage(s,theme,t,accent)
-        ground(s,theme)
-        # Fade from the abandoned hall to the restored hall: an aspiration, not a save mutation.
-        hall0=fitted("sanctuary/hall_0.png",295)
-        hall3=fitted("sanctuary/hall_3.png",295)
-        at(s,hall0,480,344)
-        blend=hall3.copy()
-        blend.set_alpha(int(255*ease((t-4)/5)))
-        at(s,blend,480,344)
-        hero(s,"idle",t,290,344,105)
-        light(s,accent,75,480,208)
+        ground(s,theme,floor)
+        hall0=fitted("sanctuary/hall_0.png",330)
+        hall3=fitted("sanctuary/hall_3.png",330)
+        at(s,hall0,W//2,floor)
+        restoration=ease((t-4)/5)
+        if restoration>0:
+            blend=hall3.copy()
+            blend.set_alpha(int(255*restoration))
+            at(s,blend,W//2,floor)
+        hero(s,"run" if t<3.2 else "idle",t,170+int(122*ease(t/3.2)),floor,105)
+        if restoration>0:
+            for x0 in (380,480,580):
+                light(s,accent,60,x0,240)
+            for i in range(14):
+                px=320+(i*31)%340
+                py=350-int((t*15+i*29)%170)
+                pygame.draw.circle(s,accent,(px,py),1+i%2)
+        shot(s,t,1.03+.05*u)
     else:
         stage(s,theme,t,accent)
-        ground(s,theme)
-        for x in (170,790):
-            at(s,fitted("decor_lantern.png",68),x,344)
-            light(s,accent,80,x,294)
-        # A portal arch and the hero's first step; no live level is modified.
-        pygame.draw.rect(s,(19,23,36),(399,106,162,238),border_radius=74)
-        pygame.draw.rect(s,(111,96,88),(399,106,162,238),5,border_radius=74)
-        pygame.draw.rect(s,(190,151,108),(407,114,146,230),2,border_radius=65)
-        light(s,accent,110,480,222)
-        hero(s,"run" if t<5 else "idle",t,215+int(240*ease(t/5)),344,112)
-    mote_field(s,t,accent)
+        ground(s,theme,floor)
+        for x0 in (170,790):
+            at(s,fitted("decor_lantern.png",68),x0,floor)
+            light(s,accent,80,x0,floor-50)
+        portal(s,t,W//2,floor,accent)
+        walk=ease((t-.8)/6.7)
+        hx=190+int(285*walk)
+        # The traveller disappears into the gate at the end of the sequence.
+        if t<8.5:
+            hero(s,"run" if t<7.5 else "idle",t,hx,floor,120)
+        if t>7.5:
+            light(s,accent,130,W//2,floor-118)
+        shot(s,t,1.0+.11*ease((t-2)/6))
+        veil(s,(9,15,24),180*ease((t-8.5)/2.3))
+    mote_field(s,t,accent,36)
     s.blit(vignette(),(0,0))
 
 @lru_cache(maxsize=1)
 def panel():
-    surf=pygame.Surface((W,176),pygame.SRCALPHA)
-    for y in range(176):
-        pygame.draw.line(surf,(8,10,19,min(255,235+int(y/8))),(0,y),(W,y))
+    surf=pygame.Surface((W,128),pygame.SRCALPHA)
+    for y in range(128):
+        pygame.draw.line(surf,(8,10,19,min(255,215+int(y*.7))),(0,y),(W,y))
     return surf
 
 def draw(g):
@@ -259,31 +361,26 @@ def draw(g):
     number,title,theme,duration,captions,accent=SCENES[n]
     t=g.story_elapsed
     scene(s,n,t,duration,theme,accent)
-    pygame.draw.rect(s,(8,10,18),(0,0,W,43))
-    pygame.draw.line(s,accent,(30,42),(W-30,42),1)
-    g.draw_text("SHANGRI-LA FRONTIER",g.f_small,(232,225,211),30,13,shadow=False)
-    g.draw_text("PRÒLEG  /  EL LLEGAT DE LA FRACTURA",g.f_small,accent,W-30,13,right=True,shadow=False)
-    s.blit(panel(),(0,H-176))
-    pygame.draw.line(s,accent,(30,H-175),(W-30,H-175),1)
-    pygame.draw.rect(s,accent,(32,H-157,3,29))
-    g.draw_text(number,g.f_mid,accent,48,H-157,shadow=False)
-    g.draw_text(title,g.f_mid,(247,240,226),108,H-157,shadow=False)
+    pygame.draw.rect(s,(8,10,18),(0,0,W,35))
+    pygame.draw.line(s,accent,(28,34),(W-28,34),1)
+    g.draw_text("SHANGRI-LA FRONTIER",g.f_small,(232,225,211),28,8,shadow=False)
+    g.draw_text("PRÒLEG  /  EL LLEGAT DE LA FRACTURA",g.f_small,accent,W-28,8,right=True,shadow=False)
+    s.blit(panel(),(0,H-128))
+    pygame.draw.line(s,accent,(28,H-128),(W-28,H-128),1)
+    g.draw_text(number,g.f_mid,accent,28,H-122,shadow=False)
+    g.draw_text(title,g.f_mid,(247,240,226),94,H-122,shadow=False)
     speaker,line1,line2=captions[1 if t>=duration/2 else 0]
-    g.draw_text(speaker,g.f_small,accent,34,H-112,shadow=False)
-    g.draw_text(line1,g.f,(236,235,230),34,H-86,shadow=False)
-    g.draw_text(line2,g.f,(236,235,230),34,H-59,shadow=False)
-    # Readable controls and chapter progress, always visible.
+    g.draw_text(speaker,g.f_small,accent,28,H-83,shadow=False)
+    g.draw_text(line1,g.f,(236,235,230),28,H-63,shadow=False)
+    g.draw_text(line2,g.f,(236,235,230),28,H-39,shadow=False)
     step=(W-340)/len(SCENES)
     for i in range(len(SCENES)):
-        x=34+int(i*step)
-        pygame.draw.rect(s,(57,61,73),(x,H-18,int(step)-5,3))
+        xx=28+int(i*step)
+        pygame.draw.rect(s,(57,61,73),(xx,H-5,int(step)-5,3))
         frac=1 if i<n else clamp(t/duration) if i==n else 0
-        if frac: pygame.draw.rect(s,accent,(x,H-18,int((step-5)*frac),3))
-    g.draw_text("← anterior   G / Espai següent   Esc ometre",g.f_small,(190,194,204),W-26,H-26,right=True,shadow=False)
-    fade=max(0,1-t/.55,1-(duration-t)/.55)
+        if frac: pygame.draw.rect(s,accent,(xx,H-5,int((step-5)*frac),3))
+    # Controls live in the header, away from subtitles and the composition.
+    g.draw_text("← anterior   G / Espai següent   Esc ometre",g.f_small,(190,194,204),W-28,H-19,right=True,shadow=False)
+    fade=max(0,1-t/.48,1-(duration-t)/.55)
     if fade>0:
-        # Fade applies to the complete composition and never affects save state.
-        overlay=pygame.Surface((W,H))
-        overlay.fill((8,10,18))
-        overlay.set_alpha(round(255*clamp(fade)))
-        s.blit(overlay,(0,0))
+        veil(s,(8,10,18),255*clamp(fade))
