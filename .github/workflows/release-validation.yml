@@ -34,6 +34,7 @@ jobs:
           python patches/performance_build.py game
           python patches/combat_polish_build.py game
           python patches/boss_map_build.py game
+          python patches/boss_motion_install.py game
           python patches/release_polish_build.py game
           python patches/pack_ai_build.py game
           python patches/lift_polish_build.py game
@@ -50,6 +51,8 @@ jobs:
           python-version: '3.12'
       - name: Instal·la Pygbag
         run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
+      - name: Genera els 648 fotogrames dels bosses
+        run: python patches/boss_motion_bake.py game
       - name: Redissenya els objectes i les armes del joc
         run: |
           python patches/redesign_props.py game/assets props-preview

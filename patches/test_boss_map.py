@@ -6,14 +6,16 @@ import pygame
 from pathlib import Path
 from types import SimpleNamespace
 pygame.init();pygame.display.set_mode((960,540))
-from deepcells import boss_art
+from deepcells import boss_art, boss_motion
 from deepcells.bosses import DragonBoss,KingBoss
 from deepcells.levels import build_level,LEVELS
 from deepcells.expedition_features import generate
 out=Path("boss-map-preview");out.mkdir(exist_ok=True)
+assert boss_motion.N==12
 for kind in ("dragon","king"):
     for role in boss_art.ROLES:
         for ph in (1,2,3):
+            assert boss_motion.sheet(kind,ph,role).get_width()==boss_motion.CELL[kind][0]*4
             a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,2,ph,1)
             assert a.get_bounding_rect().width>80
             if role in ("idle","attack","windup","flight","phase","death"):
@@ -43,6 +45,9 @@ for n,cls in ((1,DragonBoss),(5,KingBoss)):
     b=next(e for e in g.enemies if isinstance(e,cls))
     g.player.x=b.cx-100;g.player.y=b.floor_px-g.player.h
     g.update_camera(0,snap=True)
+    g.fade=0.;g.room_title_t=0.;g.shake=0.;g.punch=0.
+    b.on_ground=True
+    if n==5:b.y=b.floor_px-b.h-75
     b.awake=True;g.boss=b;b.g=g
     for ph,ratio in ((1,1.),(2,.5),(3,.2)):
         b.hp=b.max_hp*ratio;b.tele=.45;b._tell_duration=.9
@@ -50,8 +55,16 @@ for n,cls in ((1,DragonBoss),(5,KingBoss)):
         # Initial generator step creates a valid preparation for each phase.
         assert next(b.script)>=0
         b.script=None;b.tele=.45
+        b.tele=0.;b.swing=0.;b.t=.25
         g.draw()
         pygame.image.save(g.screen,str(out/("%s-phase-%d.png"%(cls.__name__,ph))))
+        # Genuine gameplay render, sampled at the new pose states.
+        b.tele=.38;b._tell_duration=.7;b.t=.50
+        g.draw()
+        pygame.image.save(g.screen,str(out/("%s-windup-%d.png"%(cls.__name__,ph))))
+        b.tele=0.;b.swing=.22;b.t=.8
+        g.draw()
+        pygame.image.save(g.screen,str(out/("%s-attack-%d.png"%(cls.__name__,ph))))
     corpse=boss_art.Defeat(b);corpse.update(.7,g);corpse.draw(g.screen,g.last_cam)
     assert not corpse.dead
     corpse.update(2,g);assert corpse.dead
