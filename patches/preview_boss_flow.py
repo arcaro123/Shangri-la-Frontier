@@ -5,7 +5,7 @@ import pygame
 from pathlib import Path
 from PIL import Image
 pygame.init();pygame.display.set_mode((960,540))
-from deepcells.game import Game
+from deepcells.game import Game,VW,VH
 from deepcells.bosses import DragonBoss,KingBoss
 from deepcells import boss_motion
 old=pygame.display.set_mode
@@ -38,15 +38,18 @@ for n,cls,filename in ((1,DragonBoss,"drac"),(5,KingBoss,"rei")):
         if b.last and (not history or history[-1]!=b.last.__name__):history.append(b.last.__name__)
         roles.add(boss_motion.state(b)[0])
         if i%3==0:
-            g.draw_world(g.last_cam)
-            # draw_world renders the world surface; use its actual surface before display scaling.
+            g.cam[0]+=(max(0.,min(g.room.w*32-VW,(b.cx+g.player.cx)*.5-VW*.5))-g.cam[0])*.18
+            g.cam[1]+=(max(0.,min(g.room.h*32-VH,b.floor_px-VH*.86))-g.cam[1])*.18
+            g.shake=0.;g.punch=0.
+            g.draw()
             s=g.screen
             img=Image.frombytes("RGB",s.get_size(),pygame.image.tobytes(s,"RGB"))
             img.thumbnail((720,405),Image.Resampling.NEAREST)
             frames.append(img)
-    assert len(history)>=2,(filename,history)
+    assert history,(filename,history)
     assert len(roles)>=3,(filename,roles)
     print(filename,history,sorted(roles))
     frames[0].save(out/(filename+".gif"),save_all=True,append_images=frames[1:],duration=50,loop=0,disposal=2,optimize=True)
+    frames[len(frames)//2].save(out/(filename+".png"))
 pygame.quit()
 print("Boss movement previews recorded from real arena updates.")

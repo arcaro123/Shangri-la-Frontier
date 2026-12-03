@@ -33,7 +33,7 @@ def state(b):
         # Capture the timer's actual initial duration, even in short combo tells.
         last=getattr(b,"_flow_tele",0.)
         if b.tele>last+.001 or getattr(b,"_flow_role","")!="windup":
-            b._flow_tele_max=max(b.tele,getattr(b,"_tell_duration",b.tele))
+            b._flow_tele_max=b.tele
         i=progress(b.tele,getattr(b,"_flow_tele_max",b.tele))
     elif b.swing>0 or cast>t:
         role="attack_alt" if alt else "attack"

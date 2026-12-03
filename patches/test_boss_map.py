@@ -16,7 +16,7 @@ for kind in ("dragon","king"):
     for role in boss_art.ROLES:
         for ph in (1,2,3):
             assert boss_motion.sheet(kind,ph,role).get_size()==(boss_motion.CELL[kind][0]*4,boss_motion.CELL[kind][1]*6)
-            a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,2,ph,1)
+            a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,8,ph,1)
             assert a.get_bounding_rect().width>80
             if role in ("idle","idle_alt","attack","attack_alt","windup","flight","phase","death"):
                 assert pygame.image.tobytes(a,"RGBA")!=pygame.image.tobytes(b,"RGBA"),(kind,role,ph)
@@ -52,6 +52,7 @@ for n,cls in ((1,DragonBoss),(5,KingBoss)):
     for ph,ratio in ((1,1.),(2,.5),(3,.2)):
         b.hp=b.max_hp*ratio;b.tele=.45;b._tell_duration=.9
         b.pick();assert b.script is not None
+        b._flow_sample=None
         # Initial generator step creates a valid preparation for each phase.
         assert next(b.script)>=0
         b.script=None;b.tele=.45
