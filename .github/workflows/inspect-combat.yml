@@ -1,4 +1,4 @@
-name: Inspect combat source
+name: Export native preview runtime
 on:
   push:
     branches: [main]
@@ -6,24 +6,16 @@ on:
 permissions:
   contents: read
 jobs:
-  inspect:
+  preview-runtime:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: |
-          mkdir -p game
-          unzip -q shangri-web-part-1.zip -d game
-          unzip -q shangri-web-part-2.zip -d game
-          python - <<'PY'
-          from pathlib import Path
-          import ast,json,struct
-          root=Path('game/deepcells')
-          a=Path('game/assets/pixel')
-          print('INDEX',json.loads((a/'index.json').read_text())['archer'])
-          print('GEOMETRY',json.loads((a/'geometry.json').read_text())['archer'])
-          for p in a.glob('archer*.png'):print('PNG',p.name,struct.unpack('>II',p.read_bytes()[16:24]))
-          for name,methods in {'entities':('_draw_trail','update_attack','on_death','detonate','hp_bar'),'sprites':('strip',),'game':('add_hitstop','add_shake')}.items():
-              s=(root/(name+'.py')).read_text()
-              for n in ast.walk(ast.parse(s)):
-                  if isinstance(n,ast.FunctionDef) and n.name in methods:print('FUNC',n.name,ast.get_source_segment(s,n))
-          PY
+          mkdir -p wheels
+          python -m pip download --only-binary=:all: --platform manylinux_2_17_x86_64 --python-version 311 --implementation cp --abi cp311 --no-deps pygame-ce -d wheels
+      - uses: actions/upload-artifact@v4
+        with:
+          name: native-preview-runtime
+          path: wheels
