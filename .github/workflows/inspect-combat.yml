@@ -11,10 +11,10 @@ jobs:
     steps:
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.13'
       - run: |
           mkdir -p wheels
-          python -m pip download --only-binary=:all: --platform manylinux_2_17_x86_64 --python-version 311 --implementation cp --abi cp311 --no-deps pygame-ce -d wheels
+          python -m pip download --only-binary=:all: --platform manylinux_2_17_x86_64 --python-version 313 --implementation cp --abi cp313 --no-deps pygame-ce -d wheels
       - uses: actions/upload-artifact@v4
         with:
           name: native-preview-runtime
