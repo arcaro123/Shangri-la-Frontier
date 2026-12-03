@@ -41,6 +41,7 @@ jobs:
           python patches/impact_polish_build.py game
           python patches/player_attack_install.py game
           python patches/biome_depth_install.py game
+          python patches/biome_dynamic_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -149,6 +150,18 @@ jobs:
         with:
           name: biome-depth-preview
           path: game/biome-depth-preview
+      - name: Prova els biomes dinàmics
+        run: |
+          cp patches/test_biome_dynamic.py game/test_biome_dynamic.py
+          cd game
+          python test_biome_dynamic.py
+          rm test_biome_dynamic.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biome-dynamic-preview
+          path: game/biome-dynamic-preview
+      - name: Neteja captures dinàmiques
+        run: rm -rf game/biome-dynamic-preview
       - name: Neteja captures de biomes
         run: rm -rf game/biome-depth-preview
       - name: Neteja captures de bosses
