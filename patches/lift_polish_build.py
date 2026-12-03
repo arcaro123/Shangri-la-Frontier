@@ -20,6 +20,7 @@ def rooms(s):
     s=method(s,"Room","use_lift",lambda m:'''    def use_lift(self,player,direction=0):
         from .lift_polish import use
         return use(self,player,direction)''')
+    s=method(s,"Room","update_lifts",lambda m:rep(m,"        for secret in self.secrets:","        from .lift_polish import secure_cabins\n        secure_cabins(self,player)\n        for secret in self.secrets:"))
     return s
 edit("rooms",rooms)
 def maze(s):
@@ -31,8 +32,14 @@ edit("maze",maze)
 def game(s):
     s=method(s,"Game","update_play",lambda m:rep(m,"        p.update(dt, inp, self)","        from . import lift_polish\n        lift_polish.controls(self)\n        p.update(dt, inp, self)"))
     s=method(s,"Game","draw_hud",lambda m:rep(m,'                self.draw_hint(H - 170, ["G"], "Ascensor: G  |  ↑/↓ + G: triar sentit")','                self.draw_hint(H - 170, ["X", "Z"], "X: pujar · Z: baixar")'))
+    s=method(s,"Game","start_boss",lambda m:rep(m,"        self.boss = b","        self.boss = b\n        from .lift_polish import lock_for_boss\n        lock_for_boss(self.room,self.player,b)"))
+    s=method(s,"Game","on_boss_dead",lambda m:rep(m,"        self.room.active_doors = set()","        self.room.active_doors = set()\n        self.room._lift_boss=None"))
     return s
 edit("game",game)
+# Lock the shaft as soon as the arena is reserved, before the intro ends.
+def bosses(s):
+    return rep(s,"                    if not g.lock_arena(self):  # una altra arena té les portes reservades\n                        return","                    if not g.lock_arena(self):  # una altra arena té les portes reservades\n                        return\n                    from .lift_polish import lock_for_boss\n                    lock_for_boss(room,p,self)")
+edit("bosses",bosses)
 def biome(s):
     return rep(s,"        if close(g,o,125):g.draw_text(o['name'],g.f_small,(245,220,173),int(x),int(y-110 if effect=='event' else y-65),center=True)","        # Biome props have no floating name; interactable prompts remain in the HUD.")
 edit("expedition_features",biome)

@@ -17,11 +17,44 @@ def merge(room):
             groups.append(group)
     room.lifts=groups
 
+def boss_stop(room,lift):
+    """Landing in the sealed boss arena, even when it has no horizontal doors."""
+    boss=getattr(room,"_lift_boss",None)
+    if boss is None or boss.dead or not boss.arena:return None
+    lo,hi=boss.arena
+    if not lo<=lift["x"]<=hi:return None
+    floor=min(stops(lift),key=lambda y:abs(y-boss.floor_px))
+    return floor if abs(floor-boss.floor_px)<=TILE else None
+
+def lock_for_boss(room,player,boss):
+    room._lift_boss=boss
+    secure_cabins(room,player)
+
+def secure_cabins(room,player):
+    # If combat begins while a cabin is moving, return its rider to the
+    # arena landing rather than trapping the rider between floors.
+    for lift in room.lifts:
+        floor=boss_stop(room,lift)
+        if floor is None or not lift["riding"]:continue
+        lift["target"]=floor
+        if abs(lift["y"]-floor)<.01:
+            lift["y"]=floor;lift["riding"]=False
+            player.x=lift["x"]-player.w/2
+            player.y=floor-player.h
+            player.vx=player.vy=0
+            player.on_ground=True
+            player.last_safe=(player.x,player.y)
+
+def locked_near(room,p):
+    return any(boss_stop(room,l) is not None and abs(p.cx-l["x"])<=48
+               and abs(p.y+p.h-boss_stop(room,l))<20 for l in room.lifts)
+
 def near(room,p,direction=0):
     if room.active_doors or any(l["riding"] for l in room.lifts):return None
     feet=p.y+p.h
     result=[]
     for l in room.lifts:
+        if boss_stop(room,l) is not None:continue
         if l["y"]!=l["target"] or abs(p.cx-l["x"])>48:continue
         floors=stops(l);idx=min(range(len(floors)),key=lambda i:abs(floors[i]-feet))
         if abs(feet-floors[idx])>=12:continue
