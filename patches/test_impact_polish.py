@@ -40,5 +40,25 @@ for label,t in (("archer-start",0),("archer-middle",c.duration*.5),("archer-fina
 assert not c.dead
 c.t=c.duration+1.3
 assert c.dead
+# Render every new spell through the real Proj.draw method.
+from deepcells.entities import Proj
+cases=[("fire",(255,150,40),"fire"),("ice",(150,225,255),"ice"),("veri",(130,235,90),"veri"),("bolt",(60,130,255),"bolt"),("bullet",(180,110,255),"rune"),("bullet",(240,220,170),"arcane")]
+images=[]
+for kind,color,expected in cases:
+    pr=Proj(64,64,100,0,22,22,5,False,color,2,kind=kind)
+    assert ip.spell_shape(pr)==expected
+    before=pr.box()
+    surf=pygame.Surface((128,128))
+    pr.draw(surf,(0,0))
+    assert surf.get_bounding_rect().width>15
+    images.append(pygame.image.tobytes(surf,"RGB"))
+    pr.vx,pr.vy=0,-100
+    pr.draw(surf,(0,0))
+    assert pr.box()==before
+assert len(set(images))==len(cases)
+for kind in ("arrow","quarrel","bomb","wave"):
+    pr=Proj(64,64,100,0,22,22,5,False,(255,150,40),2,kind=kind)
+    assert ip.spell_shape(pr) is None
+print("Spell visuals: six directional shapes, physical projectiles preserved, collision boxes unchanged.")
 pygame.quit()
 print("Impact polish: materials, particle budget, real Archer.hit death path and held final frame passed.")

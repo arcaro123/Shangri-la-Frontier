@@ -25,6 +25,7 @@ def entities(s):
                     impact_polish.emit(g,self.cx+self.face*12,self.cy-4,(241,217,164),4,115,self.face,"spark",.16)
                 self.state, self.cool = "idle", 2.2''')
     s=method(s,"Archer","ai",archer)
+    s=method(s,"Proj","draw",lambda m:rep(m,"        x, y = self.x - cam[0], self.y - cam[1]","        if impact_polish.draw_spell(self,s,cam):return\n        x, y = self.x - cam[0], self.y - cam[1]"))
     s=method(s,"Proj","update",lambda m:rep(m,"            g.burst(self.x, self.y, self.color, 6, 120, 3, 200, 0.3)","            impact_polish.projectile_wall(g,self)"))
     return s
 edit("entities",entities)

@@ -121,3 +121,73 @@ class ArcherDefeat:
         idx=self.indices[min(len(self.indices)-1,int(self.t*14))]
         alpha=255 if self.t<=self.duration+.65 else max(0,int(255*(1-(self.t-self.duration-.65)/.6)))
         draw_frame(s,cam,"archer","death",idx,self.face,self.cx,self.bottom,self.h,alpha)
+
+# Directional spell artwork, drawn with small pixel polygons. Physical arrows,
+# bombs and ground waves keep their dedicated sprites and original behaviour.
+def spell_shape(p):
+    if p.kind in ("arrow","quarrel","bomb","wave"):return None
+    if p.kind in ("fire","ice","veri","bolt"):return p.kind
+    r,g,b=p.color[:3]
+    if g>r*1.35 and g>b*1.15:return "veri"
+    if r>g*1.35 and g>b*1.25:return "fire"
+    if b>r*1.3 and g>r*1.15:return "ice"
+    if b>g*1.2 and r>g*1.15:return "rune"
+    return "arcane"
+
+def draw_spell(p,s,cam):
+    kind=spell_shape(p)
+    if kind is None:return False
+    x,y=p.x-cam[0],p.y-cam[1]
+    if not (-64<x<s.get_width()+64 and -64<y<s.get_height()+64):return True
+    speed=math.hypot(p.vx,p.vy)
+    dx,dy=(p.vx/speed,p.vy/speed) if speed>.01 else (1.,0.)
+    scale=max(.55,min(1.5,p.w/22))
+    tick=int(p.life*22)%4
+    pulse=(0,2,1,-1)[tick]
+    def pt(a,b):
+        return round(x+(a*dx-b*dy)*scale),round(y+(a*dy+b*dx)*scale)
+    def poly(col,pts):pygame.draw.polygon(s,col,[pt(a,b) for a,b in pts])
+    def line(col,pts,width=1):pygame.draw.lines(s,col,False,[pt(a,b) for a,b in pts],width)
+    def bright(c):return tuple(min(255,int(v*.45+145)) for v in c)
+    c=tuple(p.color[:3]);dark=tuple(int(v*.42) for v in c);light=bright(c)
+    SPR.glow(s,x,y,c,min(44,p.w*1.8),.48)
+    if kind=="fire":
+        # Flickering pointed flame with a split tail, bright layered centre.
+        poly((132,40,28),[(14,0),(7,-7),(-3,-8),(-22-pulse,-5),(-13,0),(-24+pulse,6),(-3,8),(8,5)])
+        poly((239,105,38),[(13,0),(5,-5),(-6,-5),(-17-pulse,-3),(-9,0),(-17,4),(-4,5),(6,4)])
+        poly((255,204,94),[(10,0),(2,-3),(-10,0),(2,3)])
+        line((255,242,179),[(-2,0),(8,0)],2)
+        for a,b in ((-21,-9),(-26,5)):poly((225,120,59),[(a-pulse,b),(a+2,b),(a+1,b+2)])
+    elif kind=="ice":
+        # Asymmetric crystal spear, with distinct facets and tiny shards.
+        poly((41,93,142),[(-13,-3),(-5,-8),(5,-5),(17,0),(4,6),(-7,8),(-12,3)])
+        poly((106,205,245),[(-10,-2),(-4,-6),(5,-4),(16,0),(1,1),(-7,3)])
+        poly((64,151,213),[(-7,3),(1,1),(16,0),(4,5),(-6,7)])
+        line((227,250,255),[(-4,-6),(5,-4),(16,0)])
+        for a,b in ((-17,-5),(-20,5)):poly((148,220,246),[(a-pulse,b),(a+4,b-2),(a+2,b+2)])
+    elif kind=="veri":
+        # Curling three-lobed toxic wisp rather than a sphere.
+        poly((36,76,45),[(14,0),(5,-6),(-6,-3),(-18,-8+pulse),(-13,0),(-22,5),(-8,7),(4,4)])
+        poly((104,212,87),[(13,0),(4,-4),(-5,-2),(-15,-6+pulse),(-9,1),(-15,4),(-4,4),(5,3)])
+        line((202,248,142),[(-8,1),(0,-2),(10,0)],2)
+        for a,b in ((-17,-9),(-23,3),(-12,9)):poly((125,185,69),[(a,b+pulse),(a+3,b+1),(a+1,b+3)])
+    elif kind=="bolt":
+        # Angular electric streak with a branching fork.
+        points=[(-21,3+pulse),(-11,-5),(-5,3),(1,-4),(7,2),(15,0)]
+        line(dark,points,5);line(c,points,3);line(light,points,1)
+        line(c,[(-5,3),(-12,10-pulse),(-17,7)],2)
+        line(c,[(1,-4),(-3,-10),(3,-12)],1)
+    elif kind=="rune":
+        # Floating arcane rhombus, with revolving detached runic fragments.
+        poly(dark,[(13,0),(0,-9),(-13,0),(0,9)])
+        poly(c,[(11,0),(0,-7),(-11,0),(0,7)])
+        poly(dark,[(6,0),(0,-4),(-6,0),(0,4)])
+        line(light,[(-4,0),(0,-3),(4,0),(0,3),(-4,0)])
+        for a,b in ((-15,-7-pulse),(-12,8+pulse)):line(c,[(a,b),(a-3,b+3),(a-6,b+1)],2)
+    else:
+        # Generic spell bolts use a pointed twin-feather silhouette.
+        poly(dark,[(15,0),(4,-7),(-9,-7),(-21,-3),(-9,0),(-21,4),(-7,7),(5,5)])
+        poly(c,[(14,0),(3,-4),(-10,-4),(-4,0),(-10,4),(3,4)])
+        line(light,[(-5,0),(12,0)],2)
+        line(c,[(-13,-7),(-20-pulse,-5)],1)
+    return True
