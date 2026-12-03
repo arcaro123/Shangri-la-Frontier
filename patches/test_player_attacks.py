@@ -39,9 +39,19 @@ for i in range(90):p.update_attack(1/60,g)
 assert not g.projs
 for i in range(16):p.update_attack(1/60,g)
 assert len(g.projs)==1 and g.projs[0].kind=='giant_fire' and g.projs[0].w==76
-assert g.projs[0].explode>=118
+assert g.projs[0].explode==210
+assert WEAPONS['bacul_foc']['dmg']==64
 for i in range(20):p.update_attack(1/60,g)
 assert len(g.projs)==1
+from types import SimpleNamespace
+calls=[]
+dummy=SimpleNamespace(explode=lambda *a,**kw:calls.append((a,kw)),add_shake=lambda n:calls.append(n),impacts=[])
+shot=g.projs[0];shot.detonate(dummy)
+assert calls[0][0][2]==210 and calls[0][0][3]==shot.dmg
+assert 18 in calls and dummy.impacts[0][5]=="giant_fire"
+s.fill((0,0,0,0));dummy.impacts[0][2]=.24
+A.draw_fire_impact(s,dummy.impacts[0],(shot.x-200,shot.y-120))
+assert s.get_bounding_rect().width>200
 s.fill((0,0,0,0));A.giant_fire(s,200,120,35,0.3);assert s.get_bounding_rect().width>=60
 pygame.quit()
 print('Player attack timing, giant fire and ice staff loot passed; authored sheets checked when present.')

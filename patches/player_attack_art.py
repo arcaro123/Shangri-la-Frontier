@@ -88,3 +88,20 @@ def giant_fire(s,x,y,r,t,dx=1.,dy=0.,glow=True):
 def draw_fire(p,s,cam):
     n=math.hypot(p.vx,p.vy) or 1
     giant_fire(s,p.x-cam[0],p.y-cam[1],p.w*.46,p.life,p.vx/n,p.vy/n)
+
+def fire_impact(g,p):
+    g.add_shake(18)
+    if hasattr(g,"impacts"):
+        g.impacts.append([p.x,p.y,.48,(255,83,34),p.explode,"giant_fire"])
+
+def draw_fire_impact(s,im,cam):
+    q=max(0.,min(1.,1-im[2]/.48))
+    radius=max(1,round(im[4]*(1-(1-q)**2)))
+    x,y=round(im[0]-cam[0]),round(im[1]-cam[1])
+    fade=1-q
+    for k,color,width in ((1.,(255,132,52),4),(.85,(255,214,124),2),(.67,(192,55,33),2)):
+        r=max(1,round(radius*k))
+        c=tuple(round(v*(.30+.70*fade)) for v in color)
+        pygame.draw.circle(s,c,(x,y),r,max(1,round(width*fade)))
+    if q<.38:
+        SPR.glow(s,x,y,(255,95,32),min(128,im[4]*.55),.65*(1-q/.38))
