@@ -57,6 +57,7 @@ jobs:
         run: |
           python patches/boss_motion_bake.py game
           python patches/player_attack_bake.py game
+          python patches/biome_depth_bake.py game
       - name: Redissenya els objectes i les armes del joc
         run: |
           python patches/redesign_props.py game/assets props-preview

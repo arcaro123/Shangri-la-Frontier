@@ -12,7 +12,18 @@ def background(g,cam,theme):
     for layer,speed in (("far",.065),("mid",.24),("near",.45)):
         if layer=="near" and getattr(g,"_perf_level",0)>=2:continue
         im=SPR.load(f"biome_depth/{theme}_{layer}.png",alpha=layer!="far")
-        g.blit_wrap(im,speed,cam,-int(max(0,im.get_height()-h)*fraction))
+        # Repeat only along the horizontal plane. Height is guaranteed to cover
+        # the viewport, including native fullscreen modes.
+        if im.get_height()<h:im=fit_height(theme,layer,h)
+        y=-int(max(0,im.get_height()-h)*fraction)
+        width=im.get_width();x=-int(cam[0]*speed)%width-width
+        while x<g.screen.get_width():
+            g.screen.blit(im,(x,y));x+=width
+
+@lru_cache(maxsize=12)
+def fit_height(theme,layer,height):
+    im=SPR.load(f"biome_depth/{theme}_{layer}.png",alpha=layer!="far")
+    return pygame.transform.scale(im,(round(im.get_width()*height/im.get_height()),height))
 @lru_cache(maxsize=256)
 def trim(theme,mask,variant):
     # The art is clipped to the solid tile's exact footprint.
