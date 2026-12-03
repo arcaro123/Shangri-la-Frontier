@@ -11,14 +11,14 @@ from deepcells.bosses import DragonBoss,KingBoss
 from deepcells.levels import build_level,LEVELS
 from deepcells.expedition_features import generate
 out=Path("boss-map-preview");out.mkdir(exist_ok=True)
-assert boss_motion.N==12
+assert boss_motion.N==24
 for kind in ("dragon","king"):
     for role in boss_art.ROLES:
         for ph in (1,2,3):
-            assert boss_motion.sheet(kind,ph,role).get_width()==boss_motion.CELL[kind][0]*4
+            assert boss_motion.sheet(kind,ph,role).get_size()==(boss_motion.CELL[kind][0]*4,boss_motion.CELL[kind][1]*6)
             a=boss_art.frame(kind,role,0,ph,1);b=boss_art.frame(kind,role,2,ph,1)
             assert a.get_bounding_rect().width>80
-            if role in ("idle","attack","windup","flight","phase","death"):
+            if role in ("idle","idle_alt","attack","attack_alt","windup","flight","phase","death"):
                 assert pygame.image.tobytes(a,"RGBA")!=pygame.image.tobytes(b,"RGBA"),(kind,role,ph)
 for n in range(len(LEVELS)):
     for seed in (1804,263):

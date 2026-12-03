@@ -51,7 +51,7 @@ jobs:
           python-version: '3.12'
       - name: Instal·la Pygbag
         run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
-      - name: Genera els 648 fotogrames dels bosses
+      - name: Genera els fotogrames dels bosses
         run: python patches/boss_motion_bake.py game
       - name: Redissenya els objectes i les armes del joc
         run: |
@@ -119,6 +119,18 @@ jobs:
           cd game
           python test_boss_map.py
           rm test_boss_map.py
+      - name: Grava les animacions dins les arenes
+        run: |
+          cp patches/preview_boss_flow.py game/preview_boss_flow.py
+          cd game
+          python preview_boss_flow.py
+          rm preview_boss_flow.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boss-flow-preview
+          path: game/boss-flow-preview
+      - name: Neteja GIF de bosses
+        run: rm -rf game/boss-flow-preview
       - name: Neteja captures de bosses
         run: rm -rf game/boss-map-preview
       - name: Prova les pantalles finals i configuració

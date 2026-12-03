@@ -3,8 +3,8 @@ from pathlib import Path
 from PIL import Image, ImageEnhance
 import math,sys
 
-ROLES=("idle","walk","windup","attack","flight","land","hurt","phase","death")
-N=12
+ROLES=("idle","idle_alt","walk","windup","attack","attack_alt","flight","land","recover","hurt","phase","death")
+N=24
 SIZE={"dragon":(240,192),"king":(224,224)}
 # Raster at half world resolution: clean, readable pixel clusters matching game enemies.
 CELL={"dragon":(144,120),"king":(144,144)}
@@ -17,12 +17,19 @@ def signals(role,i):
     u=i/(N-1);a=i*math.tau/N;w=math.sin(a);v=math.sin(a+1.2)
     s=dict(breath=w*.9,head=w,wing=v,tail=math.sin(a-1.6),legs=0.,body=0.,reach=0.,jaw=0.,cloth=v,staff=w,crown=v,crouch=0.)
     if role=="walk":s.update(legs=w*1.6,body=math.sin(2*a)*1.5,head=w*1.1,tail=v*1.6,wing=v*1.2,cloth=w*1.7)
+    elif role=="idle_alt":
+        s.update(breath=math.sin(a)*1.2,head=math.sin(a+.7)*2.1,wing=math.sin(a-1.3)*1.5,tail=math.sin(a-2.1)*1.8,cloth=math.sin(a-1.1)*2.1,staff=math.sin(a-.8)*1.3,crown=math.sin(a-1.7)*1.0,body=math.sin(a)*.5)
     elif role=="windup":
         q=math.sin(u*math.pi/2)
         s.update(body=-q*.8,head=-q*2,reach=-q*1.6,jaw=q*.7,wing=q*2.7+v*.45,tail=-q*1.8,staff=q*2.6,crown=q*1.3,cloth=q*1.8+v*.4,crouch=q*2.)
-    elif role=="attack":
+    elif role in ("attack","attack_alt"):
         q=math.sin(math.pi*u)**.7
         s.update(body=q*2.,head=q*2.8,reach=q*3.1,jaw=q*2.,wing=-q*1.8+v*.7,tail=-q*2.7,staff=-q*3.5,crown=v*1.9,cloth=q*3.+v*.8,crouch=q*.4)
+        if role=="attack_alt":
+            s.update(head=q*1.6,reach=q*1.7,wing=q*2.7+v*.45,tail=-q*3.0,staff=q*3.2,cloth=q*3.1+v*.8,jaw=q*2.4,body=q*1.1)
+    elif role=="recover":
+        q=(1-u)**2*math.sin(math.pi*(u+.22))
+        s.update(body=q*1.3,head=-q*1.5,tail=math.sin(a-1.6)*(1-u)*2.4,wing=-q*1.8,cloth=math.sin(a-1)*(1-u)*2.5,staff=q*1.7,crown=v*(1-u),crouch=q*1.8)
     elif role=="flight":s.update(wing=w*4.5,tail=v*2.2,head=w*1.4,legs=w*1.3,body=v*1.7,cloth=w*3.2,staff=v*1.5,crown=w*1.8)
     elif role=="land":
         q=math.sin(math.pi*u)
@@ -34,6 +41,9 @@ def signals(role,i):
         q=math.sin(math.pi*u)
         s.update(wing=v*2.2+q*2.8,tail=w*2.6,head=q*2.2,body=q*1.4,cloth=v*2.7+q*2.,staff=w*2.1,crown=v*2.5,jaw=q)
     elif role=="death":s.update(body=-u*1.8,head=-u*2.8,wing=-u*4.,tail=u*2.5,legs=u*.8,cloth=-u*3.,staff=-u*3.,crown=-u*2.,crouch=u*4.5)
+    if role in ("windup","attack","attack_alt","land","hurt","phase","recover"):
+        envelope=smooth(0,.14,u)*(1-smooth(.82,1,u)) if role not in ("windup","recover") else (smooth(0,.16,u) if role=="windup" else 1-smooth(.75,1,u))
+        for k in ("breath","head","wing","tail","legs","body","reach","jaw","cloth","staff","crown","crouch"):s[k]*=envelope
     return s
 def deform(src,kind,role,i,phase):
     w,h=CELL[kind];im=Image.new("RGBA",(w,h));sw,sh=src.size
@@ -81,6 +91,9 @@ def deform(src,kind,role,i,phase):
         if role=="death":
             dy+=u*6*(1-foot);dx-=u*2*(1-foot)
         return dx,dy
+    # Cache shared mesh vertices instead of evaluating each corner four times.
+    from functools import lru_cache
+    disp=lru_cache(maxsize=None)(disp)
     mesh=[]
     for y0 in range(0,h,4):
         for x0 in range(0,w,4):
@@ -99,11 +112,11 @@ def bake(game,srcdir):
         for phase in (1,2,3):
             src=Image.open(Path(srcdir)/f"{kind}{phase}.png").convert("RGBA")
             for role in ROLES:
-                atlas=Image.new("RGBA",(cw*4,ch*3))
+                atlas=Image.new("RGBA",(cw*4,ch*((N+3)//4)))
                 for i in range(N):
                     frame=deform(src,kind,role,i,phase)
                     atlas.alpha_composite(frame,((i%4)*cw,(i//4)*ch))
                 atlas.save(dest/f"{kind}_{phase}_{role}.png",optimize=True)
-    print("Baked 648 frames in 54 bounded sprite atlases.")
+    print(f"Baked {2*3*len(ROLES)*N} frames in {2*3*len(ROLES)} bounded sprite atlases.")
 if __name__=="__main__":
     bake(sys.argv[1],Path(__file__).with_name("boss_sprites"))
