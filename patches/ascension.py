@@ -51,6 +51,7 @@ def scale_enemy(e,g):
     e.hp*=hp;e.max_hp*=hp
 
 def mark_variant(e,kind):
+    if getattr(e,"_asc_kind",None) is not None:return
     e._asc_kind=kind
     e.name=NAMES[kind]
     e._asc_ward=0.
@@ -151,6 +152,7 @@ def restart(g):
     """Keep the live player and all permanent upgrades. Only regenerate the world."""
     if state(g).get("phase")!="pending":return
     st=state(g);st["phase"]="return";st["gifts"]=[];st["guard_cd"]=0.
+    st.pop("prepared",None)  # Training is a first-act benefit, not unlimited second-act upgrades.
     # A new seed invalidates all room-specific expedition data.
     g.expedition_state={KEY:st}
     g.seed=(int(g.seed)*48271+17)%999983+1
@@ -168,6 +170,23 @@ def restart(g):
     record(g)["ascension_seen"]=True
     g.save_meta();g.save()
     g.show_msg("ACTE II — L’ASCENSIÓ · Conserves l’equip i les millores.",6)
+
+def variant_symbol(s,e,cam,kind):
+    """Small pixel-art sigils distinguish variants without changing original sprites."""
+    if e.dead:return
+    size=2
+    x=round(e.cx-cam[0])-5
+    y=round(e.y-cam[1])-18
+    patterns=(
+        ("00100","01110","11011","00100","00100"),
+        ("00110","01100","11110","00110","01100"),
+        ("11111","10001","10001","01010","00100"),
+        ("00100","01010","10001","01010","00100"),
+    )
+    pygame.draw.rect(s,(19,17,28),(x-2,y-2,14,14))
+    for j,row in enumerate(patterns[kind]):
+        for i,pixel in enumerate(row):
+            if pixel=="1":pygame.draw.rect(s,COLORS[kind],(x+i*size,y+j*size,size,size))
 
 def variant_tick(e,dt):
     k=getattr(e,"_asc_kind",None)
@@ -273,8 +292,8 @@ def install(Game):
     def spawn(g):
         old_spawn(g)
         if world(g):
-            variants(g)
             for e in g.enemies:scale_enemy(e,g)
+            variants(g)
     Game.spawn_all=spawn
     old_enemy_update=Enemy.update
     def enemy_update(e,dt,g):
@@ -288,6 +307,7 @@ def install(Game):
         prev=_drawing_kind;_drawing_kind=getattr(e,"_asc_kind",None)
         try:
             old_enemy_render(e,s,cam)
+            if _drawing_kind is not None:variant_symbol(s,e,cam,_drawing_kind)
             if _drawing_kind==2 and e._asc_ward<1.6:
                 r=pygame.Rect(round(e.x-cam[0]-4),round(e.y-cam[1]-4),round(e.w+8),round(e.h+8))
                 pygame.draw.ellipse(s,COLORS[2],r,1)
@@ -333,7 +353,7 @@ def install(Game):
     Game.load_save=load
     old_cost=Game.upgrade_cost
     def cost(g,n):
-        return 0 if state(g).get("prepared") else max(20,old_cost(g,n))
+        return 0 if state(g).get("prepared") and not second(g) and final_refuge(g) else max(20,old_cost(g,n))
     Game.upgrade_cost=cost
     old_mem_select=memories.select
     def select(g,key,n):
