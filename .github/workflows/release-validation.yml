@@ -42,6 +42,7 @@ jobs:
           python patches/player_attack_install.py game
           python patches/biome_depth_install.py game
           python patches/biome_dynamic_install.py game
+          python patches/ascension_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -59,6 +60,7 @@ jobs:
           python patches/boss_motion_bake.py game
           python patches/player_attack_bake.py game
           python patches/biome_depth_bake.py game
+          python patches/ascension_bake.py game
       - name: Redissenya els objectes i les armes del joc
         run: |
           python patches/redesign_props.py game/assets props-preview
@@ -166,6 +168,14 @@ jobs:
         run: rm -rf game/biome-depth-preview
       - name: Neteja captures de bosses
         run: rm -rf game/boss-map-preview
+      - name: Prova els dos actes i la preparació final
+        run: |
+          cp patches/test_ascension.py game/test_ascension.py
+          cd game
+          python test_ascension.py
+          rm test_ascension.py
+      - name: Neteja captures de l’Ascensió
+        run: rm -rf game/ascension-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
