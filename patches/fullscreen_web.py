@@ -35,111 +35,56 @@ if 'id="shangri-viewport"' not in s:
 p.write_text(s,encoding="utf-8")
 print("Responsive viewport and first-gesture fullscreen enabled.")
 
-# Use actual game textures and the authored goblin frame, not a painted mockup.
-from PIL import Image, ImageOps, ImageEnhance
-import re
-assets=p.parent.parent.parent/"assets"
-out=p.parent
-size=(960,540)
-depth=assets/"biome_depth"
-layers=[depth/f"cripta_{name}.png" for name in ("far","mid","near")]
-if all(path.is_file() for path in layers):
-    scene=ImageOps.fit(Image.open(layers[0]).convert("RGBA"),size,Image.Resampling.NEAREST)
-    for path in layers[1:]:
-        scene.alpha_composite(ImageOps.fit(Image.open(path).convert("RGBA"),size,Image.Resampling.NEAREST))
-    scene=ImageEnhance.Brightness(scene.convert("RGB")).enhance(.76)
-else:
-    scene=ImageEnhance.Brightness(ImageOps.fit(Image.open(assets/"title_art.png").convert("RGB"),size)).enhance(.55)
-# Indexed, lightweight image, shipped outside the large game archive.
-scene.quantize(colors=128).save(out/"loading-menu.png",optimize=True)
-atlas=assets/"pixel"/"player_atac_llanca.png"
-assert atlas.is_file(), "Missing original goblin animation atlas"
-hero=Image.open(atlas).convert("RGBA").crop((0,0,128,128))
-bbox=hero.getbbox()
-assert bbox and bbox[2]-bbox[0]>12 and bbox[3]-bbox[1]>20
-hero.crop(bbox).save(out/"loading-goblin.png",optimize=True)
-
+# The web bootstrap draws its own green splash on the canvas before Python runs.
+# Cover it with the original menu art; remove only on a real Python frame.
+import shutil
+source=p.parent.parent.parent/"assets"/"title_art.png"
+assert source.is_file(), f"Original menu art not found: {source}"
+shutil.copyfile(source,p.parent/"loading-menu.png")
 loader=r"""<link rel="preload" as="image" href="loading-menu.png">
 <style id="dc-loading-style">
-html,body{background:#12151d!important}
-#dc-loading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;overflow:hidden;background:#151b24 url('loading-menu.png') center/cover no-repeat;color:#dfd3b6;font-family:Georgia,serif;text-align:center;isolation:isolate;transition:opacity .24s linear;pointer-events:none}
-#dc-loading::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 40%,#11152026 0,#080c14aa 75%),linear-gradient(0deg,#080c14e0,transparent 58%)}
-#dc-loading .dc-panel{position:relative;width:min(78vw,540px);margin-top:4vh;padding:0 20px 24px;box-sizing:border-box}
-#dc-loading .dc-hero{height:clamp(74px,18vh,148px);width:auto;image-rendering:pixelated;display:block;margin:0 auto 0;filter:drop-shadow(3px 4px 0 #11141b)}
-#dc-loading .dc-platform{height:9px;width:144px;margin:0 auto 24px;border-top:3px solid #6c796d;border-bottom:3px solid #313d40;background:repeating-linear-gradient(90deg,#3b4747 0 23px,#303839 23px 25px);box-shadow:0 3px 0 #141923}
-#dc-loading .dc-eyebrow{font:bold clamp(10px,1.3vw,12px) system-ui,sans-serif;color:#b1a486;letter-spacing:.23em;text-transform:uppercase;margin:0 0 9px}
-#dc-loading h1{font-size:clamp(21px,4.2vw,40px);font-weight:normal;line-height:1.15;letter-spacing:-.02em;color:#ede0c1;margin:0 0 22px;text-shadow:0 2px #151722}
-#dc-loading .dc-track{height:12px;width:100%;margin:auto;border:2px solid #89775b;outline:2px solid #24292c;background:#10151d;box-shadow:inset 0 2px 0 #090e13;overflow:hidden;position:relative;box-sizing:border-box}
-#dc-loading .dc-fill{width:0;height:100%;background:repeating-linear-gradient(90deg,#8e6eab 0 12px,#b194c8 12px 14px);border-top:2px solid #d5c1e6;box-sizing:border-box;transition:width .22s ease}
-#dc-loading .dc-track[data-busy] .dc-fill{width:24%;animation:dc-travel 1.65s ease-in-out infinite alternate}
-#dc-loading .dc-label{font:13px system-ui,sans-serif;color:#c0b49d;margin:13px 0 0;min-height:1.3em}
-#dc-loading .dc-tip{font:clamp(12px,1.35vw,15px)/1.5 system-ui,sans-serif;color:#c5baa4;max-width:440px;margin:25px auto 0;min-height:2em}
-#dc-loading .dc-tip::before{content:'CONSELL  ·  ';font-size:.76em;letter-spacing:.1em;color:#b6986c;font-weight:bold}
-#dc-loading .dc-help{font:12px/1.5 system-ui,sans-serif;color:#d0c7b9;margin:10px 0 0;min-height:1em}
-#dc-loading[data-ready]{opacity:0}
-@keyframes dc-travel{from{transform:translateX(-20%)}to{transform:translateX(335%)}}
-@media(max-height:360px){#dc-loading .dc-panel{margin:0;padding:0 12px 6px}#dc-loading .dc-hero{height:65px}#dc-loading .dc-platform{margin-bottom:8px}#dc-loading h1{margin-bottom:12px}#dc-loading .dc-tip{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){#dc-loading,#dc-loading .dc-fill{transition:none}#dc-loading .dc-track[data-busy] .dc-fill{animation:none;width:24%}}
+#dc-loading{position:fixed;inset:0;z-index:2147483647;display:grid;place-items:center;pointer-events:none;overflow:hidden;background:#15101f url('loading-menu.png') center/cover no-repeat;color:#f8dfb2;font-family:Georgia,serif;text-align:center;isolation:isolate;transition:opacity .28s ease;}
+#dc-loading::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 43%,rgba(17,11,26,.42),rgba(17,11,26,.05) 72%),linear-gradient(0deg,#0b0715b8,transparent 55%);}
+#dc-loading .dc-panel{width:min(72vw,850px);padding:3vh 0 0;filter:drop-shadow(0 3px 4px #09060d);}
+#dc-loading .dc-emblem{font-size:clamp(20px,4.2vw,66px);color:#e4b46c;line-height:1;letter-spacing:.3em;}
+#dc-loading h1{font-size:clamp(26px,5.6vw,88px);letter-spacing:-.035em;line-height:1;margin:.05em 0 .30em;font-weight:900;color:#f3dbb3;text-shadow:0 3px #8e6147,0 6px #35232c,0 0 24px #100a16;}
+#dc-loading h1 span{color:#e64842;text-shadow:0 3px #8c282e,0 6px #3a1724,0 0 24px #100a16;}
+#dc-loading .dc-label{font-size:clamp(16px,2.1vw,30px);margin:0 0 .8em;letter-spacing:.04em}
+#dc-loading .dc-track{position:relative;width:min(100%,650px);height:clamp(12px,2.4vh,24px);margin:auto;border:3px solid #c29561;outline:2px solid #35202a;background:#180e18;box-shadow:0 0 0 5px #34212b,inset 0 2px 6px black,0 0 18px #120a15;overflow:hidden;}
+#dc-loading .dc-fill{height:100%;width:0;background:linear-gradient(90deg,#7f192d,#e84937,#ffe3a1);transition:width .5s ease;box-shadow:0 0 14px #f4a052;}
+#dc-loading .dc-track[data-busy]::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,transparent 25%,#efb16b50 50%,transparent 75%);animation:dc-shimmer 2s linear infinite;}
+#dc-loading .dc-hint{margin:1.6em 0 0;font:clamp(12px,1.3vw,18px) system-ui,sans-serif;color:#f4dfbf;min-height:1.5em}
+@keyframes dc-shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
+@media(prefers-reduced-motion:reduce){#dc-loading,#dc-loading .dc-fill{transition:none}#dc-loading .dc-track::after{animation:none!important}}
 </style>
 <script id="dc-loading-bridge">
 (function(){
-  var pct=0,label='Carregant el motor i els recursos...',done=false,el=null;
-  var tips=[
-    'Les relíquies i els pergamins poden transformar una expedició.',
-    'Explora les sales opcionals: poden amagar recursos i recompenses.',
-    'Observa els avisos dels bosses abans d'atacar.',
-    'Cada bioma té els seus propis perills i reserves ocultes.',
-    'L’esfera de foc necessita temps per carregar-se.'
-  ];
-  // Escape apostrophes in tip strings in the Python template before publishing.
-  var tipIndex=0;
+  var pct=0,label='Preparant el món...',done=false,el=null;
   function refresh(){
     if(!el)return;
-    var track=el.querySelector('.dc-track'),fill=el.querySelector('.dc-fill');
+    el.querySelector('.dc-fill').style.width=pct+'%';
     el.querySelector('.dc-label').textContent=label;
-    if(pct>0){track.removeAttribute('data-busy');track.setAttribute('aria-valuenow',String(pct));fill.style.width=pct+'%';}
-    if(done){el.setAttribute('data-ready','');setTimeout(function(){if(el)el.remove();el=null;},260);}
+    var track=el.querySelector('.dc-track');
+    track.setAttribute('aria-valuenow',String(pct));
+    if(done){track.removeAttribute('data-busy');el.querySelector('.dc-hint').textContent='';el.style.opacity='0';setTimeout(function(){el.remove()},320);}
   }
   window.dcLoading={
     stage:function(n,msg){if(done)return;pct=Math.max(pct,Math.min(99,Number(n)||0));label=String(msg);refresh();},
-    ready:function(){if(done)return;done=true;pct=100;label='Expedició preparada';refresh();},
-    mount:function(){
-      if(el||done)return;
-      el=document.getElementById('dc-loading');if(!el)return;
-      tipIndex=Math.floor(Math.random()*tips.length);
-      el.querySelector('.dc-tip').textContent=tips[tipIndex];refresh();
-      var rotate=setInterval(function(){
-        if(done||!el){clearInterval(rotate);return;}
-        tipIndex=(tipIndex+1)%tips.length;el.querySelector('.dc-tip').textContent=tips[tipIndex];
-      },6500);
-      setTimeout(function(){if(!done&&el)el.querySelector('.dc-help').textContent='Si el navegador ho demana, fes clic per iniciar.';},12000);
-      setTimeout(function(){if(!done&&el)el.querySelector('.dc-help').textContent='La càrrega està tardant. Si no avança, recarrega la pàgina.';},75000);
-    }
+    ready:function(){if(done)return;done=true;pct=100;label='Preparat';refresh();}
   };
+  function mount(){
+    if(el||done||!document.body)return;
+    el=document.createElement('div');el.id='dc-loading';el.setAttribute('role','status');
+    el.innerHTML='<div class="dc-panel"><div class="dc-emblem" aria-hidden="true">◆</div><h1>Shangri-la <span>Fontier</span></h1><p class="dc-label"></p><div class="dc-track" data-busy role="progressbar" aria-label="Carregant el joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div><p class="dc-hint">Carregant el joc…</p></div>';
+    document.body.appendChild(el);refresh();
+    setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='Si el navegador ho demana, fes clic per iniciar.';},12000);
+    setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='La càrrega està tardant. Si no avança, recarrega la pàgina.';},75000);
+  }
+  if(document.body)mount();else document.addEventListener('DOMContentLoaded',mount,{once:true});
 })();
 </script>"""
-# Native loader draws on canvas while the page is starting. Mount the overlay
-# immediately after the body tag, not after the remote bootstrap finishes.
-markup="""<div id="dc-loading" role="status" aria-label="Carregant Shangri-La Frontier">
-  <div class="dc-panel">
-    <img class="dc-hero" src="loading-goblin.png" alt="">
-    <div class="dc-platform" aria-hidden="true"></div>
-    <p class="dc-eyebrow">Shangri-La Frontier</p>
-    <h1>Preparant l’expedició…</h1>
-    <div class="dc-track" data-busy role="progressbar" aria-label="Preparació del joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div>
-    <p class="dc-label">Carregant el motor i els recursos...</p>
-    <p class="dc-tip">Les relíquies i els pergamins poden transformar una expedició.</p>
-    <p class="dc-help"></p>
-  </div>
-</div><script>window.dcLoading.mount();</script>"""
-# Keep the loader self-contained and ensure JS strings remain valid.
-loader=loader.replace("abans d'atacar.", "abans d\\'atacar.")
 s=p.read_text(encoding="utf-8")
 if 'id="dc-loading-style"' not in s:
     assert "</head>" in s
-    s=s.replace("</head>",loader+"\n</head>",1)
-    body=re.search(r"<body\b[^>]*>",s,re.IGNORECASE)
-    assert body,"Pygbag body missing"
-    s=s[:body.end()]+markup+s[body.end():]
-    p.write_text(s,encoding="utf-8")
-print("Installed compact pixel-art loading screen with real game assets and engine-stage bridge.")
+    p.write_text(s.replace("</head>",loader+"\n</head>",1),encoding="utf-8")
+print("Shangri-la Fontier: original menu art and browser bootstrap overlay installed.")
