@@ -9,7 +9,19 @@ assert apks,"No game archive"
 targets=["deepcells/enemy_motion.py","deepcells/pixel_enemies.py","deepcells/game.py","deepcells/browser_pointer.py","main.py","deepcells/browser_audio.py","deepcells/entities.py","assets/audio/roll.ogg","assets/native_audio_lengths.json","deepcells/map_art.py","deepcells/sound.py","deepcells/sprites.py",
          "assets/props.png","assets/sanctuary/chronicle.png","assets/sanctuary/settings.png","assets/sanctuary/altar.png"]
 targets += ["deepcells/ascension.py","deepcells/progression.py","deepcells/tree_ui.py"]
-assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
+# Verify the pre-bootstrap loading screen and syntax, not just asset presence.
+import re, subprocess
+from PIL import Image
+html=(web/"index.html").read_text(encoding="utf-8")
+assert (web/"loading-menu.png").is_file() and (web/"loading-goblin.png").is_file()
+assert Image.open(web/"loading-menu.png").size==(960,540)
+assert (web/"loading-menu.png").stat().st_size<350000
+assert "Preparant l’expedició" in html and "Shangri-La Frontier" in html
+assert html.index('id="dc-loading"')<html.index('window.dcLoading.mount();')
+bridge=re.search(r'<script id="dc-loading-bridge">([\s\S]*?)</script>',html).group(1)
+subprocess.run(["node","--check"],input=bridge,text=True,check=True)
+assert "platform.window.dcLoading.ready()" in (game/"main.py").read_text(encoding="utf-8")
+assert "platform.window.dcLoading.stage" in (game/"main.py").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("chest_*.png")]
