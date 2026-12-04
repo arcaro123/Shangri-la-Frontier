@@ -2,6 +2,7 @@
 import asyncio
 import time
 import sys
+import platform
 import pygame
 from deepcells.game import Game, DATA_DIR
 from deepcells.settings import FPS
@@ -9,9 +10,23 @@ from deepcells.persistence import restore_browser_files
 from deepcells.performance import FrameMonitor
 from deepcells.release_polish import quality
 
+def loading_stage(n, label):
+    if sys.platform == "emscripten":
+        try: platform.window.dcLoading.stage(n, label)
+        except Exception: pass
+
 async def main():
+    loading_stage(35, "Preparant les dades...")
     restore_browser_files(DATA_DIR)
+    loading_stage(55, "Carregant recursos...")
     game=Game()
+    loading_stage(85, "Preparant el refugi...")
+    game.draw()
+    pygame.display.flip()
+    await asyncio.sleep(0)
+    if sys.platform == "emscripten":
+        try: platform.window.dcLoading.ready()
+        except Exception: pass
     monitor=game._frame_monitor=FrameMonitor()
     web=sys.platform=="emscripten"
     last=time.perf_counter()
