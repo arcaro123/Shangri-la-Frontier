@@ -47,7 +47,7 @@ loader=r"""<link rel="preload" as="image" href="loading-menu.png">
 #dc-loading::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(ellipse at 50% 43%,rgba(17,11,26,.42),rgba(17,11,26,.05) 72%),linear-gradient(0deg,#0b0715b8,transparent 55%);}
 #dc-loading .dc-panel{width:min(72vw,850px);padding:3vh 0 0;filter:drop-shadow(0 3px 4px #09060d);}
 #dc-loading .dc-emblem{font-size:clamp(20px,4.2vw,66px);color:#e4b46c;line-height:1;letter-spacing:.3em;}
-#dc-loading h1{font-size:clamp(42px,8.5vw,142px);letter-spacing:-.045em;line-height:1;margin:.05em 0 .30em;font-weight:900;color:#f3dbb3;text-shadow:0 3px #8e6147,0 6px #35232c,0 0 24px #100a16;}
+#dc-loading h1{font-size:clamp(26px,5.6vw,88px);letter-spacing:-.035em;line-height:1;margin:.05em 0 .30em;font-weight:900;color:#f3dbb3;text-shadow:0 3px #8e6147,0 6px #35232c,0 0 24px #100a16;}
 #dc-loading h1 span{color:#e64842;text-shadow:0 3px #8c282e,0 6px #3a1724,0 0 24px #100a16;}
 #dc-loading .dc-label{font-size:clamp(16px,2.1vw,30px);margin:0 0 .8em;letter-spacing:.04em}
 #dc-loading .dc-track{position:relative;width:min(100%,650px);height:clamp(12px,2.4vh,24px);margin:auto;border:3px solid #c29561;outline:2px solid #35202a;background:#180e18;box-shadow:0 0 0 5px #34212b,inset 0 2px 6px black,0 0 18px #120a15;overflow:hidden;}
@@ -75,7 +75,7 @@ loader=r"""<link rel="preload" as="image" href="loading-menu.png">
   function mount(){
     if(el||done||!document.body)return;
     el=document.createElement('div');el.id='dc-loading';el.setAttribute('role','status');
-    el.innerHTML='<div class="dc-panel"><div class="dc-emblem" aria-hidden="true">◆</div><h1>Deep <span>Cells</span></h1><p class="dc-label"></p><div class="dc-track" data-busy role="progressbar" aria-label="Carregant el joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div><p class="dc-hint">Carregant el joc…</p></div>';
+    el.innerHTML='<div class="dc-panel"><div class="dc-emblem" aria-hidden="true">◆</div><h1>Shangri-la <span>Fontier</span></h1><p class="dc-label"></p><div class="dc-track" data-busy role="progressbar" aria-label="Carregant el joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div><p class="dc-hint">Carregant el joc…</p></div>';
     document.body.appendChild(el);refresh();
     setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='Si el navegador ho demana, fes clic per iniciar.';},12000);
     setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='La càrrega està tardant. Si no avança, recarrega la pàgina.';},75000);
@@ -87,4 +87,4 @@ s=p.read_text(encoding="utf-8")
 if 'id="dc-loading-style"' not in s:
     assert "</head>" in s
     p.write_text(s.replace("</head>",loader+"\n</head>",1),encoding="utf-8")
-print("Deep Cells: original menu art and browser bootstrap overlay installed.")
+print("Shangri-la Fontier: original menu art and browser bootstrap overlay installed.")
