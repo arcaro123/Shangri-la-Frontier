@@ -25,6 +25,7 @@ assert all(not hasattr(e,"_asc_kind") for e in g.enemies)
 last=next(k for k,ns in NEXT.items() if any(LEVELS[n]["final"] for n in ns))
 g.load_sanctuary(last)
 assert a.state(g)["prepared"]
+assert g.upgrade_cost(1)==0
 assert pg.effective_cost(g.meta,"paths",0)==0
 for i in range(len(pg.nodes("paths"))):
     assert pg.purchase(g,"paths",i),(i,pg.state(g.meta,"paths",i))
@@ -54,6 +55,7 @@ for t in (1.,2.7,3.8,5.9):
     g._asc_time=t;g.draw();pygame.image.save(g.screen,str(out/("fall-%.1f.png"%t)))
 g._asc_time=6.9;g.update(.2)
 assert a.second(g) and g.level_no==0 and g.mode=="play"
+assert not a.state(g).get("prepared") and g.upgrade_cost(1)>=20
 assert (p.max_hp,p.dmg_lvl,p.max_flasks,tuple(p.weapons),tuple(p.skills),p.cells,g.deaths,g.run_id)==before
 assert a.state(g)["gifts"]==[0]
 speed=p.speed_mult;a.apply_gifts(g);assert speed==p.speed_mult
@@ -64,6 +66,11 @@ assert a.state(g)["gifts"]==[0,1,2,3]
 assert any(getattr(e,"_asc_kind",None) is not None for e in g.enemies)
 for e in g.enemies:
     if getattr(e,"_asc_kind",None) is not None:
+        kind=e._asc_kind
+        before_variant=(e.cells,e._asc_ward,e._asc_regen,e._asc_vuln)
+        a.mark_variant(e,kind)
+        assert (e.cells,e._asc_ward,e._asc_regen,e._asc_vuln)==before_variant
+        assert abs(e._asc_regen-e.max_hp*.24)<.001
         e.render(g.screen,(e.cx-350,e.y-200))
         pygame.image.save(g.screen,str(out/"variant.png"));break
 for k in g.room.boss_keys:g.bosses.add(k)
