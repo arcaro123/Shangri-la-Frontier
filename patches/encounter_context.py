@@ -150,7 +150,7 @@ def draw(g):
         r.text(label,480,y+7,24,ink,align="center")
         r.text(detail,480,y+38,18,muted,align="center")
     if getattr(g,"event_notice",""):r.text(g.event_notice,480,471,18,(248,168,132),align="center")
-    r.text("↑ ↓ Seleccionar · Enter Confirmar · Esc Tornar",480,510,19,muted,align="center")
+    r.text("Amunt / Avall Seleccionar · Enter Confirmar · Esc Tornar",480,510,19,muted,align="center")
 
 def resolve_new(g,o,index):
     from . import achievements
@@ -181,12 +181,17 @@ def resolve_new(g,o,index):
 def install():
     if getattr(EF,"_context_installed",False):return
     EF._context_installed=True
-    EF.EVENTS=EF.EVENTS+NEW_EVENTS
+    original_events=EF.EVENTS
+    EF.EVENTS=original_events+NEW_EVENTS
     EF.EVENT_INDEX.update(NEW_INDEX)
     old_prepare=EF.prepare;old_resolve=EF.event_resolve;old_refuge=EF.refuge_reward
     def prepare(g):
         legacy=getattr(g,"_restoring",False) or any(k.split(":")[0] in EF.EVENT_INDEX for k in EF.record(g))
-        old_prepare(g)
+        all_events=EF.EVENTS
+        try:
+            EF.EVENTS=original_events
+            old_prepare(g)
+        finally:EF.EVENTS=all_events
         g.expedition_objects=schedule(g,g.expedition_objects,legacy)
     def resolve(g,index):
         o=g.event_selected;k=o["kind"];s=EF.status(g,o)
