@@ -59,13 +59,13 @@ def choose(rng,level,recent,previous,exclude):
     weights=[(5 if k in PREF[level] else 1)*(1 if k not in previous[-5:] else .3) for k in options]
     return rng.choices(options,weights=weights,k=1)[0]
 
-def schedule(g,base):
+def schedule(g,base,legacy=False):
     a=run(g);key="%s:%s"%(g.seed,g.level_no);saved=a["levels"].get(key)
     ambient=[o for o in base if o["effect"]!="event"]
     old=[o for o in base if o["effect"]=="event"]
     if isinstance(saved,list):return ambient+[dict(o) for o in saved]
     # Preserve vanilla placements for a restored legacy level or existing event state.
-    if getattr(g,"_restoring",False) or any(k.split(":")[0] in EF.EVENT_INDEX for k in EF.record(g)):
+    if legacy:
         events=old
     else:
         rng=random.Random(g.seed*1051+g.level_no*7151+96)
@@ -124,8 +124,9 @@ def draw(g):
 def install():
     old_prepare=EF.prepare;old_resolve=EF.event_resolve;old_refuge=EF.refuge_reward
     def prepare(g):
+        legacy=getattr(g,"_restoring",False) or any(k.split(":")[0] in EF.EVENT_INDEX for k in EF.record(g))
         old_prepare(g)
-        g.expedition_objects=schedule(g,g.expedition_objects)
+        g.expedition_objects=schedule(g,g.expedition_objects,legacy)
     def resolve(g,index):
         o=g.event_selected;k=o["kind"];s=EF.status(g,o)
         if index==1 and k in ("traveler","missing") and g.expedition_state.get("pending_"+k):
