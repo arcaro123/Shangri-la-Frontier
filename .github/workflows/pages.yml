@@ -285,6 +285,11 @@ jobs:
           path: game/prologue-preview
       - name: Neteja les captures de prova
         run: rm -rf game/prologue-preview
+      - name: Exclou els desaments i les dades de prova
+        run: |
+          rm -f game/meta.json game/settings.json game/savegame_arquitectura.json
+          rm -f game/meta.json.previous game/settings.json.previous game/savegame_arquitectura.json.previous
+          find game -type d -name __pycache__ -prune -exec rm -rf {} +
       - name: Compila el joc
         run: python -m pygbag --build --no_opt game
       - name: Comprova la compilació

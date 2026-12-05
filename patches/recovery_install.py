@@ -18,4 +18,10 @@ def rp(s):
     s=s.replace('seq=("auto","high","low")','seq=("auto","high","medium","low")').replace('+step)%3];g.save_settings()','+step)%len(seq)];g.save_settings()',1)
     s=s.replace('"high":"Qualitat alta","low"','"high":"Qualitat alta","medium":"Qualitat mitjana","low"')
     return s
-edit("game",game);edit("release_polish",rp)
+def sprites(s):
+    anchor="        if len(_xf) > 900:\n            _xf.clear()\n"
+    assert anchor in s
+    s=s.replace(anchor,"")
+    s+="\n_xf=ByteCache(16*1024*1024,900)\n"
+    return s
+edit("game",game);edit("release_polish",rp);edit("sprites",sprites)

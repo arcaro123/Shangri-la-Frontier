@@ -39,7 +39,99 @@ def select(b,options):
     b._identity_history=(history+[choice.__name__])[-3:]
     return choice
 
+# Replace the generic special pattern with seven distinct arena rhythms.
+PROFILES={
+ "KnightBoss":("Emblema de la tribu","stagger",.95,29),
+ "CapitaBoss":("Resplendor del gegant","cross",1.10,34),
+ "GolemBoss":("Pols de pedra","pillars",1.16,30),
+ "SpiderQueen":("Trama de seda","web",1.05,23),
+ "GhostBoss":("Ressonància espectral","echo",1.12,26),
+ "BlackKnight":("Jurament trencat","duel",1.0,33),
+ "ArchMage":("Anells arcans","orbit",1.18,26),
+}
+def zones(b,p,phase,chain=0):
+    name,kind,delay,w=PROFILES[type(b).__name__]
+    left,right=b.arena
+    lo,hi=left+48,right-48;span=hi-lo
+    if span<200:return []
+    center=max(lo,min(hi,p.cx));bx=max(lo,min(hi,b.cx))
+    side=1 if p.cx>=b.cx else -1
+    patterns={
+        "stagger":[center,center-side*110,center+side*110] if phase==2 else [center-side*130,center,center+side*130],
+        "cross":[bx-130,bx+130] if not chain else [center-85,center+85],
+        "pillars":[lo+span*.18,lo+span*.5,lo+span*.82] if not chain else [lo+span*.34,lo+span*.66],
+        "web":[center-115,center+115] if phase==2 else [center-125,center,center+125],
+        "echo":[center-side*95,center+side*100] if not chain else [center],
+        "duel":[bx+side*88,bx+side*170] if not chain else [bx-side*88],
+        "orbit":[lo+span*.13,lo+span*.39,lo+span*.65,lo+span*.91] if not chain else [lo+span*.26,lo+span*.52,lo+span*.78],
+    }
+    out=[]
+    for x in patterns[kind]:
+        if lo<=x<=hi and all(abs(x-xx)>2*w+8 for xx,_,_ in out):
+            out.append((x,b.floor_px,w))
+    while sum(2*w for _,_,w in out)>.62*span:out.pop()
+    return out
+
+def install_patterns():
+    from . import boss_patterns as P
+    def tick(g,dt):
+        b=g.boss
+        if b is None or b.dead or not b.awake or type(b).__name__ not in PROFILES or not b.arena:return
+        phase=b.phase();name,kind,tell,w=PROFILES[type(b).__name__];p=g.player
+        state=getattr(b,"_special",None)
+        if state is None:
+            b._special=state=dict(phase=phase,cool=4.5,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
+        if phase!=state["phase"]:
+            state.update(phase=phase,cool=2.6,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
+            g.boss_title=(b.title+" · Fase "+str(phase),2.)
+        if phase==1:return
+        if state["rest"]>0:state["rest"]=max(0.,state["rest"]-dt);return
+        if state["warning"]>0:
+            state["warning"]=max(0.,state["warning"]-dt)
+            if state["warning"]>0:return
+            color=spec(b)[2]
+            for x,y,w in state["zones"]:
+                g.burst(x,y-20,color,12,110,3,150,.36)
+            if any(abs(p.cx-x)<w and y-92<p.cy<y+4 and g.room.line_clear(x,y-32,p.cx,p.cy) for x,y,w in state["zones"]):
+                p.hurt((10+phase*2)/12,b.cx,g,source=name)
+            state["zones"]=[];state["pulse"]=0.
+            if phase==3 and state["chain"]==0 and kind in ("cross","pillars","echo","duel","orbit"):
+                state["chain"]=1;state["cool"]=.65
+            else:
+                state["chain"]=0;state["rest"]=1.5;state["cool"]=5.5
+            return
+        state["cool"]-=dt
+        if state["cool"]>0 or b.script is not None:return
+        state["zones"]=zones(b,p,phase,state["chain"])
+        if not state["zones"]:
+            state["chain"]=0;state["cool"]=2.;return
+        state["warning"]=tell;state["pulse"]=tell
+        g.sfx.play("trap_warning")
+    def draw(g,cam):
+        b=g.boss;state=getattr(b,"_special",None)
+        if not state or not state["warning"] or type(b).__name__ not in PROFILES:return
+        _,kind,_,_=PROFILES[type(b).__name__]
+        c=spec(b)[2];s=g.screen
+        for wx,wy,w in state["zones"]:
+            x,y=round(wx-cam[0]),round(wy-cam[1])
+            if not -80<x<s.get_width()+80 or not -30<y<s.get_height()+120:continue
+            pygame.draw.rect(s,c,(x-w,y-92,2*w,92),1)
+            pygame.draw.line(s,c,(x-w,y-2),(x+w,y-2),3)
+            if kind in ("cross","duel"):
+                pygame.draw.lines(s,c,False,[(x-w,y-18),(x,y-6),(x+w,y-18)],2)
+            elif kind in ("web","orbit"):
+                pygame.draw.circle(s,c,(x,y-23),min(w,18),2)
+                pygame.draw.line(s,c,(x-10,y-33),(x+10,y-13),1)
+            elif kind=="echo":
+                for j in (8,16,24):pygame.draw.arc(s,c,(x-j,y-2*j-4,2*j,2*j),0,math.pi,1)
+            elif kind=="pillars":
+                pygame.draw.polygon(s,c,[(x-9,y-4),(x,y-48),(x+9,y-4)],2)
+            else:pygame.draw.rect(s,c,(x-5,y-25,10,20),2)
+            pygame.draw.rect(s,c,(x-w,y-97,max(1,round(2*w*state["warning"]/state["pulse"])),2))
+    P.tick=tick;P.draw=draw
+
 def install(Game):
+    install_patterns()
     original_start=B.Boss.start
     def start(b,gen):
         return original_start(b,readable(b,gen))
@@ -65,10 +157,22 @@ def install(Game):
     original_ai=B.Boss.ai
     def ai(b,dt,g):
         running=b.script is not None
+        old_tele=b.tele
         original_ai(b,dt,g)
+        if b.tele>old_tele+.001 or (old_tele<=0<b.tele):b._identity_tell_max=b.tele
+        elif b.tele<=0:b._identity_tell_max=0.
         if running and b.script is None:
             b.idle_t=max(b.idle_t,spec(b)[4])
     B.Boss.ai=ai
+    def king_pick(b):
+        phase=b.phase()
+        options=([b.a_aimed,b.a_dive] if phase==1 else
+                 [b.a_orbs,b.a_spikes,b.a_dive] if phase==2 else
+                 [b.a_crown,b.a_aimed,b.a_dive,b.a_orbs])
+        b.last=select(b,options)
+        b._flow_variant=1-int(getattr(b,"_flow_variant",0))
+        b.start(b.last())
+    B.KingBoss.pick=king_pick
     original_intro=Game.start_boss
     def intro(g,b):
         result=original_intro(g,b)

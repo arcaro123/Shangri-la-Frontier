@@ -8,11 +8,15 @@ from types import SimpleNamespace
 import pygame
 from deepcells.game import Game
 from deepcells import boss_identity as B,biome_identity as BI,persistence as P,release_polish as RP
-from deepcells.bosses import DragonBoss
+from deepcells.bosses import DragonBoss,KingBoss,KnightBoss
+from deepcells import minibosses as M,sprites as SPR
 with tempfile.TemporaryDirectory() as d:
     p=Path(d)/"savegame_arquitectura.json"
-    P.write_json(p,{"run_id":"a","value":1});P.write_json(p,{"run_id":"a","value":2})
+    base=dict(seed=42,run_id="a",weapons=["espasa","arc"],skills=["gel","cura"],max_hp=100,max_flasks=3,cells=20,cur=0,dmg_lvl=0,collected=[],killed=[],bosses=[],bench=[0,32,64],playtime=0)
+    P.write_json(p,dict(base,value=1));P.write_json(p,dict(base,value=2))
     p.write_text("{",encoding="utf-8")
+    assert P.read_json(p)["value"]==1
+    p.write_text('{"seed":42}',encoding="utf-8")
     assert P.read_json(p)["value"]==1
     P.remove_save(p)
     assert not p.exists() and not p.with_name(p.name+".previous").exists()
@@ -42,6 +46,22 @@ for theme in BI.THEME_KEYS:
     BI.seal(s,32,32,theme,1.5)
     images.add(pygame.image.tostring(s,"RGBA"))
 assert len(images)==8
+classes=(KnightBoss,M.CapitaBoss,M.GolemBoss,M.SpiderQueen,M.GhostBoss,M.BlackKnight,M.ArchMage)
+signatures=set()
+for cls in classes:
+    b=cls(450,400,(1,1));b.arena=(0,900)
+    target=SimpleNamespace(cx=500,cy=370)
+    positions=B.zones(b,target,2)
+    assert positions and all(48<=x<=852 and y==400 for x,y,w in positions)
+    assert sum(2*w for x,y,w in positions)<.63*804
+    signatures.add(tuple(positions))
+    assert B.zones(b,target,3,1)
+assert len(signatures)==len(classes)
+landmarks={pygame.image.tostring(BI.landmark(theme,0),"RGBA") for theme in BI.THEME_KEYS}
+assert len(landmarks)==8
+assert SPR._xf.budget==16*1024*1024
+for i in range(150):SPR.xform(pygame.Surface((32,32)),1.0,1.0,i*2)
+assert SPR._xf.bytes<=SPR._xf.budget
 metrics=[]
 for level in range(8):
     g.load_level(level);g.mode="play";g.fade=0.;g.iris=None
