@@ -1,0 +1,4 @@
+# Fase 8 — Validació candidata
+Aquest candidat integra les branques de fases 1–7. No s'ha fusionat a main ni desplegat. Proves de les fases 1 i 2 superades a les seves revisions de referència; fase 3 superada a la revisió ba925fa segons GitHub Actions. Fases 4–8 necessiten el resultat de CI integrat.
+La prova integrada cobreix la recuperació de JSON, qualitat mitjana, senyals dels bossos i 8 símbols; mesura 480 dibuixos natius (no són FPS de navegador). Les proves anteriors cobreixen secrets, generació, controls, armes, ascensors, història i esdeveniments. El workflow compila Pygbag sense accés a pages:write ni cap tasca de desplegament.
+Pendents: proves manuals de joc complet en navegador i dispositius, rendiment abans/després en dispositiu de referència, cobertura de recuperació browser real, drets d'ús, disponibilitat de marca i aprovació del nom. No donar el candidat per comercialment preparat fins a resoldre aquests punts.

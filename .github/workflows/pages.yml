@@ -250,6 +250,18 @@ jobs:
           path: game/narrative-preview
       - name: Neteja captures narratives
         run: rm -rf game/narrative-preview
+      - name: Prova integrada de bossos, biomes i recuperació
+        run: |
+          cp patches/test_integrated.py game/test_integrated.py
+          cd game
+          python test_integrated.py
+          rm test_integrated.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-preview
+          path: game/integrated-preview
+      - name: Neteja captures integrades
+        run: rm -rf game/integrated-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
