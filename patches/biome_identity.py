@@ -99,6 +99,33 @@ def landmark(theme,variant=0):
     return pygame.transform.scale(s,(160,156))
 
 def install(Game):
+    # Register with the existing exclusive effects channel before Sfx is created.
+    from . import sound
+    names=tuple("biome_"+theme for theme in THEME_KEYS)
+    sound.EVENTS.extend(n for n in names if n not in sound.EVENTS)
+    sound.GROUPS["world"]=sound.GROUPS["world"]+names
+    for name in names:
+        sound.EVENT_GROUP[name]="world";sound.COOLDOWNS[name]=4.;sound.PRIORITY[name]=1
+    old_step=Game.step
+    def step(g,dt):
+        result=old_step(g,dt)
+        if g.mode!="play" or g.in_hub or g.in_sanct or g.room is None or g.boss or g.amb_active is not None:
+            g._biome_cue_candidate=None;g._biome_cue_elapsed=0.
+            return result
+        from .settings import TILE
+        theme=g.room.theme_at(int(g.player.cx//TILE),int(g.player.cy//TILE))
+        if theme not in THEME_KEYS:return result
+        key=(g.seed,g.level_no,theme)
+        if getattr(g,"_biome_cue_run",None)!=g.run_id:
+            g._biome_cue_run=g.run_id;g._biome_cues=set()
+        if key in g._biome_cues:return result
+        if key!=getattr(g,"_biome_cue_candidate",None):
+            g._biome_cue_candidate=key;g._biome_cue_elapsed=0.
+        g._biome_cue_elapsed+=max(0.,min(.075,dt))
+        if g._biome_cue_elapsed>=.8:
+            g._biome_cues.add(key);g.sfx.play("biome_"+theme)
+        return result
+    Game.step=step
     old=Game.draw_door
     def door(g,x,y,biome,state,sun=False):
         result=old(g,x,y,biome,state,sun)

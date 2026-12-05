@@ -59,9 +59,14 @@ for cls in classes:
 assert len(signatures)==len(classes)
 landmarks={pygame.image.tostring(BI.landmark(theme,0),"RGBA") for theme in BI.THEME_KEYS}
 assert len(landmarks)==8
+from deepcells import sound
+lengths=json.loads(Path("assets/native_audio_lengths.json").read_text())
+assert all(.5<lengths["audio/biome_"+theme+".ogg"]<1.1 and "biome_"+theme in sound.EVENT_GROUP for theme in BI.THEME_KEYS)
+assert len({Path("assets/audio/biome_"+theme+".ogg").read_bytes() for theme in BI.THEME_KEYS})==8
 assert SPR._xf.budget==16*1024*1024
 for i in range(150):SPR.xform(pygame.Surface((32,32)),1.0,1.0,i*2)
 assert SPR._xf.bytes<=SPR._xf.budget
+# Measure actual step (update, events, audio, drawing, flip), not only draw.
 metrics=[]
 for level in range(8):
     g.load_level(level);g.mode="play";g.fade=0.;g.iris=None
@@ -69,13 +74,21 @@ for level in range(8):
     for quality in (0,1,2):
         g._perf_level=quality;g._web_low_detail=quality>0
         g.draw()
-        times=[]
+        times=[];steps=[]
         for _ in range(20):
             start=time.perf_counter();g.draw();times.append((time.perf_counter()-start)*1000)
-        times.sort()
-        metrics.append({"level":level,"quality":quality,"median_draw_ms":round((times[9]+times[10])/2,3),"p95_draw_ms":round(times[18],3),"entities":len(g.enemies)})
+        for _ in range(20):
+            start=time.perf_counter();g.step(1/60);steps.append((time.perf_counter()-start)*1000)
+        times.sort();steps.sort()
+        metrics.append({"level":level,"quality":quality,"median_draw_ms":round((times[9]+times[10])/2,3),"p95_draw_ms":round(times[18],3),"median_step_ms":round((steps[9]+steps[10])/2,3),"p95_step_ms":round(steps[18],3),"entities":len(g.enemies)})
     g._perf_level=0;g._web_low_detail=False;g.draw()
     pygame.image.save(g.screen,str(out/("bioma-%d.png"%level)))
+    matches=[(x,roof,floor,theme) for x,roof,floor,theme,kind in getattr(g.room,"_wall_details",()) if theme in BI.THEME_KEYS and floor-roof>=160]
+    if matches:
+        x,roof,floor,theme=matches[len(matches)//2]
+        g.player.x=x-g.player.w/2;g.player.y=floor-g.player.h
+        g.update_camera(0,snap=True);g.fade=0.;g.iris=None
+        g.draw();pygame.image.save(g.screen,str(out/("landmark-%d.png"%level)))
 (out/"draw-benchmark.json").write_text(json.dumps(metrics,indent=2))
-print("Recovery, medium quality, boss tell timing, 8 unique seals; 480 native draw samples (not browser FPS).")
+print("Recovery incl semantic corruption, seven distinct phase patterns, eight unique landmark and audio designs; 480 draw + 480 full-step native samples (not browser FPS).")
 pygame.quit()

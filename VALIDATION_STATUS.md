@@ -1,4 +1,10 @@
-# Fase 8 — Validació candidata
-Aquest candidat integra les branques de fases 1–7. No s'ha fusionat a main ni desplegat. Proves de les fases 1 i 2 superades a les seves revisions de referència; fase 3 superada a la revisió ba925fa segons GitHub Actions. Fases 4–8 necessiten el resultat de CI integrat.
-La prova integrada cobreix la recuperació de JSON, qualitat mitjana, senyals dels bossos i 8 símbols; mesura 480 dibuixos natius (no són FPS de navegador). Les proves anteriors cobreixen secrets, generació, controls, armes, ascensors, història i esdeveniments. El workflow compila Pygbag sense accés a pages:write ni cap tasca de desplegament.
-Pendents: proves manuals de joc complet en navegador i dispositius, rendiment abans/després en dispositiu de referència, cobertura de recuperació browser real, drets d'ús, disponibilitat de marca i aprovació del nom. No donar el candidat per comercialment preparat fins a resoldre aquests punts.
+# Fase 8 · Candidat revisat
+Branca fase-8-validacio; no s'ha desplegat. El candidat anterior 9e258d0 havia superat CI però la revisió actual té noves proves pendents. El codi incorpora patrons especials diferenciats, fites visuals, 8 sons originals, límit de memòria de transformacions, recuperació amb detecció semàntica i protecció de partides eliminades. S'exclouen desaments de prova del paquet i s'inclouen els ponts de ratolí i àudio.
+## Proves exigides
+- regressió de totes les fases prèvies, ascensors, dos actes, mapes, controls, NPC;
+- 7 patrons específics amb zones lliures, temps de senyal i captura d'escenaris reals;
+- 8 símbols i fites visuals, 8 signatures acústiques, durades verificades;
+- corrupció JSON i dades incompletes, recuperació de còpia anterior, eliminació;
+- 480 dibuixos i 480 cicles complets natius; no són FPS de navegador;
+- paquet net, fitxers finals coincidents amb el codi font i ponts de navegador.
+Pendents d'aquesta revisió: resultats de CI, joc complet manual, mesures reals al navegador en dispositius representatius, drets comercials i verificació formal del nom. No es pot declarar un llançament comercial llest.
