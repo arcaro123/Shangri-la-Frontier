@@ -279,3 +279,14 @@ jobs:
         with:
           name: candidate-web-unpublished
           path: game/build/web
+      - name: Instal·la Chromium per provar el candidat web
+        run: |
+          python -m pip install playwright
+          python -m playwright install --with-deps chromium
+      - name: Prova el joc real al navegador sense desplegar
+        run: python patches/test_browser_candidate.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-preview
+          path: browser-preview
