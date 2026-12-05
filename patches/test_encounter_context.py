@@ -78,5 +78,17 @@ assert EF.status(g,o7)["done"] and g.player.cells==13
 g.save();assert g.load_save()
 assert C.memory(g.meta)["spring_restored"] and C.memory(g.meta)["memorials"]
 assert "missing" in C.memory(g.meta)["deliveries"]
+# Render all twelve menus using the real engine; verify distinct cached vignettes.
+images=set()
+for k,e in EF.EVENT_INDEX.items():
+    event=dict(o,key=k+":preview",kind=k,name=e[1])
+    EF.activate(g,event);g.fade=0.;g.iris=None
+    g.draw()
+    im=C.vignette(g.level_no,k)
+    images.add(pygame.image.tostring(im,"RGB"))
+    pygame.image.save(g.screen,str(out/("event-"+k+".png")))
+    EF.event_resolve(g,2)
+assert len(images)==12
+assert C.vignette.cache_info().currsize<=24
 pygame.quit()
 print("Contextual encounters: cooldown, deterministic revisits, explicit costs, one-time deliveries and persistent follow-up verified.")

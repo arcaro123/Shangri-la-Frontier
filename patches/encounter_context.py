@@ -117,33 +117,69 @@ def text(g,o):
         details[1]="Aquest testimoni ja està restaurat"
     return title,desc,choices,details
 
+from functools import lru_cache
+
+THEMES=("coves","mines","panta","gel","cristall","tron","fortalesa","cripta")
+ACCENTS={
+ "merchant":(187,143,87),"market":(187,143,87),"missing":(187,143,87),
+ "altar":(169,135,210),"chamber":(169,135,210),"library":(121,160,204),
+ "creature":(105,185,151),"refuge":(138,170,135),"traveler":(138,170,135),
+ "cartographer":(121,160,204),"spring":(93,169,186),"memorial":(187,143,87),
+}
+
+@lru_cache(maxsize=24)
+def vignette(level,kind):
+    import pygame as p
+    from . import sprites as SPR, sanctuary
+    w,h=244,142
+    s=p.Surface((w,h)).convert()
+    theme=THEMES[level]
+    far=SPR.load("biomes/"+theme+"_far.png",alpha=False)
+    mid=SPR.load("biomes/"+theme+"_mid.png")
+    # Use the real environment at a matching pixel scale, not a generated illustration.
+    for layer in (far,mid):
+        scale=max(w/layer.get_width(),h/layer.get_height())
+        im=p.transform.scale(layer,(max(w,round(layer.get_width()*scale)),max(h,round(layer.get_height()*scale))))
+        s.blit(im,((w-im.get_width())//2,(h-im.get_height())//2))
+    accent=ACCENTS[kind]
+    shade=p.Surface((w,h),p.SRCALPHA);shade.fill((8,13,22,85));s.blit(shade,(0,0))
+    p.draw.rect(s,(24,27,34),(0,116,w,26))
+    p.draw.line(s,accent,(8,117),(w-8,117),1)
+    # Trim transparent padding, enlarge with nearest-neighbour scaling.
+    def place(im,cx,baseline,limitw,limith):
+        bb=im.get_bounding_rect()
+        if not bb.w or not bb.h:return
+        im=im.subsurface(bb)
+        scale=min(limitw/bb.w,limith/bb.h)
+        im=p.transform.scale(im,(max(1,round(bb.w*scale)),max(1,round(bb.h*scale))))
+        s.blit(im,(cx-im.get_width()//2,baseline-im.get_height()))
+    props=EF.EVENT_INDEX[kind][5:]
+    for i,asset in enumerate(props):
+        im=SPR.strip("campfire.png",52)[0] if asset=="campfire" else SPR.load("decor_"+asset+".png")
+        place(im,(42,122,202)[i],118,64,68 if i!=1 else 90)
+    npc={"merchant":"tarek","market":"sira","traveler":"eloi","cartographer":"eloi"}.get(kind)
+    if npc:place(sanctuary.sprite(npc,"idle",0,1),122,117,68,101)
+    if kind=="creature":
+        p.draw.circle(s,accent,(122,60),20,1);p.draw.circle(s,(200,239,215),(122,60),8)
+    if kind in ("altar","chamber","memorial"):
+        p.draw.polygon(s,accent,[(122,16),(135,29),(122,42),(109,29)],2)
+    if kind=="spring":
+        for i in range(3):p.draw.line(s,accent,(83+i*20,112),(99+i*20,112),2)
+    p.draw.rect(s,accent,(0,0,w,h),1)
+    return s
+
 def draw(g):
     from .bestiary import Native
     r=Native(g.screen);o=g.event_selected
     title,desc,choices,details=text(g,o)
     bg=(16,22,31);gold=(229,203,149);ink=(223,226,228);muted=(159,171,183);line=(79,83,91)
     r.rect((0,0,960,540),bg)
-    import pygame
-    palette={
-        "merchant":(187,143,87),"market":(187,143,87),"missing":(187,143,87),
-        "altar":(169,135,210),"chamber":(169,135,210),"library":(121,160,204),
-        "creature":(105,185,151),"refuge":(138,170,135),"traveler":(138,170,135),
-        "cartographer":(121,160,204),"spring":(93,169,186),"memorial":(187,143,87)}
-    accent=palette.get(o["kind"],gold)
-    from . import sprites as SPR
-    r.rect((32,66,164,132),(23,29,39),accent)
-    props=EF.EVENT_INDEX[o["kind"]][5:]
-    for i,asset in enumerate(props):
-        if asset=="campfire":im=SPR.strip("campfire.png",52)[0]
-        else:im=SPR.load("decor_"+asset+".png")
-        w,h=im.get_size();scale=min(1.,72/max(w,h))
-        if scale<1:im=pygame.transform.scale(im,(max(1,int(w*scale)),max(1,int(h*scale))))
-        g.screen.blit(im,(int(57+i*45-im.get_width()/2),190-im.get_height()))
-    pygame.draw.line(g.screen,accent,(32,202),(196,202),2)
+    accent=ACCENTS[o["kind"]]
+    g.screen.blit(vignette(g.level_no,o["kind"]),(32,64))
     r.text(longquest.BIOMES[g.level_no].upper()+" · TROBADA",480,22,20,gold,align="center")
-    r.text(title,480,60,35,ink,align="center")
-    r.wrap(desc,225,116,650,23,ink)
-    r.wrap(CONTEXT[g.level_no],225,158,650,19,muted)
+    r.text(title,306,65,35,ink)
+    r.wrap(desc,306,110,610,23,ink)
+    r.wrap(CONTEXT[g.level_no],306,162,610,19,muted)
     for i,(label,detail) in enumerate(zip(choices+["Marxar"],details+["Pots tornar més endavant."])):
         y=215+i*82
         r.rect((100,y,760,72),(64,56,43) if g.event_choice==i else (25,32,43),gold if g.event_choice==i else line)
