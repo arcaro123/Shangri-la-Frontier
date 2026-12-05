@@ -58,6 +58,7 @@ jobs:
           python patches/exploration_install.py game
           python patches/encounter_context_install.py game
           python patches/narrative_install.py game
+          python patches/boss_identity_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
