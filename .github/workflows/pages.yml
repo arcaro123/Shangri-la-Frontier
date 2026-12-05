@@ -56,6 +56,7 @@ jobs:
           python patches/biome_dynamic_install.py game
           python patches/ascension_install.py game
           python patches/exploration_install.py game
+          python patches/encounter_context_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -225,6 +226,14 @@ jobs:
           path: game/exploration-preview
       - name: Neteja captures d’exploració
         run: rm -rf game/exploration-preview
+      - name: Prova el sistema de trobades contextuals
+        run: |
+          cp patches/test_encounter_context.py game/test_encounter_context.py
+          cd game
+          python test_encounter_context.py
+          rm test_encounter_context.py
+      - name: Neteja captures de trobades
+        run: rm -rf game/encounter-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
