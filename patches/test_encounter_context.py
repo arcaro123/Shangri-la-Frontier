@@ -90,5 +90,28 @@ for k,e in EF.EVENT_INDEX.items():
     EF.event_resolve(g,2)
 assert len(images)==12
 assert C.vignette.cache_info().currsize<=24
+# In-world scenery: force each encounter onto an original legal candidate and
+# capture the actual world renderer. Verify no terrain/spawn/portal changes.
+g.load_level(1);g.mode="play"
+spots=EF.candidates(g.room)
+assert spots
+sx,sy=spots[len(spots)//2]
+before=(tuple(tuple(row) for row in g.room.grid),tuple(g.room.spawns),g.room.portal)
+ambient=[q for q in EF.objects(g) if q["effect"]!="event"]
+stages=set()
+for k,e in EF.EVENT_INDEX.items():
+    event=dict(key=k+":stage",kind=k,name=e[1],effect="event",prop=e[5],x=sx,y=sy)
+    g.expedition_objects=ambient+[event]
+    p=g.player;p.x=sx-p.w/2;p.y=sy-p.h;p.vx=p.vy=0
+    g.update_camera(0,snap=True);g.fade=0.;g.iris=None;g.door_anim=None;g.room_title_t=0.;g.shake=0.;g.punch=0.
+    g.reveal_around();g.draw()
+    pygame.image.save(g.screen,str(out/("world-"+k+".png")))
+    im=C.stage(g.level_no,k)
+    assert im.get_bounding_rect().w>100 and im.get_bounding_rect().h>70
+    stages.add(pygame.image.tostring(im,"RGBA"))
+    assert g.expedition_objects[-1]==event
+    assert before==(tuple(tuple(row) for row in g.room.grid),tuple(g.room.spawns),g.room.portal)
+assert len(stages)==12
+assert C.stage.cache_info().currsize<=32
 pygame.quit()
 print("Contextual encounters: cooldown, deterministic revisits, explicit costs, one-time deliveries and persistent follow-up verified.")
