@@ -51,7 +51,32 @@ EF.refuge_reward(g);assert g.player.cells==before+25
 EF.activate(g,o2);g.draw();pygame.image.save(g.screen,str(out/"followup.png"))
 assert C.text(g,o2)[0]=="Rastre d’una altra caravana"
 EF.event_resolve(g,2)
+assert len(EF.EVENTS)==12
+for k in C.NEW_INDEX:
+    assert k in EF.EVENT_INDEX
+g.player.cells=0
+o3=dict(o,key="spring:99",kind="spring")
+EF.activate(g,o3);EF.event_resolve(g,1)
+assert not EF.status(g,o3).get("done") and g.player.cells==0
+g.player.cells=50;EF.event_resolve(g,1)
+assert C.memory(g.meta)["spring_restored"] and g.player.cells==38
+o4=dict(o3,key="spring:98")
+g.player.hp=g.player.max_hp*.5;EF.activate(g,o4);EF.event_resolve(g,0)
+assert abs(g.player.hp-g.player.max_hp*.75)<.001
+o5=dict(o,key="memorial:99",kind="memorial")
+EF.activate(g,o5);g.draw();pygame.image.save(g.screen,str(out/"memorial.png"))
+EF.event_resolve(g,1)
+assert g.level_no in C.memory(g.meta)["memorials"] and g.player.cells==28
+o6=dict(o,key="memorial:98",kind="memorial")
+EF.activate(g,o6);EF.event_resolve(g,1)
+assert not EF.status(g,o6).get("done") and g.player.cells==28
+EF.event_resolve(g,2)
+o7=dict(o,key="cartographer:99",kind="cartographer")
+EF.activate(g,o7);g.draw();pygame.image.save(g.screen,str(out/"cartographer.png"))
+EF.event_resolve(g,1)
+assert EF.status(g,o7)["done"] and g.player.cells==13
 g.save();assert g.load_save()
+assert C.memory(g.meta)["spring_restored"] and C.memory(g.meta)["memorials"]
 assert "missing" in C.memory(g.meta)["deliveries"]
 pygame.quit()
 print("Contextual encounters: cooldown, deterministic revisits, explicit costs, one-time deliveries and persistent follow-up verified.")
