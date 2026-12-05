@@ -1,6 +1,10 @@
 """Narrative consequences. Existing saves, services and Ascension remain authoritative."""
 from . import chronicle, longquest, memories as MEM
-from . import exploration as EX, encounter_context as EC
+from . import exploration as EX
+
+def encounter_memory(meta):
+    from . import encounter_context
+    return encounter_context.memory(meta)
 
 # A resolution is a deliberate decision, not a reward granted by simply opening a menu.
 MISSIONS={
@@ -36,7 +40,7 @@ def state(meta):
 
 def eligible(meta,key):
     if key not in MISSIONS:return False
-    a=EX.archive(meta);e=EC.memory(meta)
+    a=EX.archive(meta);e=encounter_memory(meta)
     return {
         "iora":len(set(a["records"]))>=2,
         "bram":meta.get("restoration",0)>=2,
@@ -65,7 +69,7 @@ def consequence(meta,key):
     return mission[4][0 if choice=="share" else 1]
 
 def ending(meta):
-    s=state(meta);choices=s["choices"];a=EX.archive(meta);e=EC.memory(meta)
+    s=state(meta);choices=s["choices"];a=EX.archive(meta);e=encounter_memory(meta)
     share=sum(v=="share" for v in choices.values());preserve=sum(v=="preserve" for v in choices.values())
     if (set(range(8))<=set(a["records"]) and set(range(3))<=set(a["links"]) and {1,4,7}<=set(a["guardians"])
         and meta.get("restoration",0)>=3 and e.get("spring_restored") and len(e["memorials"])>=2
