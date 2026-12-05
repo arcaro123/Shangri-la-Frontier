@@ -174,7 +174,7 @@ def npc_hint(g,key,lines):
     eligible=[i for i,m in enumerate(MYSTERIES) if m[6]==key and i not in a["hints"] and i not in a["records"]]
     if not eligible:return lines
     i=eligible[0];a["hints"].append(i);g.save_meta()
-    return list(lines)+["Busca gravats a les parets de "+longquest.BIOMES[i]+". "+MYSTERIES[i][3]]
+    return list(lines)+["Busca gravats a les parets de "+longquest.BIOMES[i]+". "+MYSTERIES[i][4]]
 
 def journal(g):
     import pygame
@@ -189,7 +189,7 @@ def journal(g):
     for j,i in enumerate(records[:8]):
         y=105+j*42
         g.draw_text(MYSTERIES[i][0],g.f,gold,48,y)
-        g.draw_text(MYSTERIES[i][4],g.f_small,ink,48,y+21)
+        g.draw_text(MYSTERIES[i][5],g.f_small,ink,48,y+21)
     links=[LINK_TEXT[i] for i in a["links"] if type(i) is int and 0<=i<len(LINK_TEXT)]
     if links:g.draw_text(links[-1],g.f_small,gold,W//2,452,center=True)
     g.draw_text("← / → Canviar pestanya · Esc Tornar",g.f_small,muted,W//2,H-52,center=True)
