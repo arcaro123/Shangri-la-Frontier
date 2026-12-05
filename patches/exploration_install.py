@@ -13,6 +13,8 @@ def game(s):
     s=rep(s,'        cand = []\n        if FR.resident_visits.can_join(self):','        cand = EX.candidates(self)\n        if FR.resident_visits.can_join(self):')
     s=rep(s,'        elif kind == "expedition":\n            EF.activate(self,obj)','        elif kind == "mystery":\n            EX.activate(self,obj)\n        elif kind == "expedition":\n            EF.activate(self,obj)')
     s=rep(s,'        EF.draw(self,cam)','        EF.draw(self,cam)\n        EX.draw(self,cam)')
+    s=rep(s,'        self.room = build_level(n, self.seed)','        self.room = build_level(n, self.seed)\n        EX.restore_discovery(self)')
+    s=rep(s,'        r.update_lifts(p, dt)\n        EF.tick(self,dt)','        r.update_lifts(p, dt)\n        EX.remember_discovery(self)\n        EF.tick(self,dt)')
     s=rep(s,'            elif kind == "expedition":\n                self.draw_hint(H-170,["G"],obj["name"])','            elif kind == "mystery":\n                self.draw_hint(H-170,["G"],EX.label(self,obj))\n            elif kind == "expedition":\n                self.draw_hint(H-170,["G"],obj["name"])')
     return s
 def memories(s):

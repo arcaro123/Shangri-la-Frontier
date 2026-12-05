@@ -213,7 +213,7 @@ jobs:
           path: game/ascension-preview
       - name: Neteja captures de l’Ascensió
         run: rm -rf game/ascension-preview
-      - name: Prova els secrets i les 64 generacions
+      - name: Prova els secrets i les 128 generacions
         run: |
           cp patches/test_exploration.py game/test_exploration.py
           cd game

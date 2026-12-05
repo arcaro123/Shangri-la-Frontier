@@ -38,8 +38,29 @@ def complete(meta,level):
 
 def state(g):
     all_states=g.expedition_state.setdefault("exploration_v2",{})
+    if not isinstance(all_states,dict):
+        all_states={};g.expedition_state["exploration_v2"]=all_states
     key="%s:%s"%(g.seed,g.level_no)
-    return all_states.setdefault(key,{"steps":[],"done":False})
+    st=all_states.setdefault(key,{})
+    if not isinstance(st,dict):
+        st={};all_states[key]=st
+    if not isinstance(st.get("steps"),list):st["steps"]=[]
+    st["steps"]=[i for i in st["steps"] if type(i) is int and i in (0,1,2)][:3]
+    for k in ("done","seen","read"):
+        st[k]=st.get(k) is True
+    if st["done"]:st["seen"]=st["read"]=True
+    return st
+
+def remember_discovery(g):
+    if not active(g) or not any(s["found"] for s in g.room.secrets):return
+    st=state(g)
+    if not st["seen"]:
+        st["seen"]=True
+        g.save()
+
+def restore_discovery(g):
+    if active(g) and state(g)["seen"]:
+        for s in g.room.secrets:s["found"]=True
 
 def advance(rule,answer,steps,index):
     """Retry freely: a mistaken choice never costs life, resources or access."""
@@ -78,11 +99,16 @@ def available(g):
     st=state(g)
     return [o for o in placements(g.room) if o["kind"]!="return" or st["done"]]
 
+def reachable(g,o):
+    p=g.player
+    return (abs(p.cx-o["x"])<=38 and abs(p.cy-o["y"]+24)<=48
+            and g.room.line_clear(p.cx,p.cy,o["x"],o["y"]-24))
+
 def candidates(g):
     if not active(g) or g.player.dead or g.amb_active is not None or g.room.active_doors:return []
     p=g.player;out=[]
     for o in available(g):
-        if abs(p.cx-o["x"])<=38 and abs(p.cy-o["y"]+24)<=48:
+        if reachable(g,o):
             out.append((abs(p.cx-o["x"])+2,"mystery",o))
     return out
 
@@ -107,26 +133,31 @@ def return_spot(room,p):
     return None
 
 def activate(g,o):
-    if not active(g) or o not in available(g) or g.room.active_doors or g.amb_active is not None:return
+    if not active(g) or g.player.dead or o not in available(g) or not reachable(g,o) or g.room.active_doors or g.amb_active is not None:return
     st=state(g);name,symbols,rule,answer,clue,lore,npc,color=MYSTERIES[g.level_no]
     if o["kind"]=="clue":
-        g.show_msg(lore if st["done"] else clue,6)
+        st["seen"]=st["read"]=True
+        g.show_msg(lore if st["done"] else clue,8)
+        g.save()
         return
     if o["kind"]=="return":
         spot=return_spot(g.room,g.player)
         if spot is None:g.show_msg("Segueix el passadís fins a l’entrada.",3);return
-        p=g.player;p.x,p.y=spot;p.vx=p.vy=0;p.last_safe=spot
+        p=g.player;p.x,p.y=spot;p.vx=p.vy=0;p.last_safe=spot;p.on_ground=True
         g.update_camera(0,snap=True);g.show_msg("Has tornat al passadís secret.",3)
         return
     if st["done"]:g.show_msg(lore,5);return
     st["steps"],solved,wrong=advance(rule,answer,st["steps"],o["number"])
     if solved:
-        st["done"]=True
+        st["done"]=st["seen"]=True
         new,links=complete(g.meta,g.level_no)
         g.save_meta();g.sfx.play("pickup")
         g.show_msg("Record recuperat"+(" · +1 fragment" if new else "")+(" · Connexió a la crònica" if links else ""),5)
     else:
-        g.show_msg("El segell es reinicia. Torna a llegir la pista." if wrong else "El mecanisme respon.",3)
+        if wrong:msg="El segell es reinicia. Torna a llegir la pista."
+        elif rule=="order":msg="Ressonància · %d/%d"%(len(st["steps"]),len(answer))
+        else:msg="Segell · "+(" / ".join(symbols[i] for i in st["steps"]) or "Apagat")
+        g.show_msg(msg,3)
     g.save()
 
 def glyph(s,x,y,index,color):
@@ -139,16 +170,49 @@ def glyph(s,x,y,index,color):
         pygame.draw.line(s,color,(x,y-7),(x+7,y+6),2)
         pygame.draw.line(s,color,(x-7,y+6),(x+7,y+6),2)
 
+MATERIALS=(
+ ((45,52,49),(84,91,78),"rune"),
+ ((61,45,36),(110,84,53),"gear"),
+ ((37,56,39),(72,99,51),"root"),
+ ((37,57,74),(87,132,161),"ice"),
+ ((52,43,76),(111,81,144),"crystal"),
+ ((70,58,43),(129,104,64),"sun"),
+ ((63,40,44),(115,66,67),"shield"),
+ ((35,54,60),(70,107,111),"wave"),
+)
+
+def ornament(s,x,y,style,color):
+    import pygame as p
+    if style=="gear":
+        p.draw.rect(s,color,(x-8,y-5,17,11),1);p.draw.rect(s,color,(x-3,y-9,7,19),1)
+    elif style=="root":
+        for dx in (-6,0,6):p.draw.line(s,color,(x,y+6),(x+dx,y-6),2)
+    elif style=="ice":
+        for dx,dy in ((8,0),(4,7),(4,-7)):p.draw.line(s,color,(x-dx,y-dy),(x+dx,y+dy),2)
+    elif style=="crystal":
+        p.draw.polygon(s,color,[(x,y-9),(x+6,y-2),(x+3,y+8),(x-4,y+8),(x-7,y-2)],1)
+    elif style=="sun":
+        p.draw.rect(s,color,(x-4,y-4,9,9),1)
+        for dx,dy in ((0,1),(0,-1),(1,0),(-1,0)):p.draw.line(s,color,(x+dx*6,y+dy*6),(x+dx*9,y+dy*9),2)
+    elif style=="shield":
+        p.draw.polygon(s,color,[(x-7,y-7),(x+7,y-7),(x+5,y+3),(x,y+8),(x-5,y+3)],1)
+    elif style=="wave":
+        for dy in (-4,3):p.draw.lines(s,color,False,[(x-8,y+dy),(x-4,y+dy-3),(x,y+dy),(x+4,y+dy+3),(x+8,y+dy)],2)
+    else:
+        p.draw.lines(s,color,False,[(x-6,y+7),(x,y-7),(x+6,y+7)],2)
+        p.draw.line(s,color,(x-4,y+3),(x+4,y+3),2)
+
 def draw(g,cam):
     if not active(g):return
     import pygame
     s=g.screen;color=MYSTERIES[g.level_no][-1];st=state(g)
+    material,edge,style=MATERIALS[g.level_no]
     # A few carved pixels in the original cracked wall, not a floating waypoint.
     for secret in g.room.secrets:
         if not secret["found"]:
             tx,ty=secret["mouth"];x=int(tx*TILE+TILE/2-cam[0]);y=int((ty-1)*TILE-cam[1])
             if s.get_rect().collidepoint(x,y):
-                pygame.draw.rect(s,tuple(c//2 for c in color),(x-3,y-3,6,6),1)
+                ornament(s,x,y,style,tuple(c//2 for c in color))
     for o in available(g):
         x=int(o["x"]-cam[0]);y=int(o["y"]-cam[1])
         if not -32<x<s.get_width()+32 or not -64<y<s.get_height()+64:continue
@@ -156,16 +220,26 @@ def draw(g,cam):
         light=color if st["done"] or i in st["steps"] else tuple(int(c*.65) for c in color)
         # Pixel-aligned stone plinths, palette keyed to the existing biome.
         if kind=="clue":
-            pygame.draw.rect(s,(36,34,42),(x-14,y-54,28,54))
-            pygame.draw.rect(s,light,(x-12,y-52,24,46),2)
-            for k in range(3):glyph(s,x,y-42+k*13,k,light)
+            pygame.draw.rect(s,material,(x-15,y-57,30,57))
+            pygame.draw.rect(s,edge,(x-15,y-57,30,57),2)
+            pygame.draw.rect(s,(22,24,30),(x-11,y-49,22,44))
+            ornament(s,x,y-37,style,light)
+            for k in range(3):pygame.draw.rect(s,light,(x-7,y-20+k*5,14-k*3,2))
+            pygame.draw.rect(s,edge,(x-20,y-5,40,5))
         elif kind=="stone":
-            pygame.draw.rect(s,(38,36,45),(x-14,y-29,28,29))
-            pygame.draw.rect(s,(75,70,78),(x-17,y-5,34,5))
-            pygame.draw.rect(s,light,(x-12,y-27,24,22),2)
-            glyph(s,x,y-16,i,light)
+            pygame.draw.rect(s,material,(x-14,y-37,28,37))
+            pygame.draw.rect(s,edge,(x-14,y-37,28,37),2)
+            pygame.draw.rect(s,(22,24,30),(x-10,y-33,20,20))
+            glyph(s,x,y-23,i,light)
+            ornament(s,x,y-8,style,edge)
+            pygame.draw.rect(s,edge,(x-18,y-4,36,4))
+            if st["done"] or i in st["steps"]:
+                pygame.draw.rect(s,light,(x-7,y-39,14,2))
+            if abs(g.player.cx-o["x"])<125:
+                g.world_labels.append((o["x"],o["y"]-52,MYSTERIES[g.level_no][1][i],light))
         else:
-            pygame.draw.rect(s,(45,41,49),(x-15,y-40,30,40),2)
+            pygame.draw.rect(s,material,(x-15,y-40,30,40))
+            pygame.draw.rect(s,edge,(x-15,y-40,30,40),2)
             pygame.draw.polygon(s,color,[(x+6,y-24),(x-8,y-18),(x+6,y-12)],2)
 
 def npc_hint(g,key,lines):
@@ -184,12 +258,24 @@ def journal(g):
     pygame.draw.rect(s,(108,96,79),(28,22,W-56,H-44),1,border_radius=9)
     gold=(226,185,111);ink=(221,213,193);muted=(156,174,183)
     g.draw_text("CRÒNICA · RECORDS RECUPERATS",g.f_mid,gold,W//2,40,center=True)
+    g.draw_text("Testimonis i connexions descoberts durant les expedicions",g.f_small,muted,W//2,76,center=True)
     records=[i for i in a["records"] if type(i) is int and 0<=i<len(MYSTERIES)]
     if not records:g.draw_text("Encara no has recuperat cap record secret.",g.f,muted,W//2,210,center=True)
     for j,i in enumerate(records[:8]):
-        y=105+j*42
-        g.draw_text(MYSTERIES[i][0],g.f,gold,48,y)
-        g.draw_text(MYSTERIES[i][5],g.f_small,ink,48,y+21)
-    links=[LINK_TEXT[i] for i in a["links"] if type(i) is int and 0<=i<len(LINK_TEXT)]
-    if links:g.draw_text(links[-1],g.f_small,gold,W//2,452,center=True)
-    g.draw_text("← / → Canviar pestanya · Esc Tornar",g.f_small,muted,W//2,H-52,center=True)
+        y=101+j*41
+        pygame.draw.rect(s,(26,34,43),(43,y,540,38),border_radius=3)
+        pygame.draw.rect(s,MYSTERIES[i][-1],(43,y,3,38))
+        g.draw_text(MYSTERIES[i][0],g.f,gold,53,y+1)
+        g.draw_text(MYSTERIES[i][5],g.f_small,ink,53,y+19)
+    pygame.draw.line(s,(108,96,79),(596,101),(596,436))
+    g.draw_text("CONNEXIONS",g.f,gold,617,104)
+    links=[i for i in a["links"] if type(i) is int and 0<=i<len(LINK_TEXT)]
+    if not links:
+        g.draw_text("Cap connexió recuperada.",g.f_small,muted,617,145)
+    for j,i in enumerate(links[:3]):
+        y=137+j*94
+        pygame.draw.rect(s,(31,39,47),(612,y,292,81),border_radius=4)
+        g.draw_text("Testimoni relacionat",g.f_small,gold,624,y+8)
+        for k,line in enumerate(g.wrap(LINK_TEXT[i],32)[:3]):
+            g.draw_text(line,g.f_small,ink,624,y+30+k*14)
+    g.draw_text("A / D Canviar pestanya · Esc Tornar",g.f_small,muted,W//2,H-52,center=True)

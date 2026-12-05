@@ -8,7 +8,7 @@ apks=list(web.rglob("*.apk"))
 assert apks,"No game archive"
 targets=["deepcells/enemy_motion.py","deepcells/pixel_enemies.py","deepcells/game.py","deepcells/browser_pointer.py","main.py","deepcells/browser_audio.py","deepcells/entities.py","assets/audio/roll.ogg","assets/native_audio_lengths.json","deepcells/map_art.py","deepcells/sound.py","deepcells/sprites.py",
          "assets/props.png","assets/sanctuary/chronicle.png","assets/sanctuary/settings.png","assets/sanctuary/altar.png"]
-targets += ["deepcells/ascension.py","deepcells/progression.py","deepcells/tree_ui.py"]
+targets += ["deepcells/ascension.py","deepcells/progression.py","deepcells/tree_ui.py","deepcells/exploration.py"]
 assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]

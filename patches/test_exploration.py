@@ -22,14 +22,14 @@ for i in range(8):
 assert meta["fragments"]==11 and len(ex.archive(meta)["links"])==3
 print("Eight puzzle solutions, retry behavior, unique rewards and three links verified.")
 # Deterministic placements never modify collision geometry, portals or spawn indices.
-for seed in range(1,9):
+for seed in range(1,17):
     for level in range(8):
         r=build_level(level,seed)
         before=(tuple(r.spawns),r.portal,tuple(tuple(row) for row in r.grid))
         objects=ex.placements(r)
         assert len(objects)==5,(seed,level,objects)
         assert before==(tuple(r.spawns),r.portal,tuple(tuple(row) for row in r.grid))
-print("64 generated maps: all puzzle objects fit; terrain, spawns and portals untouched.")
+print("128 generated maps: all puzzle objects fit; terrain, spawns and portals untouched.")
 original=pygame.display.set_mode
 pygame.display.set_mode=lambda size,flags=0,*a,**kw:original(size,0)
 g=Game()
@@ -37,28 +37,46 @@ pygame.display.set_mode=original
 g.meta["longquest"]={}
 g.load_level(0);g.mode="play"
 assert not ex.available(g)
-g.room.secrets[0]["found"]=True
-assert len(ex.available(g))==4
 out=Path("exploration-preview");out.mkdir(exist_ok=True)
+def near(o):
+    p=g.player;p.x=o["x"]-p.w/2;p.y=o["y"]-p.h;p.vx=p.vy=0
+    g.update_camera(0,snap=True)
+    assert ex.reachable(g,o),o
+def capture(name):
+    g.fade=0.;g.iris=None;g.door_anim=None;g.room_title_t=0.;g.shake=0.;g.punch=0.
+    g.draw()
+    sample=pygame.transform.scale(g.screen,(48,27))
+    assert len({tuple(sample.get_at((x,y))) for x in range(4,44) for y in range(9,24)})>30,"blank world screenshot"
+    pygame.image.save(g.screen,str(out/name))
 for level in range(8):
-    if level:g.load_level(level);g.mode="play";g.room.secrets[0]["found"]=True
+    if level:g.load_level(level);g.mode="play"
     g.amb_active=None;g.room.active_doors.clear()
     objects=ex.placements(g.room)
     clue=objects[0]
-    p=g.player;p.x=clue["x"]-p.w/2;p.y=clue["y"]-p.h
-    g.update_camera(0,snap=True);ex.activate(g,clue);g.draw()
-    pygame.image.save(g.screen,str(out/("mystery-%d.png"%level)))
+    near(clue)
+    g.room.update_lifts(g.player,0)
+    ex.remember_discovery(g)
+    assert len(ex.available(g))==4 and ex.state(g)["seen"]
+    assert any(o==clue for _,kind,o in ex.candidates(g) if kind=="mystery")
+    ex.activate(g,clue)
+    assert ex.state(g)["read"]
+    g.reveal_around()
+    capture("mystery-%d.png"%level)
     for i in ex.MYSTERIES[level][3]:
         o=next(o for o in objects if o["number"]==i)
-        p.x=o["x"]-p.w/2;p.y=o["y"]-p.h
-        ex.activate(g,o)
+        near(o);ex.activate(g,o)
     assert ex.state(g)["done"]
-    assert ex.return_spot(g.room,p) is not None
-    ex.activate(g,objects[-1]);assert g.room.ground_px(p.cx,p.y+p.h+1)
+    assert ex.return_spot(g.room,g.player) is not None
+    near(objects[-1])
+    capture("resolved-%d.png"%level)
+    ex.activate(g,objects[-1]);p=g.player
+    assert g.room.ground_px(p.cx,p.y+p.h+1)
 assert len(ex.archive(g.meta)["records"])==8
 g.mode="journal";g.journal_tab=2;g.draw()
 pygame.image.save(g.screen,str(out/"journal.png"))
 g.mode="play";g.save();assert g.load_save()
 assert ex.state(g)["done"] and len(ex.archive(g.meta)["records"])==8
+assert any(s["found"] for s in g.room.secrets)
+assert ex.state(g)["seen"] and ex.state(g)["read"]
 pygame.quit()
 print("Real game: all eight mysteries, hidden prompts, safe return, journal and saved puzzle state.")
