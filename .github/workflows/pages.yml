@@ -55,6 +55,7 @@ jobs:
           python patches/biome_depth_install.py game
           python patches/biome_dynamic_install.py game
           python patches/ascension_install.py game
+          python patches/exploration_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -212,6 +213,18 @@ jobs:
           path: game/ascension-preview
       - name: Neteja captures de l’Ascensió
         run: rm -rf game/ascension-preview
+      - name: Prova els secrets i les 64 generacions
+        run: |
+          cp patches/test_exploration.py game/test_exploration.py
+          cd game
+          python test_exploration.py
+          rm test_exploration.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exploration-preview
+          path: game/exploration-preview
+      - name: Neteja captures d’exploració
+        run: rm -rf game/exploration-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
