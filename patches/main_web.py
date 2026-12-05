@@ -49,6 +49,8 @@ async def main():
             await asyncio.sleep(0)
         else:
             elapsed=game.clock.tick(FPS)/1000.
+            game._perf_level=quality(game,monitor.level)
+            game._web_low_detail=game._perf_level>0
             start=time.perf_counter()
             game.step(min(elapsed,1/30))
             monitor.record(elapsed,time.perf_counter()-start)
