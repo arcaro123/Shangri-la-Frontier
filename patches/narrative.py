@@ -34,7 +34,7 @@ def state(meta):
     data=longquest.state(meta).setdefault("narrative_v3",{})
     if not isinstance(data,dict):
         data={};longquest.state(meta)["narrative_v3"]=data
-    for k,v in (("choices",{}),("heard",{}),("endings",[]),("runs",{})):
+    for k,v in (("choices",{}),("heard",{}),("endings",[]),("runs",{}),("revisions",{})):
         if not isinstance(data.get(k),type(v)):data[k]=v
     return data
 
@@ -50,15 +50,19 @@ def eligible(meta,key):
     }[key]
 
 def available(g,key):
-    return g.in_hub and eligible(g.meta,key) and MEM.record(g,key).get("trust",0)>=0 and MISSIONS[key][0] not in state(g.meta)["choices"]
+    if not g.in_hub or not eligible(g.meta,key) or MEM.record(g,key).get("trust",0)<0:return False
+    s=state(g.meta);id=MISSIONS[key][0]
+    return id not in s["choices"] or (bool(s["endings"]) and s["revisions"].get(id)!=len(s["runs"]))
 
 def decide(meta,key,choice):
     if key not in MISSIONS or choice not in ("share","preserve") or not eligible(meta,key):return False
     id=MISSIONS[key][0];s=state(meta)
-    if id in s["choices"]:return False
+    previous=s["choices"].get(id)
+    if previous==choice or (previous is not None and (not s["endings"] or s["revisions"].get(id)==len(s["runs"]))):return False
     s["choices"][id]=choice
+    s["revisions"][id]=len(s["runs"])
     r=meta.setdefault("npc_memory",{}).setdefault(key,{"visits":0,"choice":"","migrated":True})
-    r["trust"]=min(10,r.get("trust",0)+2)
+    if previous is None:r["trust"]=min(10,r.get("trust",0)+2)
     chronicle.note(meta,"narrative",id+":"+choice)
     return True
 
@@ -89,7 +93,8 @@ def record_win(meta,run_id):
 
 def options(g,key,old):
     opts=list(old)
-    if available(g,key) and len(opts)==4:opts[3]="Parlar: "+MISSIONS[key][1]
+    # Option 4 stays the original personal dialogue; option 5 is separate.
+    if available(g,key) and len(opts)==4:opts.append("Parlar: "+MISSIONS[key][1])
     return opts
 
 def intro(g,key,lines):

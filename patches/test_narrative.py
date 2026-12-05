@@ -39,6 +39,7 @@ assert N.start(g,"iora")
 g.draw();pygame.image.save(g.screen,str(out/"missio.png"))
 assert N.decide(g.meta,"iora","share")
 assert not N.available(g,"iora")
+assert len(N.options(g,"iora",FR.MEM.options(g,"iora")))==4
 g.mode="play";g.dialog=None
 key,x,y=next(n for n in g.npcs if n[0]=="iora")
 g.player.x=x-g.player.w/2;g.player.y=y-g.player.h;g.update_camera(0,snap=True)
