@@ -18,9 +18,9 @@ LINK_TEXT=("Els primers refugis formaven una xarxa comuna.","El gel i el cristal
 
 # Optional vaults use original enemy animation sets and keep the main boss list untouched.
 GUARDIANS={
-    1:("Golem","Custodi de la ferreria"),
-    4:("Knight","Custodi de la ressonància"),
-    7:("Skeleton","Custodi dels arxius"),
+    1:("Golem","Guardià de les Mines Oblidades"),
+    4:("Knight","Guardià de les Coves de Cristall"),
+    7:("Skeleton","Guardià de la Ciutat Enfonsada"),
 }
 
 def extend(room):
@@ -182,26 +182,26 @@ def guardian(g):
 def vault_label(g):
     a=archive(g.meta)
     if g.level_no in GUARDIANS and g.level_no not in a["guardians"]:
-        return "Custodi actiu · Pots retirar-te" if guardian(g) else "Despertar el custodi (opcional)"
+        return GUARDIANS[g.level_no][1]
     return "Llegir el testimoni de la cambra interior"
 
 def vault_activate(g):
     a=archive(g.meta);n=g.level_no
     if n in GUARDIANS and n not in a["guardians"]:
-        if guardian(g):g.show_msg("Pots retirar-te pel passadís en qualsevol moment.",4);return
+        if guardian(g):g.show_msg(GUARDIANS[n][1],4);return
         if guardian_key(g) in g.killed:
             guardian_reward(g,n);return
         from . import entities
         cls,name=GUARDIANS[n];x,y=g.room.mystery_vault["spawn"]
         e=getattr(entities,cls)(x,y,guardian_key(g),size="mitja",elite=False,lvl=0)
         if not g.fit_enemy_spawn(e,x,y):
-            g.show_msg("El custodi no es pot despertar en aquesta cambra.",4);return
+            g.show_msg("El guardià no es pot despertar en aquesta cambra.",4);return
         b=g.room.mystery_vault["bounds"]
         if not b.collidepoint(e.cx/TILE,e.cy/TILE):
-            g.show_msg("El custodi no es pot despertar en aquesta cambra.",4);return
+            g.show_msg("El guardià no es pot despertar en aquesta cambra.",4);return
         e.name=name;e._mystery_guardian=True;e.cool=max(e.cool,1.4)
         g.enemies.append(e)
-        g.show_msg(name+" · Repte opcional. Pots retirar-te.",5)
+        g.show_msg(name,5)
         return
     if n not in a["vaults"]:
         a["vaults"].append(n);chronicle.note(g.meta,"vault",n);g.save_meta()
@@ -213,7 +213,7 @@ def guardian_reward(g,n):
     a["guardians"].append(n)
     g.meta["fragments"]=g.meta.get("fragments",0)+2
     chronicle.note(g.meta,"guardian",n);g.save_meta()
-    g.show_msg("Custodi superat · Testimoni recuperat · +2 fragments",6)
+    g.show_msg("Guardià superat · Testimoni recuperat · +2 fragments",6)
     return True
 
 def guardian_defeated(g,e):
@@ -381,5 +381,5 @@ def journal(g):
         g.draw_text("Testimoni relacionat",g.f_small,gold,624,y+8)
         for k,line in enumerate(g.wrap(LINK_TEXT[i],32)[:3]):
             g.draw_text(line,g.f_small,ink,624,y+30+k*14)
-    if a["guardians"]:g.draw_text("Custodis superats: "+str(len(a["guardians"])),g.f_small,gold,48,453)
+    if a["guardians"]:g.draw_text("Guardians superats: "+str(len(a["guardians"])),g.f_small,gold,48,453)
     g.draw_text("A / D Canviar pestanya · Esc Tornar",g.f_small,muted,W//2,H-52,center=True)
