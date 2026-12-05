@@ -57,6 +57,7 @@ jobs:
           python patches/ascension_install.py game
           python patches/exploration_install.py game
           python patches/encounter_context_install.py game
+          python patches/narrative_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -234,6 +235,18 @@ jobs:
           rm test_encounter_context.py
       - name: Neteja captures de trobades
         run: rm -rf game/encounter-preview
+      - name: Prova les missions narratives i els quatre desenllaços
+        run: |
+          cp patches/test_narrative.py game/test_narrative.py
+          cd game
+          python test_narrative.py
+          rm test_narrative.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narrative-preview
+          path: game/narrative-preview
+      - name: Neteja captures narratives
+        run: rm -rf game/narrative-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
