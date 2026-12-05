@@ -14,7 +14,8 @@ def game(s):
     s=rep(s,'        elif kind == "expedition":\n            EF.activate(self,obj)','        elif kind == "mystery":\n            EX.activate(self,obj)\n        elif kind == "expedition":\n            EF.activate(self,obj)')
     s=rep(s,'        EF.draw(self,cam)','        EF.draw(self,cam)\n        EX.draw(self,cam)')
     s=rep(s,'        self.room = build_level(n, self.seed)','        self.room = build_level(n, self.seed)\n        EX.restore_discovery(self)')
-    s=rep(s,'        r.update_lifts(p, dt)\n        EF.tick(self,dt)','        r.update_lifts(p, dt)\n        EX.remember_discovery(self)\n        EF.tick(self,dt)')
+    s=rep(s,'        r.update_lifts(p, dt)\n        EF.tick(self,dt)','        r.update_lifts(p, dt)\n        EX.remember_discovery(self)\n        EX.guardian_tick(self)\n        EF.tick(self,dt)')
+    s=rep(s,'    def on_enemy_dead(self, e):\n','    def on_enemy_dead(self, e):\n        EX.guardian_defeated(self,e)\n')
     s=rep(s,'            elif kind == "expedition":\n                self.draw_hint(H-170,["G"],obj["name"])','            elif kind == "mystery":\n                self.draw_hint(H-170,["G"],EX.label(self,obj))\n            elif kind == "expedition":\n                self.draw_hint(H-170,["G"],obj["name"])')
     return s
 def memories(s):
@@ -24,5 +25,7 @@ def journal(s):
     s=rep(s,'        g.journal_tab=1-g.journal_tab; g.journal_sel=0','        g.journal_tab=(g.journal_tab+(-1 if inp.pressed("m_left") else 1))%3; g.journal_sel=0')
     s=rep(s,'def draw(g):\n    s=g.screen;', 'def draw(g):\n    if g.journal_tab==2:\n        from . import exploration\n        exploration.journal(g);return\n    s=g.screen;')
     return s
-edit("game",game);edit("memories",memories);edit("chronicle_ui",journal)
+def levels(s):
+    return rep(s,"    return build(Gen(n, seed))","    from . import exploration\n    room=build(Gen(n, seed))\n    exploration.extend(room)\n    return room")
+edit("game",game);edit("memories",memories);edit("chronicle_ui",journal);edit("levels",levels)
 print("Exploration: eight optional mysteries, local clues, archive, safe return; original maps unchanged.")

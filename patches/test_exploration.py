@@ -5,7 +5,8 @@ os.environ["SDL_AUDIODRIVER"]="dummy"
 import pygame
 from pathlib import Path
 from deepcells.game import Game
-from deepcells.levels import build_level
+from deepcells.levels import build_level,Gen
+from deepcells.maze import build
 from deepcells import exploration as ex
 
 for level,m in enumerate(ex.MYSTERIES):
@@ -30,6 +31,22 @@ for seed in range(1,17):
         assert len(objects)==5,(seed,level,objects)
         assert before==(tuple(r.spawns),r.portal,tuple(tuple(row) for row in r.grid))
 print("128 generated maps: all puzzle objects fit; terrain, spawns and portals untouched.")
+# Compare original and expanded maps, including stable spawns and routes.
+vault_counts=[0]*8
+for seed in range(1,17):
+    for level in range(8):
+        old=build(Gen(level,seed));new=build_level(level,seed)
+        assert old.spawns==new.spawns and old.portal==new.portal and old.boss_keys==new.boss_keys
+        assert old.layout_edges==new.layout_edges and old.start==new.start and old.arenas==new.arenas
+        vault=new.mystery_vault
+        delta={(x,y) for y in range(old.h) for x in range(old.w) if old.grid[y][x]!=new.grid[y][x]}
+        if vault:
+            vault_counts[level]+=1
+            assert delta and all(old.grid[y][x]=="#" and new.grid[y][x]=="." and vault["bounds"].collidepoint(x,y) for x,y in delta)
+            assert all(new.tile(tx,vault["floor"])=="#" for tx in vault["cols"])
+        else:assert not delta
+assert all(vault_counts),vault_counts
+print("128 map comparisons: safe optional vaults by biome",vault_counts)
 original=pygame.display.set_mode
 pygame.display.set_mode=lambda size,flags=0,*a,**kw:original(size,0)
 g=Game()
@@ -72,6 +89,29 @@ for level in range(8):
     ex.activate(g,objects[-1]);p=g.player
     assert g.room.ground_px(p.cx,p.y+p.h+1)
 assert len(ex.archive(g.meta)["records"])==8
+# Real engine: activate each guardian only from its vault, retreat without a
+# reward, re-activate, simulate a defeat through the normal death callback.
+for level in ex.GUARDIANS:
+    for seed in range(1,17):
+        g.seed=seed;g.load_level(level);g.mode="play"
+        if g.room.mystery_vault:break
+    assert g.room.mystery_vault
+    g.room.secrets[0]["found"]=True
+    g.amb_active=None;g.room.active_doors.clear()
+    ex.state(g)["done"]=True
+    altar=g.room.mystery_vault["altar"];near(altar)
+    before=g.meta["fragments"];bosses=set(g.bosses);keys=set(g.room.boss_keys)
+    ex.activate(g,altar);e=ex.guardian(g)
+    assert e is not None and not e.boss and not g.room.active_doors
+    capture("guardian-%d.png"%level)
+    p=g.player;p.x,p.y=g.room.start[0]-p.w/2,g.room.start[1]-p.h
+    ex.guardian_tick(g);assert ex.guardian(g) is None and g.meta["fragments"]==before
+    near(altar);ex.activate(g,altar);e=ex.guardian(g);assert e is not None
+    e.dead=True;g.on_enemy_dead(e)
+    assert g.meta["fragments"]==before+2 and set(g.bosses)==bosses and set(g.room.boss_keys)==keys
+    assert not ex.guardian_reward(g,level) and g.meta["fragments"]==before+2
+    assert level in ex.archive(g.meta)["guardians"]
+print("Three optional guardians: voluntary start, safe retreat, unique reward, unchanged boss progression.")
 g.mode="journal";g.journal_tab=2;g.draw()
 pygame.image.save(g.screen,str(out/"journal.png"))
 g.mode="play";g.save();assert g.load_save()

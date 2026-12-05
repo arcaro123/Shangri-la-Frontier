@@ -16,11 +16,48 @@ MYSTERIES=(
 LINKS=((0,1,2),(3,4),(6,7,5))
 LINK_TEXT=("Els primers refugis formaven una xarxa comuna.","El gel i el cristall preservaven la mateixa història.","Els testimonis del tron i de la ciutat es complementen.")
 
+# Optional vaults use original enemy animation sets and keep the main boss list untouched.
+GUARDIANS={
+    1:("Golem","Custodi de la ferreria"),
+    4:("Knight","Custodi de la ressonància"),
+    7:("Skeleton","Custodi dels arxius"),
+}
+
+def extend(room):
+    """Carve only a verified pocket of previously solid rock, never an existing path."""
+    if hasattr(room,"mystery_vault"):return room.mystery_vault
+    room.mystery_vault=None
+    profile=next((p for p in getattr(room,"chamber_profiles",()) if p[0]=="secret"),None)
+    if not profile or not room.secrets:return None
+    _,cols,floors,ceilings,theme=profile
+    end,fy=cols[-1],floors[-1]
+    direction=1 if cols[-1]>cols[0] else -1
+    roof=fy-5
+    for length in (9,8,7):
+        extra=[end+direction*i for i in range(1,length+1)]
+        tail=extra[-1]+direction
+        if not (2<=min(extra+[tail]) and max(extra+[tail])<room.w-2 and roof>=2 and fy+2<room.h):continue
+        if not all(room.grid[y][tx]=="#" for tx in extra+[tail] for y in range(roof-1,fy+2)):continue
+        if not any(room.grid[y][end]=="." for y in range(fy-3,fy)):continue
+        for tx in extra:
+            for y in range(roof,fy):room.grid[y][tx]="."
+        import pygame
+        left,right=min(extra),max(extra)
+        bounds=pygame.Rect(left,roof,right-left+1,fy-roof)
+        room.secrets[0]["bounds"]=room.secrets[0]["bounds"].union(bounds)
+        room.chamber_profiles.append(("mystery_vault",tuple(extra),(fy,)*length,(roof,)*length,theme))
+        room.torches.append((extra[-3],roof+1))
+        room.mystery_vault=dict(cols=tuple(extra),floor=fy,bounds=bounds,
+            altar=dict(kind="vault",number=-1,x=extra[1]*TILE+TILE//2,y=fy*TILE),
+            spawn=(extra[-2]*TILE+TILE//2,fy*TILE))
+        break
+    return room.mystery_vault
+
 def archive(meta):
     data=longquest.state(meta).setdefault("exploration_v2",{})
     if not isinstance(data,dict):
         data={};longquest.state(meta)["exploration_v2"]=data
-    for key in ("records","hints","links"):
+    for key in ("records","hints","links","guardians","vaults"):
         if not isinstance(data.get(key),list):data[key]=[]
     return data
 
@@ -97,7 +134,10 @@ def placements(room):
 def available(g):
     if not active(g) or not any(s["found"] for s in g.room.secrets):return ()
     st=state(g)
-    return [o for o in placements(g.room) if o["kind"]!="return" or st["done"]]
+    out=[o for o in placements(g.room) if o["kind"]!="return" or st["done"]]
+    vault=getattr(g.room,"mystery_vault",None)
+    if st["done"] and vault:out.append(vault["altar"])
+    return out
 
 def reachable(g,o):
     p=g.player
@@ -114,6 +154,7 @@ def candidates(g):
 
 def label(g,o):
     name,symbols,rule,*_=MYSTERIES[g.level_no]
+    if o["kind"]=="vault":return vault_label(g)
     if o["kind"]=="clue":return "Llegir: "+name
     if o["kind"]=="return":return "Mecanisme · tornar a l’entrada secreta"
     if state(g)["done"]:return "Segell resolt · "+symbols[o["number"]]
@@ -132,9 +173,65 @@ def return_spot(room,p):
             return x,y
     return None
 
+def guardian_key(g):
+    return (g.level_no,"mystery_guardian")
+
+def guardian(g):
+    return next((e for e in g.enemies if getattr(e,"_mystery_guardian",False) and not e.dead),None)
+
+def vault_label(g):
+    a=archive(g.meta)
+    if g.level_no in GUARDIANS and g.level_no not in a["guardians"]:
+        return "Custodi actiu · Pots retirar-te" if guardian(g) else "Despertar el custodi (opcional)"
+    return "Llegir el testimoni de la cambra interior"
+
+def vault_activate(g):
+    a=archive(g.meta);n=g.level_no
+    if n in GUARDIANS and n not in a["guardians"]:
+        if guardian(g):g.show_msg("Pots retirar-te pel passadís en qualsevol moment.",4);return
+        if guardian_key(g) in g.killed:
+            guardian_reward(g,n);return
+        from . import entities
+        cls,name=GUARDIANS[n];x,y=g.room.mystery_vault["spawn"]
+        e=getattr(entities,cls)(x,y,guardian_key(g),size="mitja",elite=False,lvl=0)
+        if not g.fit_enemy_spawn(e,x,y):
+            g.show_msg("El custodi no es pot despertar en aquesta cambra.",4);return
+        b=g.room.mystery_vault["bounds"]
+        if not b.collidepoint(e.cx/TILE,e.cy/TILE):
+            g.show_msg("El custodi no es pot despertar en aquesta cambra.",4);return
+        e.name=name;e._mystery_guardian=True;e.cool=max(e.cool,1.4)
+        g.enemies.append(e)
+        g.show_msg(name+" · Repte opcional. Pots retirar-te.",5)
+        return
+    if n not in a["vaults"]:
+        a["vaults"].append(n);chronicle.note(g.meta,"vault",n);g.save_meta()
+    g.show_msg(MYSTERIES[n][5],7)
+
+def guardian_reward(g,n):
+    a=archive(g.meta)
+    if n in a["guardians"]:return False
+    a["guardians"].append(n)
+    g.meta["fragments"]=g.meta.get("fragments",0)+2
+    chronicle.note(g.meta,"guardian",n);g.save_meta()
+    g.show_msg("Custodi superat · Testimoni recuperat · +2 fragments",6)
+    return True
+
+def guardian_defeated(g,e):
+    if getattr(e,"_mystery_guardian",False):guardian_reward(g,g.level_no)
+
+def guardian_tick(g):
+    if not active(g):return
+    e=guardian(g)
+    if not e:return
+    bounds=g.room.mystery_vault["bounds"]
+    if not bounds.collidepoint(g.player.cx/TILE,g.player.cy/TILE) or g.player.dead:
+        g.enemies.remove(e)
+
 def activate(g,o):
     if not active(g) or g.player.dead or o not in available(g) or not reachable(g,o) or g.room.active_doors or g.amb_active is not None:return
     st=state(g);name,symbols,rule,answer,clue,lore,npc,color=MYSTERIES[g.level_no]
+    if o["kind"]=="vault":
+        vault_activate(g);return
     if o["kind"]=="clue":
         st["seen"]=st["read"]=True
         g.show_msg(lore if st["done"] else clue,8)
@@ -219,7 +316,13 @@ def draw(g,cam):
         kind=o["kind"];i=o["number"]
         light=color if st["done"] or i in st["steps"] else tuple(int(c*.65) for c in color)
         # Pixel-aligned stone plinths, palette keyed to the existing biome.
-        if kind=="clue":
+        if kind=="vault":
+            pygame.draw.rect(s,material,(x-21,y-52,42,52))
+            pygame.draw.rect(s,edge,(x-21,y-52,42,52),2)
+            pygame.draw.rect(s,(22,24,30),(x-15,y-46,30,39))
+            ornament(s,x,y-28,style,light)
+            pygame.draw.rect(s,light,(x-12,y-8,24,3))
+        elif kind=="clue":
             pygame.draw.rect(s,material,(x-15,y-57,30,57))
             pygame.draw.rect(s,edge,(x-15,y-57,30,57),2)
             pygame.draw.rect(s,(22,24,30),(x-11,y-49,22,44))
@@ -278,4 +381,5 @@ def journal(g):
         g.draw_text("Testimoni relacionat",g.f_small,gold,624,y+8)
         for k,line in enumerate(g.wrap(LINK_TEXT[i],32)[:3]):
             g.draw_text(line,g.f_small,ink,624,y+30+k*14)
+    if a["guardians"]:g.draw_text("Custodis superats: "+str(len(a["guardians"])),g.f_small,gold,48,453)
     g.draw_text("A / D Canviar pestanya · Esc Tornar",g.f_small,muted,W//2,H-52,center=True)
