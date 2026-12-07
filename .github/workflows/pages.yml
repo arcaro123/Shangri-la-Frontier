@@ -67,6 +67,7 @@ jobs:
           python patches/weapon_mastery_install.py game
           python patches/sanctuary_life_upgrade_install.py game
           python patches/rare_landmarks_install.py game
+          python patches/field_bestiary_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -330,6 +331,18 @@ jobs:
           path: game/m4-preview
       - name: Neteja captures M4
         run: rm -rf game/m4-preview
+      - name: Prova el bestiari evolutiu M6
+        run: |
+          cp patches/test_field_bestiary.py game/test_field_bestiary.py
+          cd game
+          python test_field_bestiary.py
+          rm test_field_bestiary.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m6-preview
+          path: game/m6-preview
+      - name: Neteja captures M6
+        run: rm -rf game/m6-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
