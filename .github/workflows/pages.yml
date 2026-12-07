@@ -63,6 +63,7 @@ jobs:
           python patches/biome_identity_install.py game
           python patches/recovery_install.py game
           python patches/enemy_animation_upgrade_install.py game
+          python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py

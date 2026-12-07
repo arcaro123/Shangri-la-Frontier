@@ -8,3 +8,5 @@ Base: dddd2ad (publicada). Branca M0 sense desplegament.
 - M6: bestiari progressiu amb dades observades i previsualització d'animacions.
 - M8: elements ambientals animats amb memòria cau i nivells de qualitat.
 No publicar fins a autorització explícita. No canviar el títol. Mantenir compatibilitat de desaments i les fases 0–8 existents.
+
+Auditoria local de l’atles original: 54 tires, 642 fotogrames amb alfa no buit; selector de l’arquer provat a 30/60/120 Hz. Preparació 0–3, tir confirmat a 4 i recuperació 4–12. La cara es manté en la direcció del tir durant la recuperació. Això no substitueix la prova Pygame ni és una captura de partida.

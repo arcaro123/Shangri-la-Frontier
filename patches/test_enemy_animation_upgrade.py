@@ -47,7 +47,9 @@ e.state="idle";e.vx=0;AU.track(e)
 assert AU.sample(e,"archer",PX.INDEX["archer"])[0]=="idle"
 AU.fired(e);first=AU.sample(e,"archer",PX.INDEX["archer"])
 e.t+=.27;last=AU.sample(e,"archer",PX.INDEX["archer"])
-assert first[0]==last[0]=="attack" and last[1]>first[1]
+assert first==("attack",4) and last[0]=="attack" and last[1]>first[1]
+shot_face=e.face;e.face=-shot_face
+assert AU.facing(e,"attack")==shot_face
 e.t+=.25;assert AU.sample(e,"archer",PX.INDEX["archer"])[0]=="idle"
 # The goblin atlas uses its actual two hurt frames rather than a static idle.
 for cls in AU.GOBLIN:

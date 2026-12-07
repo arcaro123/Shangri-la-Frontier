@@ -4,6 +4,7 @@ Rendering never changes combat timers, hitboxes, AI or RNG. All clocks use simul
 import math
 from . import sprites as SPR
 from .animation_timing import ATTACKS,role_for,frame_for,FPS
+from .archer_pose_timing import archer_pose,RELEASE_TIME
 LEGACY={
     # existing strip, idle cycle, walk cycle, anticipation, action, recovery
     "Orc":("orc",(0,),(0,1),2,3,2),
@@ -18,7 +19,7 @@ LEGACY={
 RANGED=("Archer","Mage","DarkElf","Imp")
 LOCOMOTION=("idle","walk","chase","return","drift","patrol")
 # Contact boundaries refer to the authored sprites, not to an arbitrary FPS.
-CONTACT={"archer":6,"mage":6,"knight":6,"golem":6,"ogre":6,"minotaur":6,
+CONTACT={"archer":4,"mage":6,"knight":6,"golem":6,"ogre":6,"minotaur":6,
          "skeleton":6,"spider":6,"bat":6,"slime":6}
 ACTIVE={"knight":.2,"skeleton":.16,"golem":.35,"ogre":.24,
         "spider":.45,"bat":.6,"minotaur":1.3}
@@ -45,12 +46,16 @@ def progress(e,default):
 
 def fired(e):
     e._m0_fired=e.t
-    e._pixel_release_until=e.t+.42
+    e._m0_shot_face=e.face
+    e._pixel_release_until=e.t+RELEASE_TIME
 
 def release(e):
     start=getattr(e,"_m0_fired",-1e9)
     elapsed=e.t-start
-    return elapsed if 0<=elapsed<.42 and e.state=="idle" else None
+    return elapsed if 0<=elapsed<RELEASE_TIME and e.state=="idle" else None
+
+def facing(e,role):
+    return getattr(e,"_m0_shot_face",e.face) if role=="attack" and release(e) is not None else e.face
 
 def sample(e,name,clips):
     state,at,duration,prev=track(e)
@@ -69,6 +74,9 @@ def sample(e,name,clips):
         until=getattr(e,"_pixel_hurt_until",0.)
         age=max(0.,.28-(until-e.t)) if until>e.t else max(0.,.12-e.flash)
         return "hurt",min(n-1,int(clamp(age/.28)*n))
+    if name=="archer":
+        idx=archer_pose(state,progress(e,.55),shot,clips["attack"])
+        if idx is not None:return "attack",idx
     if shot is not None:
         n=clips["attack"];cut=min(n-1,CONTACT.get(name,n//2))
         return "attack",min(n-1,cut+int(shot/.42*(n-cut)))

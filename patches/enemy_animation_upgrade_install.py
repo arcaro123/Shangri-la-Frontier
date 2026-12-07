@@ -2,7 +2,8 @@
 from pathlib import Path
 import ast,shutil,sys
 root=Path(sys.argv[1])/"deepcells"
-shutil.copyfile(Path(__file__).with_name("enemy_animation_upgrade.py"),root/"enemy_animation_upgrade.py")
+for module in ("enemy_animation_upgrade.py","archer_pose_timing.py"):
+    shutil.copyfile(Path(__file__).with_name(module),root/module)
 def rep(s,a,b):
     assert s.count(a)==1,(a[:120],s.count(a))
     return s.replace(a,b,1)
@@ -23,7 +24,7 @@ def draw_enemy(e,s,cam,name):
     old=SPR.ANIM[:]
     try:
         SPR.ANIM[:]=[old[0],0,0,1,1]
-        draw_frame(s,cam,name,role,idx,e.face,e.cx,e.y+e.h+1,e.h,getattr(e,'alpha',255))
+        draw_frame(s,cam,name,role,idx,AU.facing(e,role),e.cx,e.y+e.h+1,e.h,getattr(e,'alpha',255))
     finally:SPR.ANIM[:]=old
     return True
 
