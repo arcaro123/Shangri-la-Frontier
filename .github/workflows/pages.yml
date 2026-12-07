@@ -64,6 +64,7 @@ jobs:
           python patches/recovery_install.py game
           python patches/enemy_animation_upgrade_install.py game
           python patches/combat_flow_install.py game
+          python patches/weapon_mastery_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -290,6 +291,18 @@ jobs:
           path: game/m1-preview
       - name: Neteja captures M1
         run: rm -rf game/m1-preview
+      - name: Prova el mestratge d'armes M2
+        run: |
+          cp patches/test_weapon_mastery.py game/test_weapon_mastery.py
+          cd game
+          python test_weapon_mastery.py
+          rm test_weapon_mastery.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m2-preview
+          path: game/m2-preview
+      - name: Neteja captures M2
+        run: rm -rf game/m2-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
