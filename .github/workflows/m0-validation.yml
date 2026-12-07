@@ -1,0 +1,294 @@
+name: M0 · Animacions dels enemics
+on:
+  push:
+    branches: [millores-m0-animacions]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprova els dos arxius
+        run: |
+          echo 'cffef35d09ffafae76d317b315826026336466725633e0a2dce4e123ab919d80  shangri-web-part-1.zip' | sha256sum -c -
+          echo '7a9f97d15aabacfae973d2d0a4bd0afd7e588a60517358d4291f5559b0a4d6d0  shangri-web-part-2.zip' | sha256sum -c -
+          mkdir -p game
+          unzip -q shangri-web-part-1.zip -d game
+          unzip -q shangri-web-part-2.zip -d game
+          test -f game/main.py
+          cp patches/story.py game/deepcells/story.py
+          cp patches/map_art.py game/deepcells/map_art.py
+          cp patches/sound.py game/deepcells/sound.py
+          cp patches/browser_audio.py game/deepcells/browser_audio.py
+          command -v ffmpeg >/dev/null || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+          python patches/final_music_build.py game
+          python patches/biome_cues_build.py game
+          python patches/native_audio_build.py prepare game
+          cp patches/main_web.py game/main.py
+          python patches/browser_pointer_build.py prepare game
+          python patches/enemy_ai_build.py game
+          python patches/combat_balance_build.py game
+          python patches/quality_build.py game
+          python patches/performance_build.py game
+          python patches/combat_polish_build.py game
+          python patches/boss_map_build.py game
+          python patches/boss_motion_install.py game
+          python patches/release_polish_build.py game
+          python patches/pack_ai_build.py game
+          python patches/lift_polish_build.py game
+          python patches/impact_polish_build.py game
+          python patches/player_attack_install.py game
+          python patches/biome_depth_install.py game
+          python patches/biome_dynamic_install.py game
+          python patches/ascension_install.py game
+          python patches/exploration_install.py game
+          python patches/encounter_context_install.py game
+          python patches/narrative_install.py game
+          python patches/boss_identity_install.py game
+          python patches/biome_identity_install.py game
+          python patches/recovery_install.py game
+          python patches/enemy_animation_upgrade_install.py game
+          python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
+          node patches/test_browser_pointer.cjs
+          python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
+          python -m py_compile game/main.py game/deepcells/browser_audio.py game/deepcells/sound.py
+          node --check patches/native_audio.js
+          cp patches/test_polish.py game/test_polish.py
+          cp patches/test_story.py game/test_story.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Instal·la Pygbag
+        run: python -m pip install pygbag==0.9.3 pygame-ce Pillow
+      - name: Genera els fotogrames dels bosses
+        run: |
+          python patches/boss_motion_bake.py game
+          python patches/player_attack_bake.py game
+          python patches/biome_depth_bake.py game
+          python patches/ascension_bake.py game
+      - name: Redissenya els objectes i les armes del joc
+        run: |
+          python patches/redesign_props.py game/assets props-preview
+          python patches/redesign_weapons.py game props-preview
+      - name: Prova el ratolí al menú real
+        run: |
+          cp patches/test_pointer_game.py game/test_pointer_game.py
+          cd game
+          python test_pointer_game.py
+          rm test_pointer_game.py
+      - name: Prova la IA i els moviments dels enemics
+        run: |
+          cp patches/test_enemy_motion.py game/test_enemy_motion.py
+          cd game
+          python test_enemy_motion.py
+          rm test_enemy_motion.py
+          cp ../patches/test_pack_ai.py test_pack_ai.py
+          python test_pack_ai.py
+          rm test_pack_ai.py
+          cp ../patches/test_lift_polish.py test_lift_polish.py
+          python test_lift_polish.py
+          rm test_lift_polish.py
+          cp ../patches/test_impact_polish.py test_impact_polish.py
+          python test_impact_polish.py
+          rm test_impact_polish.py
+          cp ../patches/test_player_attacks.py test_player_attacks.py
+          python test_player_attacks.py
+          rm test_player_attacks.py
+          cp ../patches/test_combat_balance.py test_combat_balance.py
+          python test_combat_balance.py
+          rm test_combat_balance.py
+          cp ../patches/test_quality.py test_quality.py
+          python test_quality.py
+          rm test_quality.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: impact-preview
+          path: game/impact-preview
+      - name: Neteja captures d'impacte
+        run: rm -rf game/impact-preview
+      - name: Prova el mapa, el so i els objectes reals
+        run: |
+          cd game
+          python test_polish.py
+          rm test_polish.py
+      - name: Neteja les captures de revisió
+        run: rm -rf game/polish-preview
+      - name: Prova de rendiment amb el motor real
+        run: |
+          cp patches/test_performance.py game/test_performance.py
+          cd game
+          python test_performance.py
+          rm test_performance.py
+      - name: Neteja captures de rendiment
+        run: rm -rf game/performance-preview
+      - name: Prova el combat i les animacions de les 19 armes
+        run: |
+          cp patches/test_combat_polish.py game/test_combat_polish.py
+          cd game
+          python test_combat_polish.py
+          rm test_combat_polish.py
+      - name: Neteja captures del combat
+        run: rm -rf game/combat-preview
+      - name: Prova els bosses i els vuit biomes
+        run: |
+          cp patches/test_boss_map.py game/test_boss_map.py
+          cd game
+          python test_boss_map.py
+          rm test_boss_map.py
+      - name: Grava les animacions dins les arenes
+        run: |
+          cp patches/preview_boss_flow.py game/preview_boss_flow.py
+          cd game
+          python preview_boss_flow.py
+          rm preview_boss_flow.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: boss-flow-preview
+          path: game/boss-flow-preview
+      - name: Neteja GIF de bosses
+        run: rm -rf game/boss-flow-preview
+      - name: Prova els nous fons i terreny dels vuit nivells
+        run: |
+          cp patches/test_biome_depth.py game/test_biome_depth.py
+          cd game
+          python test_biome_depth.py
+          rm test_biome_depth.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biome-depth-preview
+          path: game/biome-depth-preview
+      - name: Prova els biomes dinàmics
+        run: |
+          cp patches/test_biome_dynamic.py game/test_biome_dynamic.py
+          cd game
+          python test_biome_dynamic.py
+          rm test_biome_dynamic.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: biome-dynamic-preview
+          path: game/biome-dynamic-preview
+      - name: Neteja captures dinàmiques
+        run: rm -rf game/biome-dynamic-preview
+      - name: Neteja captures de biomes
+        run: rm -rf game/biome-depth-preview
+      - name: Neteja captures de bosses
+        run: rm -rf game/boss-map-preview
+      - name: Prova els dos actes i la preparació final
+        run: |
+          cp patches/test_ascension.py game/test_ascension.py
+          cd game
+          python test_ascension.py
+          rm test_ascension.py
+      - name: Neteja captures de l’Ascensió
+        run: rm -rf game/ascension-preview
+      - name: Prova els secrets i les 128 generacions
+        run: |
+          cp patches/test_exploration.py game/test_exploration.py
+          cd game
+          python test_exploration.py
+          rm test_exploration.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exploration-preview
+          path: game/exploration-preview
+      - name: Neteja captures d’exploració
+        run: rm -rf game/exploration-preview
+      - name: Prova el sistema de trobades contextuals
+        run: |
+          cp patches/test_encounter_context.py game/test_encounter_context.py
+          cd game
+          python test_encounter_context.py
+          rm test_encounter_context.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: encounter-preview
+          path: game/encounter-preview
+      - name: Neteja captures de trobades
+        run: rm -rf game/encounter-preview
+      - name: Prova les missions narratives i els quatre desenllaços
+        run: |
+          cp patches/test_narrative.py game/test_narrative.py
+          cd game
+          python test_narrative.py
+          rm test_narrative.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: narrative-preview
+          path: game/narrative-preview
+      - name: Neteja captures narratives
+        run: rm -rf game/narrative-preview
+      - name: Prova integrada de bossos, biomes i recuperació
+        run: |
+          cp patches/test_integrated.py game/test_integrated.py
+          cd game
+          python test_integrated.py
+          rm test_integrated.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integrated-preview
+          path: game/integrated-preview
+      - name: Neteja captures integrades
+        run: rm -rf game/integrated-preview
+      - name: Prova les animacions dels enemics M0
+        run: |
+          cp patches/test_enemy_animation_upgrade.py game/test_enemy_animation_upgrade.py
+          cd game
+          python test_enemy_animation_upgrade.py
+          rm test_enemy_animation_upgrade.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m0-preview
+          path: game/m0-preview
+      - name: Neteja captures M0
+        run: rm -rf game/m0-preview
+      - name: Prova les pantalles finals i configuració
+        run: |
+          cp patches/test_release_polish.py game/test_release_polish.py
+          cd game
+          python test_release_polish.py
+          rm test_release_polish.py
+      - name: Neteja captures finals
+        run: rm -rf game/release-preview
+      - name: Prova les escenes del pròleg
+        run: |
+          cd game
+          python test_story.py
+          rm test_story.py
+      - name: Neteja les captures de prova
+        run: rm -rf game/prologue-preview
+      - name: Inventari de recursos per revisar llicències
+        run: |
+          python - <<'PY'
+          import hashlib,json
+          from pathlib import Path
+          root=Path('game/assets')
+          files=[]
+          for p in sorted(root.rglob('*')):
+              if p.is_file():files.append(dict(path=str(p.relative_to(root)),size=p.stat().st_size,sha256=hashlib.sha256(p.read_bytes()).hexdigest(),commercial_rights='not verified'))
+          Path('asset-inventory.json').write_text(json.dumps(files,ensure_ascii=False,indent=2))
+          print('Asset inventory:',len(files),'files; commercial rights not verified.')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: commercial-asset-inventory
+          path: asset-inventory.json
+      - name: Exclou els desaments i les dades de prova
+        run: |
+          rm -f game/meta.json game/settings.json game/savegame_arquitectura.json
+          rm -f game/meta.json.previous game/settings.json.previous game/savegame_arquitectura.json.previous
+          find game -type d -name __pycache__ -prune -exec rm -rf {} +
+      - name: Compila candidat Pygbag sense desplegar
+        run: |
+          python -m pygbag --build --no_opt game
+          python patches/fullscreen_web.py game/build/web/index.html
+          python patches/verify_web.py game
+          python patches/native_audio_build.py publish game
+          python patches/browser_pointer_build.py publish game
+          test -s game/build/web/native_audio.js
+          test -s game/build/web/browser_pointer.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-web-unpublished
+          path: game/build/web

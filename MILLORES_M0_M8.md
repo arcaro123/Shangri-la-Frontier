@@ -1,0 +1,10 @@
+# Millores M0–M8
+Base: dddd2ad (publicada). Branca M0 sense desplegament.
+- M0: sprites originals ja empaquetats de les deu espècies, sincronia de tir real, anticipació, recuperació i reanimació. Vuit espècies amb tires antigues: transformacions contínues i derrota amb art existent; no hi ha fulls complets nous al ZIP. Proves de captura real pendents.
+- M1: continuar amb la sincronització d’impactes, efectes, projectils i sons després de M0.
+- M2: diferenciar famílies d'armes sense trencar l'arbre d'habilitats existent.
+- M3: residents, feines, interaccions i transformació visible del refugi.
+- M4: localitzacions excepcionals opcionals amb composició pròpia i recompensa persistent.
+- M6: bestiari progressiu amb dades observades i previsualització d'animacions.
+- M8: elements ambientals animats amb memòria cau i nivells de qualitat.
+No publicar fins a autorització explícita. No canviar el títol. Mantenir compatibilitat de desaments i les fases 0–8 existents.
