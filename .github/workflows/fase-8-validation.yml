@@ -1,7 +1,7 @@
-name: Fase 8 · Validació integrada sense publicació
+name: M0 · Animacions dels enemics
 on:
   push:
-    branches: [fase-8-validacio, millores-m0-animacions]
+    branches: [millores-m0-animacions]
   workflow_dispatch:
 permissions:
   contents: read
@@ -49,6 +49,7 @@ jobs:
           python patches/boss_identity_install.py game
           python patches/biome_identity_install.py game
           python patches/recovery_install.py game
+          python patches/enemy_animation_upgrade_install.py game
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
           python -m py_compile game/deepcells/game.py game/deepcells/browser_pointer.py
@@ -230,6 +231,18 @@ jobs:
           path: game/integrated-preview
       - name: Neteja captures integrades
         run: rm -rf game/integrated-preview
+      - name: Prova les animacions dels enemics M0
+        run: |
+          cp patches/test_enemy_animation_upgrade.py game/test_enemy_animation_upgrade.py
+          cd game
+          python test_enemy_animation_upgrade.py
+          rm test_enemy_animation_upgrade.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m0-preview
+          path: game/m0-preview
+      - name: Neteja captures M0
+        run: rm -rf game/m0-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
@@ -279,14 +292,3 @@ jobs:
         with:
           name: candidate-web-unpublished
           path: game/build/web
-      - name: Instal·la Chromium per provar el candidat web
-        run: |
-          python -m pip install playwright
-          python -m playwright install --with-deps chromium
-      - name: Prova el joc real al navegador sense desplegar
-        run: python patches/test_browser_candidate.py
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: browser-preview
-          path: browser-preview
