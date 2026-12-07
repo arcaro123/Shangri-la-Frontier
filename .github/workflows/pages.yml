@@ -66,6 +66,7 @@ jobs:
           python patches/combat_flow_install.py game
           python patches/weapon_mastery_install.py game
           python patches/sanctuary_life_upgrade_install.py game
+          python patches/rare_landmarks_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -316,6 +317,18 @@ jobs:
           path: game/m3-preview
       - name: Neteja captures M3
         run: rm -rf game/m3-preview
+      - name: Prova les localitzacions excepcionals M4
+        run: |
+          cp patches/test_rare_landmarks.py game/test_rare_landmarks.py
+          cd game
+          python test_rare_landmarks.py
+          rm test_rare_landmarks.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m4-preview
+          path: game/m4-preview
+      - name: Neteja captures M4
+        run: rm -rf game/m4-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py

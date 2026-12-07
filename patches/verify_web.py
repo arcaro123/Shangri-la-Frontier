@@ -14,6 +14,7 @@ targets += ["deepcells/enemy_animation_upgrade.py","deepcells/archer_pose_timing
 targets += ["deepcells/combat_flow.py"]
 targets += ["deepcells/weapon_mastery.py"]
 targets += ["deepcells/sanctuary_life_upgrade.py"]
+targets += ["deepcells/rare_landmarks.py"]
 assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]
