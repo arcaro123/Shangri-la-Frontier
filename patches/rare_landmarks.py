@@ -102,7 +102,7 @@ def resolve(g,index):
     if index==1:
         if k in m["restored"]:
             g.event_notice="Ja has restaurat aquest testimoni.";return
-        cost=SITES[k][5]
+        cost=SITES[k][6]
         if g.player.cells<cost:g.event_notice="No tens prou cel·les.";return
         g.player.cells-=cost
         m["restored"].append(k);g.meta["fragments"]+=1
@@ -122,100 +122,7 @@ def resolve(g,index):
 
 @lru_cache(maxsize=8)
 def architecture(kind,restored=False):
-    # Authored 144x80 pixel grid at exact 2x scale. All four silhouettes
-    # are distinct, with stone texture, edge highlights and recessed shapes.
-    from . import biome_identity as BI
-    stone={ "routes":(83,77,64),"glasshouse":(54,85,69),
-            "observatory":(77,67,103),"tides":(57,78,88)}[kind]
-    c=SITES[kind][2]
-    d=tuple(max(0,int(v*.46)) for v in stone)
-    m=tuple(int(v*.8) for v in stone)
-    hi=tuple(min(255,v+32) for v in stone)
-    gold=(175,133,81);wood=(103,74,50);paper=(205,184,143)
-    ink=(19,24,32);lit=tuple(min(255,v+42) for v in c)
-    if not restored:lit=tuple(int(v*.76) for v in lit)
-    s=pygame.Surface((144,80),pygame.SRCALPHA)
-    rng=random.Random(97+KINDS.index(kind))
-    def rect(col,x,y,w,h):pygame.draw.rect(s,col,(x,y,w,h))
-    def poly(col,pts):pygame.draw.polygon(s,col,pts)
-    def line(col,pts,w=1):pygame.draw.lines(s,col,False,pts,w)
-    def masonry(x,y,w,h):
-        rect(d,x,y,w,h);rect(m,x+1,y+1,w-2,h-2)
-        line(hi,[(x+1,y+1),(x+w-2,y+1)])
-        for yy in range(y+7,y+h-1,7):
-            line(d,[(x+1,yy),(x+w-2,yy)])
-            for xx in range(x+4+(yy%2)*4,x+w-2,9):
-                rect(d,xx,yy-5,1,5)
-        for i in range(w*h//40):
-            xx=rng.randrange(x+1,x+w-1);yy=rng.randrange(y+1,y+h-1)
-            rect(hi if i%4==0 else stone,xx,yy,1,1)
-    def lantern(x,y):
-        rect(wood,x-1,y-11,3,7);rect(d,x-4,y-5,9,13)
-        rect(c,x-2,y-3,5,8);rect(lit,x-1,y-1,3,5)
-        rect(hi,x-5,y-6,11,2);rect(wood,x-5,y+7,11,2)
-    masonry(4,73,136,7)
-    if kind=="routes":
-        # Twin arched bays, route map and suspended lantern chains.
-        for x in (9,63,122):masonry(x,13,13,60)
-        for x in (10,65):
-            poly(d,[(x,21),(x+9,8),(x+31,3),(x+52,8),(x+64,21),(x+55,26),(x+47,15),(x+31,11),(x+15,15),(x+8,26)])
-            line(hi,[(x,21),(x+9,8),(x+31,3),(x+52,8),(x+64,21)],2)
-        rect(ink,48,30,49,29);rect(wood,50,32,45,25);rect(paper,54,34,37,21)
-        line(wood,[(56,48),(63,41),(72,45),(77,37),(88,39)],1)
-        for x,y in ((62,41),(77,37),(88,39)):rect(c,x,y,2,2)
-        for x in (32,72,112):line(hi,[(x,16),(x,31)]);lantern(x,37)
-        masonry(22,65,101,8)
-    elif kind=="glasshouse":
-        # Glass ribs, terraced planters and a central well.
-        for x in (13,123):masonry(x,20,10,53)
-        poly((*c,58),[(20,64),(20,21),(34,7),(72,0),(110,7),(124,21),(124,64)])
-        line(hi,[(18,67),(18,20),(35,6),(72,0),(109,6),(126,20),(126,67)],3)
-        for x in (39,72,105):line(hi,[(x,9),(x,61)],2)
-        line(c,[(20,25),(124,25)]);line(c,[(20,47),(124,47)])
-        for x in (26,94):
-            masonry(x,57,24,15)
-            for i in range(5):
-                xx=x+3+i*4;h=9+(i*5)%13
-                line((79,139,92),[(xx,57),(xx+(-1)**i*3,57-h)],2)
-                pygame.draw.ellipse(s,c,(xx-4,51-h,8,4))
-                rect(lit,xx-1,48-h,3,3)
-        masonry(57,61,30,12);pygame.draw.ellipse(s,d,(57,55,30,10))
-        pygame.draw.ellipse(s,c,(60,57,24,6));line(lit,[(66,59),(78,59)],1)
-        lantern(72,38)
-    elif kind=="observatory":
-        # A large ringed crystal mechanism, columns and calibrated stairs.
-        for x in (10,120):masonry(x,8,14,65)
-        for x in (19,115):line(hi,[(x,12),(72,4)],2)
-        pygame.draw.circle(s,d,(72,34),31,5)
-        pygame.draw.circle(s,hi,(72,34),28,2)
-        pygame.draw.ellipse(s,stone,(34,21,76,26),3)
-        for i in range(12):
-            a=math.tau*i/12;px=round(72+math.cos(a)*28);py=round(34+math.sin(a)*28)
-            rect(c,px-1,py-1,3,3)
-        poly(d,[(72,12),(86,32),(72,53),(58,32)])
-        poly(c,[(72,16),(82,32),(72,49),(62,32)])
-        poly(lit,[(72,16),(72,49),(62,32)])
-        masonry(57,55,30,18);masonry(43,67,58,6)
-        for x in (32,110):lantern(x,57)
-    else:
-        # Submerged archive with terraced shelves, water channels and seal.
-        for x in (10,122):masonry(x,12,12,61)
-        poly(stone,[(11,14),(24,3),(120,3),(133,14),(126,19),(116,9),(28,9),(18,19)])
-        line(hi,[(11,14),(24,3),(120,3),(133,14)],2)
-        for x in (24,95):
-            masonry(x,18,25,48)
-            for y in (30,44,58):
-                rect(ink,x+2,y-10,21,10)
-                for i in range(4):rect((paper,wood,c,hi)[(i+y)%4],x+4+i*5,y-8,3,8)
-                line(hi,[(x+2,y),(x+22,y)])
-        masonry(55,51,34,22)
-        rect(d,59,39,26,13);rect(paper,62,41,20,8)
-        BI.seal(s,72,24,"cripta",.8)
-        for y in (63,69):line(c,[(4,y),(18,y-2),(34,y),(50,y-2),(66,y),(82,y-2),(98,y),(114,y-2),(140,y)],1)
-        lantern(52,46);lantern(92,46)
-    if restored:
-        for x in (7,135):rect(c,x,69,2,4);rect(lit,x,67,2,2)
-    return pygame.transform.scale(s,(288,160))
+    return SPR.load(f"art_revision/site_{kind}_{int(restored)}.png")
 
 def world(g,o,cam):
     x,y=int(o["x"]-cam[0]),int(o["y"]-cam[1])

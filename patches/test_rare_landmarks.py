@@ -62,16 +62,18 @@ for k,(seed,n) in selected.items():
     EF.activate(g,o);assert g.mode=="expedition_event" and k in L.memory(g.meta)["visited"]
     g.draw();pygame.image.save(g.screen,str(out/(k+"-event.png")))
     # Insufficient currency is non-destructive; only one persistent reward.
+    g.enemies=[]
     g.player.cells=0;old_frag=g.meta["fragments"];EF.event_resolve(g,1)
     assert g.meta["fragments"]==old_frag and not EF.status(g,o).get("done")
+    assert g.event_notice=="No tens prou cel·les." and g.mode=="expedition_event"
     g.player.cells=100;EF.event_resolve(g,2);assert g.mode=="play"
     assert not EF.status(g,o).get("done")
     EF.activate(g,o);g.enemies=[];EF.event_resolve(g,1)
     assert k in L.memory(g.meta)["restored"] and g.meta["fragments"]==old_frag+1
-    assert g.player.cells==100-L.SITES[k][5]
+    assert g.player.cells==100-L.SITES[k][6]
     EF.event_resolve(g,1);assert g.meta["fragments"]==old_frag+1
     EF.status(g,o)["done"]=False;EF.activate(g,o);EF.event_resolve(g,1)
-    assert g.meta["fragments"]==old_frag+1 and g.player.cells==100-L.SITES[k][5]
+    assert g.meta["fragments"]==old_frag+1 and g.player.cells==100-L.SITES[k][6]
     EF.event_resolve(g,2);g.draw();pygame.image.save(g.screen,str(out/(k+"-restored.png")))
 assert len(L.memory(g.meta)["restored"])==4
 g.mode="journal";g.journal_tab=3;g.draw()

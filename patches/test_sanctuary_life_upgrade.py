@@ -42,8 +42,19 @@ for stage in range(4):
             g.draw()
             if stage in (0,3):pygame.image.save(g.screen,str(out/f"{stage}-{kind}-{choice}.png"))
     assert set(k for k,x,y in g.npcs)==before
-for kind in ("map","hall","archive","garden","guard"):
-    assert pygame.image.tobytes(L.furniture(kind,"share"),"RGBA")!=pygame.image.tobytes(L.furniture(kind,"preserve"),"RGBA")
-assert L.furniture.cache_info().currsize<=24
+from deepcells import sprites as SPR
+g.in_hub=True
+for kind,(minimum,mission) in L.THRESHOLDS.items():
+    for stage in range(4):
+        N.state(g.meta)["choices"]={}
+        native=SPR.load(f"sanctuary/{kind}_{stage}.png")
+        assert L.room_panel(g,kind,stage) is native
+        N.state(g.meta)["choices"][mission]="share";a=L.room_panel(g,kind,stage)
+        N.state(g.meta)["choices"][mission]="preserve";b=L.room_panel(g,kind,stage)
+        assert a.get_size()==b.get_size()==native.get_size()==(404,240)
+        if stage<minimum:assert a is b is native
+        else:assert pygame.image.tobytes(a,"RGBA")!=pygame.image.tobytes(b,"RGBA")
+    N.state(g.meta)["choices"][mission]="share"
+    assert L.room_panel(g,kind,3).get_size()==(404,240)
 pygame.quit()
-print("M3: four restoration stages, resident patrol bounds, six contextual meetings completed once, five distinct choice-dependent furniture sets, original services retained.")
+print("M3: four restoration stages, resident patrol bounds, six contextual meetings completed once, five native choice-dependent room panels, original services retained.")

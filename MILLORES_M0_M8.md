@@ -16,3 +16,5 @@ M1 superada a cfc007d, workflow 47914441721. M2 incorpora 19 tècniques de mestr
 M2 validada a 8038f62, workflow 47916108723. M3 amplia el santuari existent: oficis dins dels límits segurs, sis escenes contextuals (sense repetir les ja escoltades), mobiliari distint segons restauració i cinc decisions, accessoris animats de feina; mantenir serveis i desament. Pendent validar M3 i revisar-ne les captures. Sense publicar.
 
 M3 validada a ca9c6aa, workflow 47918545715. M4: quatre llocs excepcionals amb arquitectura original, una possibilitat per expedició (36% abans de comprovar l'espai), posició estable, separació d'escenaris normals, restauració amb recompensa única persistent i quarta pestanya de crònica sense spoilers. Pendent validar l'aparició natural, els marges visuals i la recompilació. Sense publicar.
+
+Revisió visual M3/M4: eliminació del mobiliari superposat de baixa coherència, substituït per les imatges originals del santuari amb petits accessoris a escala nativa. M4 reutilitza textures i art originals; revisió visual al motor pendent. Corregit l’índex de cost de restauració (text vs enter), amb prova explícita de fons insuficients. Sense publicar.

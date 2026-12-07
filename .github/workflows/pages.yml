@@ -90,6 +90,7 @@ jobs:
         run: |
           python patches/redesign_props.py game/assets props-preview
           python patches/redesign_weapons.py game props-preview
+          python patches/art_revision_build.py game/assets
       - uses: actions/upload-artifact@v4
         with:
           name: object-design-preview
