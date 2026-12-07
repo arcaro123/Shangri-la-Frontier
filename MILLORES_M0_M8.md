@@ -12,3 +12,5 @@ No publicar fins a autorització explícita. No canviar el títol. Mantenir comp
 Auditoria local de l’atles original: 54 tires, 642 fotogrames amb alfa no buit; selector de l’arquer provat a 30/60/120 Hz. Preparació 0–3, tir confirmat a 4 i recuperació 4–12. La cara es manté en la direcció del tir durant la recuperació. Això no substitueix la prova Pygame ni és una captura de partida.
 
 M1 superada a cfc007d, workflow 47914441721. M2 incorpora 19 tècniques de mestratge automàtiques a 24 XP, mostrades a la forja. No s'han alterat els gravats ni els desaments existents; activació contextual i límits de recursos. Pendent validar M2 al motor real. No publicar.
+
+M2 validada a 8038f62, workflow 47916108723. M3 amplia el santuari existent: oficis dins dels límits segurs, sis escenes contextuals (sense repetir les ja escoltades), mobiliari distint segons restauració i cinc decisions, accessoris animats de feina; mantenir serveis i desament. Pendent validar M3 i revisar-ne les captures. Sense publicar.
