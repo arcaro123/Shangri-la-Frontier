@@ -11,6 +11,7 @@ targets=["deepcells/enemy_motion.py","deepcells/pixel_enemies.py","deepcells/gam
 targets += ["deepcells/ascension.py","deepcells/progression.py","deepcells/tree_ui.py","deepcells/exploration.py","deepcells/encounter_context.py","deepcells/narrative.py","deepcells/boss_identity.py","deepcells/biome_identity.py","deepcells/recovery.py"]
 targets += ["assets/audio/biome_"+theme+".ogg" for theme in ("coves","mines","panta","gel","cristall","tron","fortalesa","cripta")]
 targets += ["deepcells/enemy_animation_upgrade.py","deepcells/archer_pose_timing.py","deepcells/pixel_enemies.py"]
+targets += ["deepcells/combat_flow.py"]
 assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]

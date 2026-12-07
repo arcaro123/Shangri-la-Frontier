@@ -63,6 +63,7 @@ jobs:
           python patches/biome_identity_install.py game
           python patches/recovery_install.py game
           python patches/enemy_animation_upgrade_install.py game
+          python patches/combat_flow_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -277,6 +278,18 @@ jobs:
           path: game/m0-preview
       - name: Neteja captures M0
         run: rm -rf game/m0-preview
+      - name: Prova el combat fluid M1
+        run: |
+          cp patches/test_combat_flow.py game/test_combat_flow.py
+          cd game
+          python test_combat_flow.py
+          rm test_combat_flow.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: m1-preview
+          path: game/m1-preview
+      - name: Neteja captures M1
+        run: rm -rf game/m1-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
