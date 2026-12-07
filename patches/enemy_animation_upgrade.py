@@ -28,7 +28,9 @@ def track(e):
     state=e.state;stamp=getattr(e,"_m0_state",None)
     if stamp is None or stamp[0]!=state or e.t<stamp[1]:
         prev=stamp[0] if stamp else None
-        e._m0_state=(state,e.t,max(.01,float(getattr(e,"st",0))),prev)
+        duration=max(.01,float(getattr(e,"st",0)))
+        if state=="windup":duration=max(duration,getattr(e,"_windup_length",duration))
+        e._m0_state=(state,e.t,duration,prev)
         # Keep phase information when a spell is released at the same tick
         # that the AI returns to idle.
     return e._m0_state
@@ -64,7 +66,8 @@ def sample(e,name,clips):
         return "death",min(n-1,int(q*n))
     if hurt:
         n=clips["hurt"]
-        age=max(0.,.28-(getattr(e,"_pixel_hurt_until",e.t)-e.t))
+        until=getattr(e,"_pixel_hurt_until",0.)
+        age=max(0.,.28-(until-e.t)) if until>e.t else max(0.,.12-e.flash)
         return "hurt",min(n-1,int(clamp(age/.28)*n))
     if shot is not None:
         n=clips["attack"];cut=min(n-1,CONTACT.get(name,n//2))
@@ -72,9 +75,10 @@ def sample(e,name,clips):
     if state=="windup" and role=="attack":
         n=clips["attack"];cut=min(n-1,CONTACT.get(name,n//2))
         return role,min(cut-1,int(progress(e,.55)*cut))
-    if state in ("recover","idle") and state=="recover" and name not in ("slime",):
-        n=clips["attack"];start=max(0,n-4)
-        return "attack",min(n-1,start+int(progress(e,.45)*(n-start)))
+    if state=="recover" and name!="slime":
+        role="special" if name=="ogre" and prev=="land_attack" and "special" in clips else "attack"
+        n=clips[role];start=max(0,n-4)
+        return role,min(n-1,start+int(progress(e,.45)*(n-start)))
     if state in ATTACKS and role=="attack":
         n=clips["attack"];cut=min(n-1,CONTACT.get(name,n//2))
         # Reserve the final quarter for the actual recovery state.
@@ -96,6 +100,32 @@ def sample(e,name,clips):
     n=clips.get(role,clips["idle"])
     if role not in clips:role="idle"
     return role,frame_for(role,state,e.t if role in ("idle","walk") else elapsed,n,name,e.st)
+
+# The two goblin atlases contain actual hurt and death frames, unlike
+# the eight short legacy strips. Use all their original authored rows.
+GOBLIN={"Walker":("goblin_red",58),"Charger":("goblin_orange",74)}
+def goblin_pose(e):
+    state=e.state;q=progress(e,.42)
+    if getattr(e,"flash",0)>0 or getattr(e,"_pixel_hurt_until",0)>e.t or e.stun>0:
+        age=max(0.,.28-(getattr(e,"_pixel_hurt_until",e.t)-e.t))
+        return 3,min(1,int(clamp(age/.28)*2))
+    if state=="dizzy":return 3,1
+    if state=="windup":return 2,min(1,int(q*2))
+    if state=="charge":return 1,int(e.t*18)%6
+    if state=="attack":return 2,2+min(2,int(q*3))
+    if state=="recover":return 2,5 if q<.55 else 0
+    if abs(e.vx)>6:
+        return 1,int((getattr(e,"_walk_phase",e.t*1.1)%1)*6)
+    return 0,int(e.t*6)%6
+def draw_goblin(e,s,cam):
+    name,h=GOBLIN[type(e).__name__]
+    row,col=goblin_pose(e)
+    SPR.goblin(name,h).draw(s,cam,row,col,e.face,e.cx,e.y+e.h+1,"white" if e.flash>0 else None)
+    if e.state=="dizzy":
+        import pygame
+        for i in range(3):
+            a=e.t*6+i*2.1
+            pygame.draw.circle(s,(255,240,120),(round(e.cx-cam[0]+math.cos(a)*16),round(e.y-cam[1]-4+math.sin(a)*4)),3)
 
 def legacy_pose(e):
     name,idle,walk,prepare,action,recover=LEGACY[type(e).__name__]

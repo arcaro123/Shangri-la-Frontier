@@ -49,6 +49,13 @@ AU.fired(e);first=AU.sample(e,"archer",PX.INDEX["archer"])
 e.t+=.27;last=AU.sample(e,"archer",PX.INDEX["archer"])
 assert first[0]==last[0]=="attack" and last[1]>first[1]
 e.t+=.25;assert AU.sample(e,"archer",PX.INDEX["archer"])[0]=="idle"
+# The goblin atlas uses its actual two hurt frames rather than a static idle.
+for cls in AU.GOBLIN:
+    e=getattr(E,cls)(480,310,("m0",cls))
+    e.state="idle";e.flash=.12;e._pixel_hurt_until=e.t+.28
+    assert AU.goblin_pose(e)==(3,0)
+    e.t+=.20;e.flash=0.
+    assert AU.goblin_pose(e)==(3,1)
 # Old species retain their own strips; test all poses and bounded defeat animation.
 for cls in AU.LEGACY:
     e=getattr(E,cls)(480,310,("m0",cls))

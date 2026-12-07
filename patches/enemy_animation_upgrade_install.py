@@ -13,7 +13,7 @@ def px(s):
     a=s.index("def animation_tick(e):")
     b=s.index("def frame(",a)
     s=s[:a]+'''def animation_tick(e):
-    if type(e).__name__ in SPECIES or type(e).__name__ in AU.LEGACY:AU.track(e)
+    if type(e).__name__ in SPECIES or type(e).__name__ in AU.LEGACY or type(e).__name__ in AU.GOBLIN:AU.track(e)
 
 def draw_enemy(e,s,cam,name):
     clips=INDEX.get(name,{})
@@ -42,6 +42,8 @@ def entities(s):
     s=method(s,"Mage","ai",lambda m:rep(m,'                self.state, self.cool = "idle", 2.4','                AU.fired(self)\n                self.state, self.cool = "idle", 2.4'))
     s=method(s,"Imp","ai",lambda m:rep(m,'                self.state, self.cool = "idle", 2.0','                AU.fired(self)\n                self.state, self.cool = "idle", 2.0'))
     # Retain exact original species art, the old AI, and health bars.
+    for cls in ("Walker","Charger"):
+        s=method(s,cls,"draw",lambda m:"    def draw(self, s, cam):\n        AU.draw_goblin(self,s,cam)\n        self.hp_bar(s,cam)\n")
     for cls in ("Orc","Lizard","Wolf","Myconid","Eye","Imp","Ghost","DarkElf"):
         s=method(s,cls,"draw",lambda m:"    def draw(self, s, cam):\n        AU.draw_legacy(self,s,cam)\n        self.hp_bar(s,cam)\n")
     return s

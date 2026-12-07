@@ -1,7 +1,7 @@
 name: Fase 8 · Validació integrada sense publicació
 on:
   push:
-    branches: [fase-8-validacio]
+    branches: [fase-8-validacio, millores-m0-animacions]
   workflow_dispatch:
 permissions:
   contents: read
