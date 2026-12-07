@@ -31,6 +31,12 @@ g.room=room
 legacy={"seen":True,"kills":20,"variants":["Habitual"]}
 assert F.available("Archer",legacy)==("idle",)
 # Every available sprite clip can be rendered; real assets, bounded cache.
+for key in F.AU.GOBLIN:
+    for role,clip in F.clips(key).items():
+        if clip[0]!="goblin":continue
+        sheet=F.SPR.goblin(clip[1],F.AU.GOBLIN[key][1])
+        assert (clip[2]+1)*sheet.ch<=sheet.sheet.get_height()
+        assert all((i+1)*sheet.cw<=sheet.sheet.get_width() for i in clip[3])
 for key in B.INDEX:
     for role,clip in F.clips(key).items():
         for i in range(len(clip[3])):

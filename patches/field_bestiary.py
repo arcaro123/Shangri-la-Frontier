@@ -43,6 +43,7 @@ def observe(g,active):
         if 0<=g.level_no<8 and g.level_no not in n["regions"]:n["regions"].append(g.level_no);changed=True
     if changed:g.save_meta()
 
+@lru_cache(maxsize=32)
 def clips(key):
     # Return original sprite strips/atlas cells, not illustrations.
     if key in PX.SPECIES:
@@ -50,7 +51,18 @@ def clips(key):
         return {r:("pixel",name,r,tuple(range(PX.INDEX[name][r]))) for r in ROLES if r in PX.INDEX[name]}
     if key in AU.GOBLIN:
         name,height=AU.GOBLIN[key]
-        return {"idle":("goblin",name,0,tuple(range(6))),"walk":("goblin",name,1,tuple(range(6))),"attack":("goblin",name,2,tuple(range(6)))}
+        # Some legacy atlases are not full 6x4 grids. Inspect real cells
+        # and omit any incomplete or transparent cell rather than crash
+        # or invent a missing animation.
+        sheet=SPR.goblin(name,height)
+        cols=sheet.sheet.get_width()//sheet.cw
+        rows=sheet.sheet.get_height()//sheet.ch
+        out={}
+        for role,row in (("idle",0),("walk",1),("attack",2)):
+            if row>=rows:continue
+            indices=tuple(i for i in range(cols) if sheet.sheet.subsurface((i*sheet.cw,row*sheet.ch,sheet.cw,sheet.ch)).get_bounding_rect().w)
+            if indices:out[role]=("goblin",name,row,indices)
+        return out if "idle" in out else {"idle":("portrait",B.INDEX[key][2],0,(0,))}
     if key in AU.LEGACY:
         name,idle,walk,prepare,action,recover=AU.LEGACY[key]
         return {"idle":("legacy",name,0,idle),"walk":("legacy",name,0,walk),"attack":("legacy",name,0,(prepare,action,recover))}
@@ -71,7 +83,7 @@ def preview(key,role,i):
     if source=="pixel":
         fr=SPR.strip(f"pixel/{name}_{row}.png",128)[idx]
     elif source=="goblin":
-        sheet=SPR.goblin(name,96)
+        sheet=SPR.goblin(name,AU.GOBLIN[key][1])
         fr=sheet.get(row,idx)
     elif source=="legacy":
         from .entities import STRIP
