@@ -73,6 +73,7 @@ jobs:
           python patches/guardian_challenges_install.py game
           python patches/cinematic_transitions_install.py game
           python patches/interface_theme_install.py game
+          python patches/environment_lighting_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -414,6 +415,19 @@ jobs:
           path: game/n8-preview
       - name: Neteja captures N8
         run: rm -rf game/n8-preview
+      - name: Prova la il·luminació ambiental N9
+        run: |
+          cp patches/test_environment_lighting.py game/test_environment_lighting.py
+          cd game
+          python test_environment_lighting.py
+          rm test_environment_lighting.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n9-preview
+          path: game/n9-preview
+      - name: Neteja captures N9
+        run: rm -rf game/n9-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
