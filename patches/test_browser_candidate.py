@@ -8,11 +8,11 @@ from playwright.sync_api import sync_playwright
 
 root=Path("game/build/web").resolve()
 out=Path("browser-preview");out.mkdir(exist_ok=True)
+# Match the ordinary GitHub Pages hosting environment. Requiring CORP
+# here prevents Pygbag's external runtime scripts from loading, even
+# though the same resources are allowed on the real deployment.
 class Handler(SimpleHTTPRequestHandler):
-    def end_headers(self):
-        self.send_header("Cross-Origin-Opener-Policy","same-origin")
-        self.send_header("Cross-Origin-Embedder-Policy","require-corp")
-        super().end_headers()
+    pass
 server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=str(root)))
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
 url="http://127.0.0.1:%d/"%server.server_port
