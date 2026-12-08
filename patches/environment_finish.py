@@ -18,14 +18,34 @@ NATIVE={
  "cripta":(("pot","moss","grave"),("roots","vines","roots")),
 }
 WATER_THEMES=("coves","panta","cripta")
+# Local grade: brightness, RGB light balance and edge treatment.
+# Keep the hard original pixels for timber/iron, soften ONLY downsampling in
+# humid/icy scenes. Preserve sharp collision-bearing terrain and characters.
+STYLE={
+ "coves":(.85,(231,245,249),True),
+ "mines":(.90,(255,239,216),False),
+ "panta":(.81,(222,249,225),True),
+ "gel":(.92,(221,239,255),True),
+ "cristall":(.91,(230,226,255),True),
+ "tron":(.79,(255,224,237),False),
+ "fortalesa":(.87,(248,231,222),False),
+ "cripta":(.83,(219,238,255),True),
+}
+WATER_COLOR={"coves":(129,171,179),"panta":(111,157,127),"gel":(145,188,216),"cristall":(139,160,215),"cripta":(112,164,188)}
+@lru_cache(maxsize=64)
+def grade(theme,name):
+    src=TD.prop(theme,name).copy()
+    brightness,tint,smooth=STYLE[theme]
+    src.fill(tuple(round(v*brightness) for v in tint)+(255,),special_flags=pygame.BLEND_RGBA_MULT)
+    w,h=src.get_size();k=min(1.,40/w,63/h)
+    if k<1:
+        scale=pygame.transform.smoothscale if smooth else pygame.transform.scale
+        src=scale(src,(max(1,int(w*k)),max(1,int(h*k))))
+    return src
 @lru_cache(maxsize=192)
 def native_prop(theme,hanging,variant,frame):
     name=NATIVE[theme][int(hanging)][variant%3]
-    src=TD.prop(theme,name)
-    w,h=src.get_size()
-    # Restrict art to the old anchor footprint. Downscale only if necessary.
-    k=min(1.,40/w,63/h)
-    if k<1:src=pygame.transform.scale(src,(max(1,int(w*k)),max(1,int(h*k))))
+    src=grade(theme,name)
     w,h=src.get_size()
     s=pygame.Surface((48,64),pygame.SRCALPHA)
     if name in AD.SWAY or name in ("banner","chain"):
@@ -68,13 +88,14 @@ def fall_origin(room,x,y,theme):
 def water_frame(theme,height,frame):
     """A narrow translucent trickle; native-size flecks, not a solid rectangle."""
     s=pygame.Surface((12,height),pygame.SRCALPHA)
-    col={"coves":(129,171,179),"panta":(111,157,127),"cripta":(112,164,188)}[theme]
+    col=WATER_COLOR[theme]
     for j in range(4):
         x=3+j*2
         for y in range(height):
             q=min(1.,(y+1)/7,(height-y+3)/12)
             phase=(y-frame*4+j*7)%29
-            a=round((17+54*(phase<10)+13*(phase<19))*q)
+            # Soft transparent edges; no opaque blue marks against dark stone.
+            a=round((12+36*(phase<10)+9*(phase<19))*q)
             s.set_at((x,y),(*col,a))
             if phase<4 and j%2==0:s.set_at((x+1,y),(*col,round(a*.5)))
     return s
@@ -83,6 +104,14 @@ def puddles(g,cam):
     s=g.screen;cx,cy=cam;w,h=s.get_size()
     return [o for o in spatial.nearby(g.room,"decor",cx-60,cy-40,cx+w+60,cy+h+224)
             if o[0]=="puddle" and o[3]=="floor"]
+
+@lru_cache(maxsize=96)
+def ripple(theme,width,height,phase):
+    s=pygame.Surface((width,height),pygame.SRCALPHA)
+    c=WATER_COLOR.get(theme,(124,148,160))
+    # Thin reflection faded into the native puddle, not a bright outline.
+    pygame.draw.ellipse(s,(*c,max(12,65-phase*6)),(0,0,width,height),1)
+    return s
 
 def draw_water(g,cam):
     if getattr(g,"_detail_tracks",None) and g._detail_tracks.room is g.room:g._detail_tracks.draw(g,cam)
@@ -113,13 +142,12 @@ def draw_water(g,cam):
         for j in range(2 if quality==0 else 1):
             q=(t*(1.1 if moving else .47)+j*.5+x*.009)%1
             rw=max(3,round((pw-5)*(.18+.82*q)));rh=max(2,min(ph-2,round(2+q*3)))
-            c=tuple(round(v*(.72+.28*(1-q))) for v in (127,173,187))
-            pygame.draw.ellipse(s,c,(sx-rw//2,sy-max(rh,ph//2),rw,rh),1)
+            s.blit(ripple(theme,rw,rh,int(q*8)),(sx-rw//2,sy-max(rh,ph//2)))
         if moving and quality<2:
             for j in range(3):
                 q=(t*4+j/3)%1
                 px=sx+round((j-1)*7+g.player.vx*.008*q);py=sy-3-round(8*math.sin(math.pi*q))
-                pygame.draw.rect(s,(117,160,169),(px,py,1,2))
+                c=WATER_COLOR.get(theme,(124,148,160));pygame.draw.rect(s,tuple(round(v*.66) for v in c),(px,py,1,2))
 
 def install():
     old_blocked=BL.blocked

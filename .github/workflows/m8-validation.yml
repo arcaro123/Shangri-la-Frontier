@@ -80,6 +80,7 @@ jobs:
           python patches/redesign_props.py game/assets props-preview
           python patches/redesign_weapons.py game props-preview
           python patches/art_revision_build.py game/assets
+          python patches/environment_style_build.py game/assets
       - name: Prova el ratolí al menú real
         run: |
           cp patches/test_pointer_game.py game/test_pointer_game.py

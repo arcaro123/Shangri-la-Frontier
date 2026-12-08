@@ -24,6 +24,19 @@ for theme in M.NATIVE:
                 bb=im.get_bounding_rect()
                 assert bb.w<=44 and bb.h<=64
 assert M.native_prop.cache_info().currsize<=192
+from deepcells import biome_identity as BI
+for theme in M.NATIVE:
+    for variant in range(3):
+        im=BI.landmark(theme,variant)
+        assert im.get_size()==(160,156) and im.get_bounding_rect().w>0
+        # The alpha mask must have open, transparent background and textured
+        # pixels; reject flat rectangular opaque plates.
+        assert im.get_at((0,0)).a==0
+        assert len(set(pygame.image.tobytes(im,"RGB")))>80
+    assert M.grade(theme,M.NATIVE[theme][0][0]).get_width()<=40
+assert BI.landmark.cache_info().currsize<=24 and M.grade.cache_info().currsize<=64
+for theme in M.WATER_THEMES:
+    assert M.ripple(theme,20,5,0).get_at((10,0)).a<=65
 # Clear column, solid ceiling, obstacle and secret checks on a real Room.
 from deepcells.rooms import Room
 r=Room("test","test",32,16)
@@ -72,6 +85,13 @@ for level in range(8):
         metrics.append({"level":level,"quality":quality,"median_ms":round(statistics.median(costs),3),"p95_ms":round(costs[18],3)})
         if quality==0:pygame.image.save(g.screen,str(out/f"bioma-{level}.png"))
     assert layout==tuple(tuple(row) for row in g.room.grid)
+    # Additional close view of real chamber detail; no artificial scene geometry.
+    from deepcells import biome_identity as BI
+    matches=[(x,roof,floor,theme) for x,roof,floor,theme,kind in getattr(g.room,"_wall_details",()) if theme in BI.THEME_KEYS and floor-roof>=160 and kind not in ("boss","ambush","secret","portal","exit") and (int(x)//32+int(floor)//32)%3!=1]
+    if matches:
+        x,roof,floor,theme=matches[len(matches)//2];g.player.x=x-g.player.w/2;g.player.y=floor-g.player.h
+        g._perf_level=0;g._web_low_detail=False;g.update_camera(0,snap=True);g.draw()
+        pygame.image.save(g.screen,str(out/f"detall-{level}.png"))
 for level,seed,x,y,theme in natural:
     g.seed=seed;g.load_level(level);g.mode="play";g._perf_level=0;g._web_low_detail=False
     g.player.x=x-g.player.w/2;g.player.y=y-g.player.h;g.fade=0.;g.iris=None;g.room_title_t=0.
