@@ -70,6 +70,7 @@ jobs:
           python patches/field_bestiary_install.py game
           python patches/environment_finish_install.py game
           python patches/exceptional_enemies_install.py game
+          python patches/guardian_challenges_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -372,6 +373,19 @@ jobs:
           path: game/n3-preview
       - name: Neteja captures N3
         run: rm -rf game/n3-preview
+      - name: Prova la sala de desafiaments N4
+        run: |
+          cp patches/test_guardian_challenges.py game/test_guardian_challenges.py
+          cd game
+          python test_guardian_challenges.py
+          rm test_guardian_challenges.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n4-preview
+          path: game/n4-preview
+      - name: Neteja captures N4
+        run: rm -rf game/n4-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
