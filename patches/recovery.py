@@ -13,10 +13,44 @@ def valid(path):
     except (OSError,ValueError,TypeError):return None
 def usable(path,data):
     if data is None:return False
+    # Reject NaN/Infinity, even in otherwise syntactically valid legacy JSON.
+    try:json.dumps(data,allow_nan=False)
+    except (ValueError,TypeError):return False
     if path.name!="savegame_arquitectura.json":return True
-    if "seed" not in data:return False
+    import math
+    from .weapons import WEAPONS,SKILLS
     required=("seed","weapons","skills","max_hp","max_flasks","cells","cur","dmg_lvl","collected","killed","bosses","bench","playtime")
-    return all(k in data for k in required) and type(data["seed"]) is int and isinstance(data["weapons"],list) and len(data["weapons"])>=2 and isinstance(data["skills"],list) and len(data["skills"])>=2 and isinstance(data["bench"],(tuple,list)) and len(data["bench"])==3 and type(data["bench"][0]) is int and 0<=data["bench"][0]<8 and isinstance(data["max_hp"],(int,float)) and 0<data["max_hp"]<1e10
+    if not all(k in data for k in required) or type(data["seed"]) is not int:return False
+    for key,table in (("weapons",WEAPONS),("skills",SKILLS)):
+        vals=data[key]
+        if not isinstance(vals,list) or len([v for v in vals if isinstance(v,str) and v in table])<2:return False
+    def number(v):return type(v) in (int,float) and math.isfinite(v)
+    bench=data["bench"]
+    if not isinstance(bench,(list,tuple)) or len(bench)!=3 or type(bench[0]) is not int or not 0<=bench[0]<8 or not all(number(v) for v in bench[1:]):return False
+    if not number(data["max_hp"]) or not 0<data["max_hp"]<1e10:return False
+    for key in ("max_flasks","cells","playtime"):
+        if not number(data[key]) or data[key]<0:return False
+    if type(data["max_flasks"]) is not int:return False
+    try:int(data["cur"])
+    except (ValueError,TypeError,OverflowError):return False
+    for key in ("collected","killed","cursed_opened","growth_used"):
+        vals=data.get(key,[])
+        if not isinstance(vals,list) or any(not isinstance(v,(list,tuple)) or any(not isinstance(a,(str,int,float,bool,type(None))) for a in v) for v in vals):return False
+    for key in ("bosses","blessings"):
+        vals=data.get(key,[])
+        if not isinstance(vals,list) or any(not isinstance(v,(str,int)) for v in vals):return False
+    if "scrolls" in data and (not isinstance(data["scrolls"],list) or not all(number(v) for v in data["scrolls"])):return False
+    if "talent_timers" in data and (not isinstance(data["talent_timers"],list) or len(data["talent_timers"])!=3 or not all(number(v) for v in data["talent_timers"])):return False
+    for key in ("hp","flasks","run_time","run_kills","deaths"):
+        if key in data and not number(data[key]):return False
+    if "ammo" in data and (not isinstance(data["ammo"],dict) or not all(number(v) for v in data["ammo"].values())):return False
+    if "skill_timers" in data and (not isinstance(data["skill_timers"],list) or not all(number(v) for v in data["skill_timers"])):return False
+    for key,size in (("drops",4),("loot",4)):
+        vals=data.get(key,[])
+        if not isinstance(vals,list) or any(not isinstance(v,list) or len(v)!=size for v in vals):return False
+    explored=data.get("explored",[])
+    if not isinstance(explored,list) or any(not isinstance(v,str) or not v or any(c not in "0123456789abcdefABCDEF" for c in v) for v in explored):return False
+    return True
 def read(path):
     current=valid(path)
     if usable(path,current):return current

@@ -31,7 +31,7 @@ for i,(key,*_) in enumerate(C.roster()):
     assert g.boss is g._n4_boss and g.boss_title[1]>0
     g.draw();pygame.image.save(g.screen,str(out/(key+"-intro.png")))
     bounds=N.titles(g)
-    assert bounds and all(250<=b.left and b.right<=710 and b.bottom<=155 for b in bounds),bounds
+    assert bounds and all(250<=b.left and b.right<=710 and b.bottom<=182 for b in bounds),bounds
     C.finish(g,"abandon")
 # A genuinely generated landmark: first restore starts a memory, failed or
 # already restored interactions do not. Existing rewards are not duplicated.

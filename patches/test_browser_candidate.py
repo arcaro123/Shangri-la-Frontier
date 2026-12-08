@@ -16,23 +16,29 @@ class Handler(SimpleHTTPRequestHandler):
 server=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=str(root)))
 thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
 url="http://127.0.0.1:%d/"%server.server_port
-report={"url":"local ephemeral runner","errors":[],"failed_requests":[]}
+report={"url":"local ephemeral runner","errors":[],"failed_requests":[],"http_errors":[],"boot_completed":False}
 try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch(headless=True,args=["--autoplay-policy=no-user-gesture-required"])
         context=browser.new_context(viewport={"width":1280,"height":800},device_scale_factor=1)
         page=context.new_page()
         page.on("pageerror",lambda e:report["errors"].append(str(e)))
+        page.on("response",lambda r:report["http_errors"].append({"url":r.url,"status":r.status}) if r.status>=400 else None)
         page.on("requestfailed",lambda req:report["failed_requests"].append({"url":req.url,"failure":req.failure}))
         start=time.perf_counter()
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         # Some pygbag bootstraps require a user gesture.
         page.locator("body").click(position={"x":640,"y":400},timeout=10000)
-        page.wait_for_function("""() => {
+        try:
+            page.wait_for_function("""() => {
             const c=document.querySelector('canvas#canvas,canvas.emscripten');
             return c && c.width>0 && c.height>0 && !document.getElementById('dc-loading')
                 && typeof window.dcLoading==='object';
         }""",timeout=180000)
+        except Exception as exc:
+            report["startup_error"]=str(exc)
+            page.screenshot(path=str(out/"startup-blocked.png"))
+            raise
         report["startup_seconds"]=round(time.perf_counter()-start,3)
         canvas=page.locator("canvas#canvas,canvas.emscripten").first
         canvas.screenshot(path=str(out/"desktop-menu.png"))
@@ -66,6 +72,7 @@ try:
         canvas.screenshot(path=str(out/"desktop-after-input.png"))
         assert (out/"desktop-menu.png").read_bytes()!=(out/"desktop-after-input.png").read_bytes(),"No visible frame change"
         # Errors are recorded rather than hidden; loader must actually reach ready.
+        assert not report["errors"],report["errors"]
         report["boot_completed"]=True
         context.close();browser.close()
 finally:

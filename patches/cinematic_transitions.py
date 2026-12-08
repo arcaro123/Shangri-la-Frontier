@@ -64,7 +64,7 @@ def banner(g,title,sub,remain,duration,accent=GOLD):
     # Keep side HUD/minimap clear and never exceed the central safe width.
     elapsed=max(0.,duration-remain)
     a=min(alpha(remain),round(255*min(1.,elapsed/.22+.22)))
-    width=min(448,W-100);y=99;height=56
+    width=min(448,W-100);y=126 if g.boss else 99;height=56
     im=panel(width,height,accent).copy();im.set_alpha(a)
     g.screen.blit(im,((W-width)//2,y))
     from .bestiary import font

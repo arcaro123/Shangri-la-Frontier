@@ -74,6 +74,7 @@ jobs:
           python patches/cinematic_transitions_install.py game
           python patches/interface_theme_install.py game
           python patches/environment_lighting_install.py game
+          python patches/final_polish_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -428,6 +429,19 @@ jobs:
           path: game/n9-preview
       - name: Neteja captures N9
         run: rm -rf game/n9-preview
+      - name: Prova els desaments reals i la interfície final N10
+        run: |
+          cp patches/test_final_polish.py game/test_final_polish.py
+          cd game
+          python test_final_polish.py
+          rm test_final_polish.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n10-preview
+          path: game/n10-preview
+      - name: Neteja captures N10
+        run: rm -rf game/n10-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
