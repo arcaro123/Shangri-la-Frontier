@@ -13,11 +13,6 @@ def game(s):
 def px(s):
     s=rep(s,"def draw_enemy(e,s,cam,name):","def draw_enemy(e,s,cam,name):\n    from . import exceptional_enemies as N3")
     s=rep(s,"    role,idx=AU.sample(e,name,clips)","    role,idx=AU.sample(e,name,clips)\n    role,idx=N3.pose(e,clips,role,idx)")
-    s=rep(s,"getattr(e,'alpha',255))","getattr(e,'alpha',255),getattr(e,'_n3_kind',None))")
-    s=rep(s,"def frame(name,role,idx,face,height):\n    fr=SPR.strip(f'pixel/{name}_{role}.png',128)[idx]","def frame(name,role,idx,face,height,variant=None):\n    fr=SPR.strip(f'{\"exceptional\" if variant==name else \"pixel\"}/{name}_{role}.png',128)[idx]")
-    s=rep(s,"def draw_frame(s,cam,name,role,idx,face,cx,bottom,height,alpha=255):\n    fr,ax,ay,_=frame(name,role,idx,face,height)","def draw_frame(s,cam,name,role,idx,face,cx,bottom,height,alpha=255,variant=None):\n    fr,ax,ay,_=frame(name,role,idx,face,height,variant)")
     return s
-def field(s):
-    return rep(s,'SPECIAL_STATES={"charge","pounce","swoop","slam","land_attack","leap","drop","bones"}','SPECIAL_STATES={"charge","pounce","swoop","slam","land_attack","leap","drop","bones","n3_channel"}')
-edit("game",game);edit("pixel_enemies",px);edit("field_bestiary",field)
+edit("game",game);edit("pixel_enemies",px)
 print("N3: deterministic optional variants, original gameplay stats, distinctive state and material art.")

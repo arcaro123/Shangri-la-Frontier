@@ -7,7 +7,7 @@ from . import bestiary as B, sprites as SPR, pixel_enemies as PX, longquest
 from . import enemy_animation_upgrade as AU
 ROLES=("idle","walk","attack","special")
 LABELS={"idle":"Presència","walk":"Desplaçament","attack":"Acció","special":"Habilitat especial"}
-SPECIAL_STATES={"charge","pounce","swoop","slam","land_attack","leap","drop","bones"}
+SPECIAL_STATES={"charge","pounce","swoop","slam","land_attack","leap","drop","bones","n3_channel"}
 def notes(entry):
     n=entry.setdefault("field_m6",{})
     if not isinstance(n,dict):n={};entry["field_m6"]=n
@@ -35,11 +35,18 @@ def observe(g,active):
         role=observed_role(e);variant=B.variant_for(e)
         item=book.get(key,{})
         n=item.get("field_m6",{})
-        if item.get("seen") and variant in item.get("variants",[]) and role in n.get("roles",[]) and g.level_no in n.get("regions",[]):continue
+        kind=getattr(e,"_n3_kind",None)
+        specific="channel" if e.state=="n3_channel" else "recovery" if kind=="knight" and e.state=="recover" else role
+        variant_notes=n.get("exceptional_roles",{})
+        known=not kind or specific in variant_notes.get(kind,[])
+        if known and item.get("seen") and variant in item.get("variants",[]) and role in n.get("roles",[]) and g.level_no in n.get("regions",[]):continue
         if not g.room.line_clear(g.player.cx,g.player.cy,e.cx,e.cy):continue
         changed=B.record(g.meta,e) or changed
         n=notes(book[key])
         if role not in n["roles"]:n["roles"].append(role);changed=True
+        if kind:
+            nr=n.setdefault("exceptional_roles",{}).setdefault(kind,[])
+            if specific not in nr:nr.append(specific);changed=True
         if 0<=g.level_no<8 and g.level_no not in n["regions"]:n["regions"].append(g.level_no);changed=True
     if changed:g.save_meta()
 
@@ -76,12 +83,31 @@ def available(key,e):
     allowed={"idle"}|set(e.get("field_m6",{}).get("roles",[]))
     return tuple(r for r in ROLES if r in allowed and r in clips(key))
 
+def clip_data(key,role,kind=None):
+    if kind=="mage" and role=="channel":return ("pixel","mage","attack",tuple(range(6)))
+    if kind=="knight" and role=="recovery":return ("pixel","knight","attack",(9,10,11,12))
+    return clips(key)[role]
+
+def preview_choices(key,e):
+    base=[(role,None) for role in available(key,e)]
+    if not base:return base
+    from . import exceptional_enemies as N3
+    kind=N3.BY_CLASS.get(key)
+    if kind and N3.SPECS[kind][0] in e.get("variants",[]):
+        seen=e.get("field_m6",{}).get("exceptional_roles",{}).get(kind,[])
+        base.append(("idle",kind))
+        for role in ("walk","attack","special","channel","recovery"):
+            if role in seen and (role in clips(key) or role=="channel" and kind=="mage" or role=="recovery" and kind=="knight"):
+                base.append((role,kind))
+    return base
+
 @lru_cache(maxsize=256)
-def preview(key,role,i):
-    source,name,row,indices=clips(key)[role]
+def preview(key,role,i,kind=None):
+    source,name,row,indices=clip_data(key,role,kind)
     idx=indices[i%len(indices)]
     if source=="pixel":
-        fr=SPR.strip(f"pixel/{name}_{row}.png",128)[idx]
+        folder="exceptional" if kind==name else "pixel"
+        fr=SPR.strip(f"{folder}/{name}_{row}.png",128)[idx]
     elif source=="goblin":
         sheet=SPR.goblin(name,AU.GOBLIN[key][1])
         fr=sheet.get(row,idx)
@@ -103,7 +129,7 @@ def update(g,old):
     key=selected(g)[0]
     if before!=key:g._m6_clip=0;g._m6_start=g.real_t
     elif g.inp.pressed("m_ok") or (g.inp.pressed("attack") and pygame.Rect(352,285,202,48).collidepoint(pygame.mouse.get_pos())):
-        allowed=available(key,g.meta.get("bestiary",{}).get(key,{}))
+        allowed=preview_choices(key,g.meta.get("bestiary",{}).get(key,{}))
         if allowed:g._m6_clip=(getattr(g,"_m6_clip",0)+1)%len(allowed);g._m6_start=g.real_t
 
 def draw(g):
@@ -134,15 +160,16 @@ def draw(g):
         r.wrap("Explora les galeries per descobrir-ne la presència.",574,193,340,20,muted)
         r.text("Les dades de camp apareixeran quan la puguis observar.",354,376,19,muted)
     else:
-        n=e.get("field_m6",{});allowed=available(key,e);role=allowed[getattr(g,"_m6_clip",0)%len(allowed)]
-        count=len(clips(key)[role][3]);age=max(0.,g.real_t-getattr(g,"_m6_start",0.))
+        n=e.get("field_m6",{});allowed=preview_choices(key,e);role,kind=allowed[getattr(g,"_m6_clip",0)%len(allowed)]
+        count=len(clip_data(key,role,kind)[3]);age=max(0.,g.real_t-getattr(g,"_m6_start",0.))
         frame=int(age*(7 if role=="idle" else 10))%(count+4)
-        im=preview(key,role,min(count-1,frame))
+        im=preview(key,role,min(count-1,frame),kind)
         pygame.draw.ellipse(g.screen,(13,18,26),(377,257,152,17))
         g.screen.blit(im,(453-im.get_width()//2,273-im.get_height()))
         r.rect((358,285,190,42),(42,49,56),line)
-        r.text(LABELS[role],453,290,18,gold,align="center")
-        r.text("Enter / clic · %d/%d"%(allowed.index(role)+1,len(allowed)),453,310,15,muted,align="center")
+        label=LABELS.get(role,{"channel":"Canalització","recovery":"Guarda oberta"}.get(role,role))
+        r.text(("Variant · " if kind else "")+label,453,290,17,gold,align="center")
+        r.text("Enter / clic · %d/%d"%(allowed.index((role,kind))+1,len(allowed)),453,310,15,muted,align="center")
         r.text(title,570,134,28,gold);r.text(family,570,168,18,muted)
         r.text("Derrotes: "+str(kills),570,194,20,pale)
         r.text("Variants observades",570,222,17,gold)

@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 import pygame
 from deepcells.game import Game
-from deepcells import entities as E,exceptional_enemies as N,bestiary as B,pixel_enemies as PX
+from deepcells import entities as E,exceptional_enemies as N,bestiary as B,pixel_enemies as PX,field_bestiary as F
 from deepcells.levels import build_level
 old=pygame.display.set_mode
 pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
@@ -33,13 +33,15 @@ for kind,cls in (("archer",E.Archer),("knight",E.Knight),("mage",E.Mage)):
     # Verify all derived frames preserve alpha, geometry and actual scale.
     for role,n in PX.INDEX[kind].items():
         for i in range(n):
-            normal=PX.frame(kind,role,i,1,80)[0];var=PX.frame(kind,role,i,1,80,kind)[0]
+            normal=PX.frame(kind,role,i,1,80)[0];var=N.variant_frame(kind,role,i,1,80)[0]
             assert normal.get_size()==var.get_size()
             assert normal.get_bounding_rect()==var.get_bounding_rect()
     e=cls(400,300,("n3",kind));before=(e.hp,e.max_hp,e.w,e.h,e.dmg,e.cells)
     assert N.decorate(e,kind) and (e.hp,e.max_hp,e.w,e.h,e.dmg,e.cells)==before
     assert B.variant_for(e)==N.SPECS[kind][0]
     assert not N.decorate(cls(400,300,None,elite=True),kind)
+    asc=cls(400,300,None);asc._asc_kind=1;assert not N.decorate(asc,kind)
+    surf=pygame.Surface((960,540));e.render(surf,(0,0));assert N._DRAW_KIND is None
 # Exercise real natural spawns and screenshot the existing world renderer.
 for kind,(seed,level) in selected.items():
     for attempt in range(seed,seed+256):
@@ -53,6 +55,13 @@ for kind,(seed,level) in selected.items():
     g.player.x=e.cx-100-g.player.w/2;g.player.y=e.y+e.h-g.player.h
     g.fade=0.;g.iris=None;g.room_title_t=0.;g.update_camera(0,snap=True)
     g.draw();pygame.image.save(g.screen,str(out/(kind+"-world.png")))
+    # Observe a naturally generated variant and use the production bestiary selector.
+    g.player.x=e.cx-g.player.w/2;g.player.y=e.y+e.h-g.player.h
+    B.observe(g,[e]);key=type(e).__name__;entry=g.meta["bestiary"][key]
+    assert N.SPECS[kind][0] in entry["variants"]
+    B.open_menu(g);g.bestiary_sel=next(i for i,row in enumerate(B.DATA) if row[0]==key)
+    choices=F.preview_choices(key,entry);g._m6_clip=choices.index(("idle",kind));g.draw()
+    pygame.image.save(g.screen,str(out/(kind+"-bestiary.png")));g.mode="play"
     # Same checkpoint selection; a previously defeated variant isn't moved.
     g.killed.add(original);g.load_level(level)
     assert not any(getattr(x,"_n3_kind",None) for x in g.enemies)

@@ -2,6 +2,7 @@
 Original spawn IDs, size, health, damage, loot and collision remain unchanged.
 """
 import random
+from functools import lru_cache
 import pygame
 from .settings import TILE
 
@@ -42,7 +43,7 @@ def prepare(g):
             decorate(e,data["cls"]);break
 
 def decorate(e,kind):
-    if kind not in SPECS or e.boss or e.elite or BY_CLASS.get(type(e).__name__)!=kind:return False
+    if kind not in SPECS or e.boss or e.elite or getattr(e,"_asc_kind",None) is not None or BY_CLASS.get(type(e).__name__)!=kind:return False
     e._n3_kind=kind;e.name=SPECS[kind][0];e._n3_used=False;e._n3_cycle=0
     e._n3_shot=None;e._n3_target=None
     return True
@@ -123,8 +124,35 @@ def mark(e,s,cam):
         if e.state=="recover":pygame.draw.line(s,c,(x-17,y+8),(x+17,y+8),2)
     else:
         pygame.draw.lines(s,c,False,[(x-15,y-4),(x-10,y),(x-15,y+4)],1)
+# Preserve Ascension's existing five-argument frame API.
+_DRAW_KIND=None
+@lru_cache(maxsize=180)
+def variant_frame(name,role,idx,face,height):
+    from . import pixel_enemies as PX,sprites as SPR
+    fr=SPR.strip(f"exceptional/{name}_{role}.png",128)[idx]
+    geo=PX.GEOMETRY[name];fr=SPR.scaled(fr,height/geo["height"])
+    actual=fr.get_width()/128;ax=geo["x"]*actual;ay=geo["y"]*actual
+    if face<0:fr=SPR.variant(fr,"flip");ax=fr.get_width()-ax
+    return fr,ax,ay,actual
+
 def install():
-    from . import entities as E,bestiary as B
+    from . import entities as E,bestiary as B,pixel_enemies as PX,impact_polish as IP
+    old_frame=PX.frame
+    def frame(name,role,idx,face,height):
+        if _DRAW_KIND==name and name in SPECS:return variant_frame(name,role,idx,face,height)
+        return old_frame(name,role,idx,face,height)
+    PX.frame=frame
+    def retain_material(cls):
+        old_init=cls.__init__;old_draw=cls.draw
+        def init(self,e,*a,**kw):
+            old_init(self,e,*a,**kw);self._n3_kind=getattr(e,"_n3_kind",None)
+        def draw(self,s,cam):
+            global _DRAW_KIND
+            before=_DRAW_KIND;_DRAW_KIND=getattr(self,"_n3_kind",None)
+            try:return old_draw(self,s,cam)
+            finally:_DRAW_KIND=before
+        cls.__init__=init;cls.draw=draw
+    retain_material(PX.PixelDeath);retain_material(IP.ArcherDefeat)
     old_variant=B.variant_for
     B.variant_for=lambda e:SPECS[e._n3_kind][0] if getattr(e,"_n3_kind",None) in SPECS else old_variant(e)
     for cls,kind,action in ((E.Archer,"archer",archer),(E.Knight,"knight",knight),(E.Mage,"mage",mage)):
@@ -146,5 +174,8 @@ def install():
     E.Knight.hit=guard
     old_render=E.Enemy.render
     def render(e,s,cam):
-        old_render(e,s,cam);mark(e,s,cam)
+        global _DRAW_KIND
+        before=_DRAW_KIND;_DRAW_KIND=getattr(e,"_n3_kind",None)
+        try:old_render(e,s,cam);mark(e,s,cam)
+        finally:_DRAW_KIND=before
     E.Enemy.render=render
