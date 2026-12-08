@@ -71,6 +71,8 @@ for k,(seed,n) in selected.items():
     EF.activate(g,o);g.enemies=[];EF.event_resolve(g,1)
     assert k in L.memory(g.meta)["restored"] and g.meta["fragments"]==old_frag+1
     assert g.player.cells==100-L.SITES[k][6]
+    if g.mode=="n7_memory":
+        g.inp.pressed_set={"pause"};g.update(1/60);assert g.mode=="play"
     EF.event_resolve(g,1);assert g.meta["fragments"]==old_frag+1
     EF.status(g,o)["done"]=False;EF.activate(g,o);EF.event_resolve(g,1)
     assert g.meta["fragments"]==old_frag+1 and g.player.cells==100-L.SITES[k][6]
