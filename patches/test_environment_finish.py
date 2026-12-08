@@ -32,7 +32,8 @@ for theme in M.NATIVE:
         # The alpha mask must have open, transparent background and textured
         # pixels; reject flat rectangular opaque plates.
         assert im.get_at((0,0)).a==0
-        assert len(set(pygame.image.tobytes(im,"RGB")))>80
+        pixels=pygame.image.tobytes(im,"RGBA")
+        assert len({pixels[i:i+3] for i in range(0,len(pixels),4) if pixels[i+3]})>100
     assert M.grade(theme,M.NATIVE[theme][0][0]).get_width()<=40
 assert BI.landmark.cache_info().currsize<=24 and M.grade.cache_info().currsize<=64
 for theme in M.WATER_THEMES:

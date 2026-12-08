@@ -20,7 +20,7 @@ PROPS={
  "coves":(("stalagmite",26,152),("boulder",62,156),("moss",91,150),("fern",119,156)),
  "mines":(("beam",23,151),("beam",137,151),("cart",71,153),("ore",111,153),("chain",106,78)),
  "panta":(("vines",43,66),("roots",122,71),("bigshroom",35,153),("fern",68,155),("moss",123,155)),
- "gel":(("icespike",32,155),("icespike_c",73,59),("rock",90,154),("crystal_big",121,155)),
+ "gel":(("icespike",32,155),("rock",90,154),("crystal_big",121,155)),
  "cristall":(("crystal_big",49,153),("crystal",76,151),("crystal_big",112,153),("rock",139,156)),
  "tron":(("banner",80,87),("rubble",25,156),("grave",117,156),("lamp",45,153)),
  "fortalesa":(("banner",48,85),("banner",112,85),("barrel",30,156),("pot",130,156)),
@@ -36,10 +36,13 @@ def compose(root,theme,variant):
     atlas=Image.open(root/"terrain_detail"/f"{theme}_atlas.png").convert("RGBA")
     # Sample opaque interior rock tiles, preserving the original native pixels.
     tiles=[]
-    for y in range(0,atlas.height-31,32):
-        for x in range(0,atlas.width-31,32):
-            a=atlas.crop((x,y,x+32,y+32))
-            if a.getchannel("A").getextrema()[0]==255:tiles.append(a)
+    # Same fully interior, non-floor cells as terrain_detail.rock_frame.
+    # Excluding top tiles avoids false ledges in the background texture.
+    for variant_index in range(4):
+        i=(80*4+variant_index)*2
+        x,y=(i%36)*32,(i//36)*32
+        a=atlas.crop((x,y,x+32,y+32))
+        if a.getchannel("A").getextrema()[0]==255:tiles.append(a)
     if not tiles:raise ValueError("No opaque rock texture for "+theme)
     background=Image.open(root/"biome_depth"/f"{theme}_far.png").convert("RGB")
     tint=tuple(round(v) for v in ImageStat.Stat(background.resize((32,16))).mean)
@@ -52,7 +55,7 @@ def compose(root,theme,variant):
     mask=Image.new("L",texture.size);d=ImageDraw.Draw(mask)
     # A thin, irregular edge follows the existing rock; no drawn outline.
     d.polygon([(max(0,min(159,x+rng.choice((-2,0,2)))),max(0,min(155,y))) for x,y in shape],fill=255)
-    feather=.65 if theme in ("mines","fortalesa") else 1.3
+    feather=1.1 if theme in ("mines","fortalesa") else 2.4
     mask=ImageChops.multiply(mask,mask.filter(ImageFilter.GaussianBlur(feather)))
     # Shade texture against the actual background palette, not a generic tint.
     graded=ImageEnhance.Brightness(texture).enhance(strength)
