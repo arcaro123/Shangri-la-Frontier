@@ -19,6 +19,7 @@ targets += ["assets/art_revision/hub_archive_3_share.png","assets/art_revision/s
 targets += ["deepcells/field_bestiary.py"]
 targets += ["deepcells/environment_finish.py"]
 targets += ["assets/environment_style/"+theme+"_"+str(v)+".png" for theme in ("coves","mines","panta","gel","cristall","tron","fortalesa","cripta") for v in range(3)]
+targets += ["deepcells/exceptional_enemies.py","assets/exceptional/archer_attack.png","assets/exceptional/knight_attack.png","assets/exceptional/mage_special.png"]
 assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]

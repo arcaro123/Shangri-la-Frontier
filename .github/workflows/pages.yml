@@ -69,6 +69,7 @@ jobs:
           python patches/rare_landmarks_install.py game
           python patches/field_bestiary_install.py game
           python patches/environment_finish_install.py game
+          python patches/exceptional_enemies_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -94,6 +95,7 @@ jobs:
           python patches/redesign_weapons.py game props-preview
           python patches/art_revision_build.py game/assets
           python patches/environment_style_build.py game/assets
+          python patches/exceptional_enemies_build.py game/assets
       - uses: actions/upload-artifact@v4
         with:
           name: object-design-preview
@@ -357,6 +359,19 @@ jobs:
           path: game/m8-preview
       - name: Neteja captures M8
         run: rm -rf game/m8-preview
+      - name: Prova els enemics excepcionals N3
+        run: |
+          cp patches/test_exceptional_enemies.py game/test_exceptional_enemies.py
+          cd game
+          python test_exceptional_enemies.py
+          rm test_exceptional_enemies.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n3-preview
+          path: game/n3-preview
+      - name: Neteja captures N3
+        run: rm -rf game/n3-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py
