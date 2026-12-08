@@ -6,3 +6,5 @@ Base: M8 amb revisió aprovada i correcció de l’instal·lador. No publicar.
 - N8: unificar interfícies i controls amb jerarquia, llegibilitat, coherència i captures reals.
 - N9: il·luminació local coherent amb M8, sense tapar enemics o senyals, pressupost de cost i qualitat adaptativa.
 - N10: regressions de totes les fases, control de paquets, verificació de partides antigues i prova al navegador. No declarar finalitzat només amb compilació.
+
+N3 revisió d'aparició: la prova va detectar que els pools reals no contenen `archer`, sinó `darkelf` (subclasse d'Archer). Es converteix només una plaça excepcional seleccionada, mantenint el cos, els atributs, el recompte i l'ID original; la resta d'elfs romanen intactes. Selecció uniforme per família disponible, no per quantitat d'enemics. Sense publicar. Validació pendent.

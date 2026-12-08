@@ -12,6 +12,9 @@ SPECS={
  "mage":("Teixidor del refugi",(151,207,168),"Canalitza una única cura petita a un aliat; es pot interrompre."),
 }
 BY_CLASS={"Archer":"archer","Knight":"knight","Mage":"mage"}
+# The current biome pools use DarkElf (an Archer subclass) instead of Archer.
+# Only a selected exceptional slot is converted; ordinary elf spawns stay intact.
+SPAWN_KIND={"archer":"archer","darkelf":"archer","knight":"knight","mage":"mage"}
 def levels(seed):
     # At most two opportunities per expedition, none in the introductory level.
     return tuple(sorted(random.Random(int(seed)*977+12303).sample(range(1,7),2)))
@@ -19,7 +22,7 @@ def candidate_indices(g):
     r=g.room
     out=[]
     for i,(tag,x,y,data) in enumerate(r.spawns):
-        if tag!="E" or data.get("cls") not in SPECS or data.get("elite"):continue
+        if tag!="E" or data.get("cls") not in SPAWN_KIND or data.get("elite"):continue
         if abs(x-r.start[0])<350 and abs(y-r.start[1])<200:continue
         if any(a["x0"]-96<=x<=a["x1"]+96 and abs(y-a["floor_px"])<320 for a in r.arenas):continue
         if any(abs(x-bx)<130 and abs(y-by)<100 for bx,by in g.benches):continue
@@ -33,17 +36,38 @@ def prepare(g):
     key=str(g.level_no)
     if key not in layout:
         eligible=candidate_indices(g) if g.level_no in levels(g.seed) and not getattr(g,"_restoring",False) else []
-        layout[key]=random.Random(int(g.seed)*65537+g.level_no*7+193).choice(eligible) if eligible else None
+        rng=random.Random(int(g.seed)*65537+g.level_no*7+193)
+        # Uniform selection among represented kinds first, rather than among
+        # individual creatures. Abundant mages must not crowd out rarer kinds.
+        groups={}
+        for i in eligible:
+            kind=SPAWN_KIND[g.room.spawns[i][3]["cls"]]
+            groups.setdefault(kind,[]).append(i)
+        layout[key]=rng.choice(groups[rng.choice(sorted(groups))]) if groups else None
     idx=layout[key]
     if type(idx) is not int or not 0<=idx<len(g.room.spawns):return
     tag,x,y,data=g.room.spawns[idx]
-    if tag!="E" or data.get("cls") not in SPECS or data.get("elite"):return
-    for e in g.enemies:
-        if e.key==(g.level_no,idx) and not e.boss and not e.elite and BY_CLASS.get(type(e).__name__)==data["cls"]:
-            decorate(e,data["cls"]);break
+    if tag!="E" or data.get("cls") not in SPAWN_KIND or data.get("elite"):return
+    kind=SPAWN_KIND[data["cls"]]
+    for j,e in enumerate(g.enemies):
+        if e.key!=(g.level_no,idx) or e.boss or e.elite or getattr(e,"_asc_kind",None) is not None:continue
+        if data["cls"]=="darkelf" and type(e).__name__=="DarkElf":
+            # DarkElf inherits Archer's AI and body. Preserve the instantiated
+            # spawn's attributes (including scaling and geometry), but give it
+            # Archer's authored draw and defeat path, without rerolling stats.
+            from .entities import Archer
+            state=random.getstate()
+            try:new=Archer(x,y,e.key,size=data["size"],elite=False,lvl=data["lvl"])
+            finally:random.setstate(state)
+            corpse,corpse_strip=new.corpse,new.corpse_strip
+            new.__dict__.update(vars(e));new.corpse,new.corpse_strip=corpse,corpse_strip
+            if decorate(new,kind):g.enemies[j]=new
+        elif BY_CLASS.get(type(e).__name__)==kind:decorate(e,kind)
+        break
 
 def decorate(e,kind):
     if kind not in SPECS or e.boss or e.elite or getattr(e,"_asc_kind",None) is not None or BY_CLASS.get(type(e).__name__)!=kind:return False
+    if getattr(e,"_n3_kind",None)==kind:return True
     e._n3_kind=kind;e.name=SPECS[kind][0];e._n3_used=False;e._n3_cycle=0
     e._n3_shot=None;e._n3_target=None
     return True
@@ -105,6 +129,8 @@ def knight(e,dt,g,old):
 def pose(e,clips,role,idx):
     # The channel uses the original spell preparation frames, not a new
     # fictitious sheet; the cast never creates a hostile projectile.
+    if getattr(e,"_n3_kind",None)=="archer" and e.state=="n3_reposition":
+        n=clips["walk"];return "walk",min(n-1,int((1-max(0.,min(1.,e.st/.65)))*n))
     if getattr(e,"_n3_kind",None)=="mage" and e.state=="n3_channel":
         n=clips["attack"];return "attack",min(n//2-1,int((1-max(0.,min(1.,e.st/.95)))*(n//2)))
     return role,idx

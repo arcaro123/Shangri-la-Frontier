@@ -24,11 +24,12 @@ for seed in range(128):
         idx=ctx.expedition_state["n3_layout"][str(level)]
         if idx is not None:
             assert idx in N.candidate_indices(ctx)
-            kind=room.spawns[idx][3]["cls"];counts[kind]+=1
+            kind=N.SPAWN_KIND[room.spawns[idx][3]["cls"]];counts[kind]+=1
             selected.setdefault(kind,(seed,level))
             N.prepare(ctx);assert ctx.expedition_state["n3_layout"][str(level)]==idx
 assert random.getstate()==rng
 assert all(counts.values()),counts
+assert max(counts.values())<.78*sum(counts.values()),counts
 for kind,cls in (("archer",E.Archer),("knight",E.Knight),("mage",E.Mage)):
     # Verify all derived frames preserve alpha, geometry and actual scale.
     for role,n in PX.INDEX[kind].items():
@@ -52,6 +53,7 @@ for kind,(seed,level) in selected.items():
     assert e is not None,(kind,level)
     original=e.key;idx=g.expedition_state["n3_layout"][str(level)]
     assert original==(level,idx)
+    if kind=="archer":assert type(e) is E.Archer and g.room.spawns[idx][3]["cls"] in ("darkelf","archer")
     g.player.x=e.cx-100-g.player.w/2;g.player.y=e.y+e.h-g.player.h
     g.fade=0.;g.iris=None;g.room_title_t=0.;g.update_camera(0,snap=True)
     g.draw();pygame.image.save(g.screen,str(out/(kind+"-world.png")))
