@@ -123,10 +123,10 @@ def draw_card(g,wid):
     active=unlocked(g.meta,wid)
     box=pygame.Rect(18,325,226,164)
     edge=(91,165,148) if active else (112,102,90)
-    pygame.draw.rect(s,(22,25,35),box,border_radius=5)
-    pygame.draw.rect(s,edge,box,1,border_radius=5)
+    from . import interface_theme as UI
+    s.blit(UI.panel(box.w,box.h,(22,25,35),edge),box.topleft)
     def line(value,y,color):
-        im=g.f_small.render(value,True,color);s.blit(im,(box.centerx-im.get_width()//2,y))
+        im=g.f_small.render(UI.fit(value,g.f_small,box.w-16),True,color);s.blit(im,(box.centerx-im.get_width()//2,y))
     line("TÈCNICA DE MESTRATGE",333,(211,185,125))
     line(title,354,(229,224,205))
     xp=max(0,min(XP,g.meta.get("mastery",{}).get(wid,0)))

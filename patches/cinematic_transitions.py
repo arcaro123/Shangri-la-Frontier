@@ -5,7 +5,7 @@ endings remain untouched. No new progression, rewards or save format.
 import math
 from functools import lru_cache
 import pygame
-from .settings import W,H,ZOOM
+from .settings import W,H
 from . import sprites as SPR,chronicle,longquest,rare_landmarks as L
 from . import guardian_challenges as C
 
@@ -67,7 +67,8 @@ def banner(g,title,sub,remain,duration,accent=GOLD):
     width=min(448,W-100);y=99;height=56
     im=panel(width,height,accent).copy();im.set_alpha(a)
     g.screen.blit(im,((W-width)//2,y))
-    top=line(g,title,g.f_mid,PAPER,y+5,width-30,a)
+    from .bestiary import font
+    top=line(g,title,font(32),PAPER,y+5,width-30,a)
     bottom=line(g,sub,g.f_small,accent,y+31,width-30,a)
     return top,bottom
 
@@ -112,6 +113,7 @@ def capture(g):
     real=g.screen
     try:
         g.screen=g.world
+        SPR._web_low_detail=getattr(g,"_web_low_detail",False)
         SPR.set_light_target(g.world)
         g.draw_world(tuple(map(int,g.cam)))
         return pygame.transform.scale(g.world,(W,H))

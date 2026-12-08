@@ -72,6 +72,7 @@ jobs:
           python patches/exceptional_enemies_install.py game
           python patches/guardian_challenges_install.py game
           python patches/cinematic_transitions_install.py game
+          python patches/interface_theme_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -400,6 +401,19 @@ jobs:
           path: game/n7-preview
       - name: Neteja captures N7
         run: rm -rf game/n7-preview
+      - name: Prova la interfície unificada N8
+        run: |
+          cp patches/test_interface_theme.py game/test_interface_theme.py
+          cd game
+          python test_interface_theme.py
+          rm test_interface_theme.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: n8-preview
+          path: game/n8-preview
+      - name: Neteja captures N8
+        run: rm -rf game/n8-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py

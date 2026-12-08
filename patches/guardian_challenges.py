@@ -118,6 +118,7 @@ def menu_update(g):
     elif not inp.pressed("m_ok"):return
     if unlocked(g,rows[g._n4_select][0]):start(g,g._n4_select)
 def draw(g):
+    from . import interface_theme as UI
     r=B.Native(g.screen);rows=roster();gold=(222,195,139);pale=(223,226,228);muted=(153,165,175);panel=(24,32,43);line=(75,84,95)
     r.rect((0,0,960,540),(16,22,31))
     r.text(TITLE,28,21,32,gold)
@@ -129,12 +130,12 @@ def draw(g):
         r.rect((28,y,364,40),(63,55,43) if i==g._n4_select else panel,gold if i==g._n4_select else line)
         if seen:r.portrait(src,(35,y+3,44,34))
         else:r.text("?",56,y+8,23,muted,align="center")
-        r.text(title if seen else "Guardià desconegut",90,y+11,21,pale if seen else muted)
+        UI.text(r,title if seen else "Guardià desconegut",90,y+11,21,pale if seen else muted,290)
     key,title,src,level,kind=rows[g._n4_select];seen=unlocked(g,key)
     r.rect((411,108,521,389),panel,line)
     if seen:
         r.portrait(src,(442,127,162,165))
-        r.text(title,619,133,26,gold)
+        UI.text(r,title,619,133,26,gold,298)
         row=info(g.meta,key)
         r.text("MILLOR TEMPS",619,177,17,muted)
         r.text(fmt(row["best_ms"]),619,198,38,pale)
