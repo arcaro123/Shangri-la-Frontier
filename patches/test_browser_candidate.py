@@ -43,7 +43,15 @@ try:
         canvas=page.locator("canvas#canvas,canvas.emscripten").first
         canvas.screenshot(path=str(out/"desktop-menu.png"))
         # The Pygbag canvas must remain within the viewport, with correct ratio.
+        cdp=context.new_cdp_session(page)
         def geometry(w,h):
+            # The first click may activate the game's fullscreen mode.
+            # Restore the window before resizing; verify the actual canvas,
+            # rather than ignoring the mobile layout check.
+            page.evaluate("async () => { if(document.fullscreenElement) await document.exitFullscreen(); }")
+            win=cdp.send("Browser.getWindowForTarget")["windowId"]
+            cdp.send("Browser.setWindowBounds",{"windowId":win,"bounds":{"windowState":"normal"}})
+            page.wait_for_timeout(150)
             page.set_viewport_size({"width":w,"height":h})
             page.wait_for_timeout(500)
             box=canvas.bounding_box()
