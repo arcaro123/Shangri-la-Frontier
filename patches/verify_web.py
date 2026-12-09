@@ -24,6 +24,7 @@ targets += ["deepcells/guardian_challenges.py"]
 targets += ["deepcells/cinematic_transitions.py"]
 targets += ["deepcells/interface_theme.py"]
 targets += ["deepcells/environment_lighting.py"]
+targets += ["deepcells/full_enemy_animation.py"]
 assert (web/"loading-menu.png").is_file() and "dc-loading-bridge" in (web/"index.html").read_text(encoding="utf-8")
 targets += [str(p.relative_to(game)) for p in (game/"assets/pixel/ascension").glob("*.png")]
 targets += [str(p.relative_to(game)) for p in (game/"assets").glob("door_*.png")]
