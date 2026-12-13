@@ -5,7 +5,7 @@ root=Path(sys.argv[1])/"deepcells"
 shutil.copyfile(Path(__file__).with_name("full_enemy_animation.py"),root/"full_enemy_animation.py")
 p=root/"minibosses.py";s=p.read_text(encoding="utf-8")
 tree=ast.parse(s);lines=s.splitlines(keepends=True)
-names={"CapitaBoss","GolemBoss","SpiderQueen","BlackKnight","ArchMage"}
+names={"CapitaBoss","GolemBoss","SpiderQueen","BlackKnight","ArchMage","GhostBoss"}
 methods=[]
 for cl in tree.body:
     if isinstance(cl,ast.ClassDef) and cl.name in names:

@@ -76,6 +76,7 @@ jobs:
           python patches/environment_lighting_install.py game
           python patches/final_polish_install.py game
           python patches/full_enemy_animation_install.py game
+          python patches/approved_enemy_roster_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -456,6 +457,19 @@ jobs:
           path: game/animation-review
       - name: Neteja captures de la revisió
         run: rm -rf game/animation-review
+      - name: Comprova el catàleg d'enemics aprovats
+        run: |
+          cp patches/test_approved_enemy_roster.py game/test_approved_enemy_roster.py
+          cd game
+          python test_approved_enemy_roster.py
+          rm test_approved_enemy_roster.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: approved-roster-preview
+          path: game/approved-roster-preview
+      - name: Neteja captures del catàleg
+        run: rm -rf game/approved-roster-preview
       - name: Prova les pantalles finals i configuració
         run: |
           cp patches/test_release_polish.py game/test_release_polish.py

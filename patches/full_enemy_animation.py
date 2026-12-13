@@ -6,12 +6,12 @@ from functools import lru_cache
 import pygame
 from . import sprites as SPR,pixel_enemies as PX,enemy_animation_upgrade as AU
 BOSS_SHEETS={"CapitaBoss":"ogre","GolemBoss":"golem","SpiderQueen":"spider",
-             "BlackKnight":"knight","ArchMage":"mage"}
+             "BlackKnight":"knight","ArchMage":"mage","GhostBoss":"mage"}
 # Guardians keep distinct material colors rather than appearing as enlarged
 # ordinary creatures. Alpha, frame anchor and dimensions stay identical.
 MATERIAL={"CapitaBoss":(244,220,192),"GolemBoss":(206,190,239),
           "SpiderQueen":(211,238,181),"BlackKnight":(140,145,163),
-          "ArchMage":(225,200,255)}
+          "ArchMage":(225,200,255),"GhostBoss":(176,216,255)}
 def clamp(q):return max(0.,min(.999999,q))
 def index(n,q):return min(n-1,int(clamp(q)*n))
 def pulse(e):
@@ -76,6 +76,8 @@ def draw_boss(e,s,cam):
     kind=type(e).__name__;name=BOSS_SHEETS[kind]
     role,idx=boss_pose(e,name)
     draw_pose(kind,name,role,idx,e.face,e.cx,e.y+e.h+1,e.h,s,cam,getattr(e,"alpha",255))
+    if kind=="GhostBoss":
+        SPR.glow(s,e.cx-cam[0],e.cy-cam[1],(120,160,255),80,.24*getattr(e,"alpha",255)/255)
     if kind=="ArchMage" and e.tele>0:
         SPR.glow(s,e.cx-cam[0]+e.face*26,e.y-cam[1]+6,(190,120,255),60,.55)
     if e.state=="dizzy":
