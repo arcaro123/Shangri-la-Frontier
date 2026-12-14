@@ -65,7 +65,7 @@ def snapshot(s):
     return Image.frombytes("RGB",s.get_size(),pygame.image.tobytes(s,"RGB"))
 for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider","Slime","Skeleton"):
     e=getattr(E,cls)(480,310,("vortex",cls));name=PX.SPECIES[cls]
-    e.state="idle";e.vx=85;e.vy=0;e.on_ground=True;e.flash=0.;e._pixel_hurt_until=0.
+    e.state="idle";e.vx=85;e.vy=0;e.face=1;e.on_ground=True;e.flash=0.;e._pixel_hurt_until=0.
     surf=pygame.Surface((960,230));surf.fill((22,28,40))
     n=PX.INDEX[name]["walk"];seen=set();preview=[]
     for i in range(8):
@@ -92,6 +92,26 @@ for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider",
         preview.append(snapshot(frame))
     assert len({im.tobytes() for im in preview})>1,(cls,"attack")
     gif(cls+"-attack-atlas",preview)
+    # Reversed walk and airborne hover have dedicated timing checks.
+    if not e.flying:
+        e._full_walk=.25;e.face=1;e.vx=-85
+        assert AU.sample(e,name,clips)==('walk',V.cycle(clips['walk'],-.25)),cls
+    if name=="bat":
+        e.state="idle";e.vx=e.vy=0.;e.on_ground=False
+        e._vortex_flight_phase=.25
+        assert AU.sample(e,name,clips)==('walk',V.cycle(clips['walk'],.25))
+        e._vortex_flight_phase=.65
+        assert AU.sample(e,name,clips)==('walk',V.cycle(clips['walk'],.65))
+        e.state="windup";e.st=.5
+        assert AU.sample(e,name,clips)[0]=='attack'
+    # All normal enemies use their real defeat object and complete atlas.
+    d=PX.PixelDeath(e,name);preview=[]
+    duration=clips['death']/PX.FPS['death']
+    for i in range(clips['death']+1):
+        d.t=min(duration,i/PX.FPS['death'])
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        d.draw(frame,(0,0));preview.append(snapshot(frame))
+    gif(cls+"-defeat",preview,round(1000/PX.FPS['death']))
 # Verify the existing authored attack clips are still selected and render.
 p=g.player;p.on_ground=True;p.stun=0;p.roll_t=0;p.hurt_anim_t=0;p.heal_t=0
 for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):

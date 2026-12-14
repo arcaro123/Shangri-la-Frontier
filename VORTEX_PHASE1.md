@@ -27,3 +27,8 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 - El cicle de carrera utilitza els deu fotogrames de desplaçament; les poses de frenada i repòs es reserven a les transicions.
 - Canvi de direcció i parada temporitzats independentment de la física. Es mantenen les prioritats de salt, esquiva, aterratge i atac.
 - Proves dels índexs de carrera i les transicions, amb GIF generat pel motor. Reutilitza les poses originals; no són nous dibuixos.
+
+## Revisió dels deu enemics
+- Els ratpenats continuen el moviment d'ales quan queden suspesos, amb prioritats intactes per a les altres accions.
+- Quan un enemic retrocedeix mantenint la mirada en el jugador, el cicle de passos es reprodueix a la inversa.
+- S'exporta també la seqüència de derrota de cadascun dels deu enemics amb el renderitzador real, per revisar els fotogrames existents.

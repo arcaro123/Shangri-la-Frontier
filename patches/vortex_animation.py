@@ -118,15 +118,27 @@ def cycle(n,q):
     if n<=3:return min(n-1,int(q*n))
     return 1+min(n-3,int(q*(n-2)))
 
+NORMAL_SHEETS=frozenset(("archer","knight","golem","mage","minotaur","ogre","skeleton","spider","bat","slime"))
 def enemy_sample(native,e,name,clips):
     role,idx=native(e,name,clips)
-    if role=="walk" and name in ("archer","knight","golem","mage","minotaur","ogre","skeleton","spider","bat","slime"):
+    if name not in NORMAL_SHEETS or getattr(e,'boss',False):return role,idx
+    # Hovering bats must still flap their wings. Only override true
+    # locomotion, never an anticipation, special, hurt or defeat pose.
+    phase=getattr(e,'_vortex_flight_phase',None)
+    if (name=='bat' and e.flying and role=='idle' and phase is not None
+            and e.state in ('idle','walk','chase','return','drift','patrol')
+            and getattr(e,'stun',0)<=0 and not e.dead):
+        return 'walk',cycle(clips['walk'],phase)
+    if role=="walk":
         if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and (getattr(e,'hit_wall',0) or abs(e.vx)<8):
             return "idle",int(e.t*7)%clips["idle"]
         if e.flying or math.hypot(e.vx,0)>6:
             q=getattr(e,"_vortex_flight_phase",None) if e.flying else None
             if q is None:q=getattr(e,"_full_walk",None)
             if q is not None:
+                # During intentional retreat, keep the threat-facing pose
+                # but reverse the cadence rather than moonwalking forward.
+                if not e.flying and e.vx*e.face<0:q=-q
                 return role,cycle(clips[role],q)
     return role,idx
 
