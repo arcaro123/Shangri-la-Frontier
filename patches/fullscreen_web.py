@@ -75,7 +75,7 @@ loader=r"""<link rel="preload" as="image" href="loading-menu.png">
   function mount(){
     if(el||done||!document.body)return;
     el=document.createElement('div');el.id='dc-loading';el.setAttribute('role','status');
-    el.innerHTML='<div class="dc-panel"><div class="dc-emblem" aria-hidden="true">◆</div><h1>Shangri-la <span>Frontier</span></h1><p class="dc-label"></p><div class="dc-track" data-busy role="progressbar" aria-label="Carregant el joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div><p class="dc-hint">Carregant el joc…</p></div>';
+    el.innerHTML='<div class="dc-panel"><div class="dc-emblem" aria-hidden="true">◆</div><h1><span>VORTEX</span></h1><p class="dc-label"></p><div class="dc-track" data-busy role="progressbar" aria-label="Carregant el joc" aria-valuemin="0" aria-valuemax="100"><div class="dc-fill"></div></div><p class="dc-hint">Carregant el joc…</p></div>';
     document.body.appendChild(el);refresh();
     setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='Si el navegador ho demana, fes clic per iniciar.';},12000);
     setTimeout(function(){if(!done&&el)el.querySelector('.dc-hint').textContent='La càrrega està tardant. Si no avança, recarrega la pàgina.';},75000);
@@ -87,4 +87,11 @@ s=p.read_text(encoding="utf-8")
 if 'id="dc-loading-style"' not in s:
     assert "</head>" in s
     p.write_text(s.replace("</head>",loader+"\n</head>",1),encoding="utf-8")
-print("Shangri-la Fontier: original menu art and browser bootstrap overlay installed.")
+print("VORTEX: original menu art and browser bootstrap overlay installed.")
+
+# Branding of the generated browser tab, preserving all internal loader IDs.
+import re
+s=p.read_text(encoding="utf-8")
+s,n=re.subn(r"<title[^>]*>.*?</title>", "<title>VORTEX</title>",s,count=1,flags=re.I|re.S)
+if not n:s=s.replace("</head>","<title>VORTEX</title></head>",1)
+p.write_text(s,encoding="utf-8")

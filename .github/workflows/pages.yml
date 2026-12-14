@@ -77,6 +77,7 @@ jobs:
           python patches/final_polish_install.py game
           python patches/full_enemy_animation_install.py game
           python patches/approved_enemy_roster_install.py game
+          python patches/vortex_phase1_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
