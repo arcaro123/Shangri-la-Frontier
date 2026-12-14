@@ -16,10 +16,24 @@ def rep(s, a, b):
 p = root / "game.py"
 s = p.read_text(encoding="utf-8")
 s = rep(s, "        CF.input_scope(self)", "        CF.input_scope(self)\n        VF.cancel_if_inactive(self)")
-s = rep(s, "        CF.consume(self)", "        CF.consume(self)\n        VF.before(self)")
-s += "\n\nfrom . import vortex_motion as VF\nGame.update_play = VF.wrap(Game.update_play)\n"
+s += "\nfrom . import vortex_motion as VF\n"
 ast.parse(s)
 p.write_text(s, encoding="utf-8")
+p=root/"entities.py"
+s=p.read_text(encoding="utf-8")
+tree=ast.parse(s)
+cl=next(n for n in tree.body if isinstance(n,ast.ClassDef) and n.name=="Player")
+node=next(n for n in cl.body if isinstance(n,ast.FunctionDef) and n.name=="update")
+lines=s.splitlines(keepends=True)
+m="".join(lines[node.lineno-1:node.end_lineno])
+m=rep(m,"self.jbuf = 0.12","self.jbuf = VMOTION.JUMP_BUFFER")
+m=rep(m,"self.coyote = 0.1","self.coyote = VMOTION.COYOTE")
+m=rep(m,"acc = 3200 if self.on_ground else 2200","acc = VMOTION.acceleration(self.on_ground,dirx)")
+m=rep(m,'        if (inp.pressed("dash") and (self.on_ground or self.air_roll)', '        dash_requested=VMOTION.dash_tick(self,inp,room,dt)\n        if (dash_requested and (self.on_ground or self.air_roll)')
+m=rep(m,"            self.roll_t = 0.34","            VMOTION.take_dash(self)\n            self.roll_t = 0.34")
+s="".join(lines[:node.lineno-1])+m+"".join(lines[node.end_lineno:])
+s+="\nfrom . import vortex_motion as VMOTION\nPlayer.update_attack=VMOTION.attack_substeps(Player.update_attack)\n"
+ast.parse(s);p.write_text(s,encoding="utf-8")
 # Only human-facing exact brand literals in the UI. Never rename modules,
 # files, persistence identifiers, URL paths, asset paths or save keys.
 old = re.compile(r"^(?:shangri[- ]la frontier|deep cells)$", re.I)
@@ -44,4 +58,4 @@ for p in root.glob("*.py"):
         p.write_text(s, encoding="utf-8")
         changed.append((p.name, count))
 print("VORTEX phase one: display brand literals", changed)
-print("VORTEX phase one: single-use landing buffer installed.")
+print("VORTEX: native jump, acceleration, dash buffer and bounded attack updates installed.")

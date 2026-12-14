@@ -9,11 +9,11 @@ from deepcells import vortex_animation as V, entities as E, pixel_enemies as PX,
 from deepcells import player_attack_art as A
 from deepcells.weapons import WEAPONS
 p=NS(on_ground=True,vx=150,dead=False,atk=None,anim=3.,x=10.)
-V.advance_player(p,0.,False);assert p._vortex_stride_clock==3.
-p.x=25.;V.advance_player(p,10.,True);assert abs(p._vortex_stride_clock-3.1)<1e-8
+V.advance_player(p,0.,False);assert p._vortex_stride_clock==0.
+p.x=35.;V.advance_player(p,10.,True);assert abs(p._vortex_stride_clock-.1)<1e-8
 def native(p,*args):return p.anim
-assert abs(V.draw_player(native,p,None,None,0,False)-3.1)<1e-8 and p.anim==3.
-p.on_ground=False;V.advance_player(p,25.,True);assert p._vortex_stride_clock is None
+assert abs(V.draw_player(native,p,None,None,0,False)-.1)<1e-8 and p.anim==3.
+p.on_ground=False;V.advance_player(p,35.,True);assert p._vortex_stride_clock is None
 for n in (1,2,3,6,12):
     ids=[V.cycle(n,i/100) for i in range(100)]
     assert min(ids)>=0 and max(ids)<n

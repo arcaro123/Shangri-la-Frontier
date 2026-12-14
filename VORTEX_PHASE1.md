@@ -11,3 +11,6 @@
 - Fase 2: rellotge de locomoció del protagonista per distància real; conserva l'atles i la selecció original dels altres estats. No són fotogrames nous.
 - Fase 3: cicles dels deu enemics per distància recorreguda i exclusió de poses neutres dels extrems en atles llargs. No es canvien patrons, sprites o col·lisions.
 - Proves específiques i captures dels fotogrames originals mitjançant el renderer. Auditoria separada del controlador base comprimit i inventari dels atles. Encara pendent de coyote time, acceleració, cancel·lacions i nous fotogrames dibuixats.
+
+## Auditoria del controlador original i tercera iteració
+L'auditoria 49376631175 confirma el buffer de salt natiu (120 ms), coyote (100 ms), doble salt, atac i esquiva originals. Es reemplaça el buffer extern anterior per ajustar directament el controlador: 150 ms de salt, 110 ms de coyote, acceleració 3800/2600 i frenada a terra 4400, preservant gel i pantà. Esquiva amb buffer de 100 ms i consum únic, sense canviar invulnerabilitat ni recàrrega. Atacs amb passos màxims de 1/120 s per no saltar finestres actives. Carrera sincronitzada a la velocitat base real de 250 px/s. No s'han dibuixat atles nous. Validació del motor pendent.
