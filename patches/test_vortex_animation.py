@@ -4,6 +4,7 @@ os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 import pygame
 from PIL import Image
 from pathlib import Path
+import shutil
 from types import SimpleNamespace as NS
 from deepcells.game import Game
 from deepcells import vortex_animation as V, entities as E, pixel_enemies as PX, enemy_animation_upgrade as AU
@@ -30,6 +31,10 @@ pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 g=Game();pygame.display.set_mode=old
 g.load_level(0);g.mode="play";g.fade=0.;g.iris=None
 out=Path("vortex-block-preview");out.mkdir(exist_ok=True)
+# Preserve original native-resolution source sheets for the art pass.
+source=out/"native-player-sheets";source.mkdir(exist_ok=True)
+for path in Path("assets/pixel").glob("player_*.png"):
+    shutil.copyfile(path,source/path.name)
 def gif(name,frames,duration=70):
     assert len(frames)>1
     frames[0].save(out/(name+".gif"),save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
@@ -104,7 +109,27 @@ for i,t in enumerate((.18,.12,.06,.01)):
     E.draw_pixel_player(p,surf,(p.cx-65-i*150,p.y+p.h-150),p.y+p.h+1,False)
 assert landing[0]>landing[-1],landing
 pygame.image.save(surf,str(out/"player-landing.png"))
-p.land_t=0;g.update_camera(0,snap=True);g.draw()
+p.land_t=0;p.jump_t=0;p._vortex_wall_idle=False
+# Inspect all original motion states as real engine-rendered loops.
+for motion in ("idle","run","jump","roll"):
+    frames=[];selected=set();p.atk=None;p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
+    for i in range(24):
+        q=i/23
+        if motion=="idle":p.anim=q*1.25
+        elif motion=="run":p.vx=180.;p.anim=q*1.0;p._vortex_stride_clock=p.anim
+        elif motion=="jump":
+            p.on_ground=False;p.vy=-680+q*1400;p.jump_t=max(0.,.16-q*.8)
+        else:p.roll_t=max(.001,.34*(1-q))
+        role,idx=player_pose(p,PX.INDEX["player"]);assert role==motion,(motion,role,idx)
+        selected.add(idx)
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
+        V.draw_player(E.draw_pixel_player,p,frame,(p.cx-180,p.y+p.h-200),p.y+p.h+1,False)
+        frames.append(snapshot(frame))
+    assert len(selected)>1 and len({im.tobytes() for im in frames})>1,motion
+    gif("player-"+motion,frames,42 if motion in ("jump","roll") else 55)
+p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
+g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))
 pygame.quit()
 print("VORTEX authored walk cycle and attack renderer regression passed.")

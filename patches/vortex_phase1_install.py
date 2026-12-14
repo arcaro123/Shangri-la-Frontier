@@ -34,7 +34,7 @@ m=rep(m,'        if inp.pressed("jump"):\n            self.jbuf = VMOTION.JUMP_B
 m=rep(m,"            self.roll_t = 0.34","            self.jbuf = 0.\n            self.roll_t = 0.34")
 m=rep(m,'        if (inp.pressed("dash") and (self.on_ground or self.air_roll)', '        dash_requested=VMOTION.dash_tick(self,inp,room,dt)\n        if (dash_requested and (self.on_ground or self.air_roll)')
 m=rep(m,"            self.roll_t = 0.34","            VMOTION.take_dash(self)\n            self.roll_t = 0.34")
-m=rep(m,'            slot = 0 if inp.held("attack") else (1 if inp.held("attack2") else None)\n            if slot is None and self.abuf > 0:\n                slot = self.abuf_slot','            slot = VMOTION.attack_slot(self,inp)')
+m=rep(m,'            slot = self.abuf_slot if self.abuf>0 else (0 if inp.held("attack") else (1 if inp.held("attack2") else None))','            slot = VMOTION.attack_slot(self,inp)')
 s="".join(lines[:node.lineno-1])+m+"".join(lines[node.end_lineno:])
 s+="\nfrom . import vortex_motion as VMOTION\nPlayer.update_attack=VMOTION.attack_substeps(Player.update_attack)\n"
 ast.parse(s);p.write_text(s,encoding="utf-8")

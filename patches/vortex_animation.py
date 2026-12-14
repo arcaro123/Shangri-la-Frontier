@@ -82,7 +82,7 @@ def enemy_sample(native,e,name,clips):
     if role=="walk" and name in ("archer","knight","golem","mage","minotaur","ogre","skeleton","spider","bat","slime"):
         if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and (getattr(e,'hit_wall',0) or abs(e.vx)<8):
             return "idle",int(e.t*7)%clips["idle"]
-        if math.hypot(e.vx,e.vy if e.flying else 0)>6:
+        if e.flying or math.hypot(e.vx,0)>6:
             q=getattr(e,"_vortex_flight_phase",None) if e.flying else None
             if q is None:q=getattr(e,"_full_walk",None)
             if q is not None:
