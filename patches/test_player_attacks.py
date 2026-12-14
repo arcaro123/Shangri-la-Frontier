@@ -12,6 +12,12 @@ assert WEAPONS['bacul_foc']['name']=='Esfera de Foc'
 assert WEAPONS['bacul_foc']['startup']>=1.6
 assert WEAPONS['bacul_foc']['ammo'][0]==1
 assert len(WEAPONS)==19
+assert A.clip_name('espasa')=='espasa' and A.clip_name('katana')=='katana'
+if A.strip('petita') is not None:
+    assert A.strip('espasa') is not None and A.strip('katana') is not None
+    for i in (1,2,4,6,9,10):
+        keys=[pygame.image.tobytes(A.strip(name)[i],'RGBA') for name in ('petita','espasa','katana')]
+        assert len(set(keys))==3,(i,'distinct weapon drawings')
 old=pygame.display.set_mode
 pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 g=Game();pygame.display.set_mode=old

@@ -17,6 +17,7 @@ def role(wid):
 
 def clip_name(wid):
     r=role(wid)
+    if wid in ('espasa','katana'):return wid
     if r=='magia':return {'bacul_gel':'magia_gel','bacul_veri':'magia_veri'}.get(wid,'magia')
     return r
 

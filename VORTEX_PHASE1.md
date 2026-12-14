@@ -36,3 +36,7 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 ## Animació de repòs
 - Dos fotogrames amb parpelles repintades a resolució nativa, mantenint el mateix personatge i paleta. El parpelleig té temporització pròpia i no es repeteix a cada cicle de respiració.
 - Validació de les zones de píxels i de la selecció temporal; revisió visual pendent.
+
+## Diferenciació visual d'armes
+- Daga: atles original. Espasa i katana: geometries de fulla repintades a resolució nativa i alineades amb la mà de cada postura.
+- Les poses corporals originals es conserven, i el motor tria l'atles corresponent a l'arma equipada. Es generen mostres de les tres seqüències d'atac i proves de píxels diferents. No implica una nova animació corporal per arma.

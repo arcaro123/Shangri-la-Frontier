@@ -129,7 +129,7 @@ for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider",
     gif(cls+"-defeat",preview,round(1000/PX.FPS['death']))
 # Verify the existing authored attack clips are still selected and render.
 p=g.player;p.on_ground=True;p.stun=0;p.roll_t=0;p.hurt_anim_t=0;p.heal_t=0
-for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
+for wid in ("llanca","daga","espasa","katana","escut","bacul_gel","bacul_foc"):
     w=dict(WEAPONS[wid],wid=wid,arts=())
     p.weapons=[wid,"espasa"];p.cur=0
     surf=pygame.Surface((900,210),pygame.SRCALPHA)
@@ -150,6 +150,21 @@ for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
         E.Player.draw(p,frame,(p.cx-180,p.y+p.h-200),g)
         preview.append(snapshot(frame))
     gif(wid+"-attack",preview,max(20,round(total/count*1000)))
+# The complete three-hit authored sequence for each of the three weapons,
+# including preparation, contact and recovery. No synthetic transforms.
+for wid in ("daga","espasa","katana"):
+    w=dict(WEAPONS[wid],wid=wid,arts=())
+    p.weapons=[wid,"espasa"];p.cur=0
+    frames=[]
+    for combo in range(3):
+        p.atk=dict(w=w,id=wid,t=0.,last=False,dir="side",slot=0,combo=combo,hit=set(),fired=False)
+        total=w["startup"]+w["active"]+w["recovery"]
+        for i in range(12):
+            p.atk["t"]=total*i/12
+            frame=pygame.Surface((360,230));frame.fill((22,28,40))
+            E.Player.draw(p,frame,(p.cx-180,p.y+p.h-200),g)
+            frames.append(snapshot(frame))
+    gif(wid+"-three-poses",frames,50)
 p.atk=None;p.vx=0;p.on_ground=True;p.roll_t=0;p.hurt_anim_t=0;p.stun=0;p.heal_t=0;p.throw_t=0
 p._vortex_land_duration=.18
 p.vx=180;p.land_t=.18
