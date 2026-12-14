@@ -17,3 +17,8 @@ L'auditoria 49376631175 confirma el buffer de salt natiu (120 ms), coyote (100 m
 
 ## Quarta iteració
 La validació 49376630701 va superar la suite completa; 49377094437 va passar les regressions anteriors però fallar a la prova nova perquè Room.id era text. Es tracta explícitament aquest cas sense modificar els biomes numèrics. S'afegeixen proves reals de salt en aterrar i esquiva amb recàrrega pendent. El salt no es conserva en baixar plataformes ni iniciar una esquiva. La recuperació d'aterratge utilitza tres poses originals en comptes d'una. Els enemics actualitzen l'estat d'animació també fora de pantalla i no caminen contra el mur quan no es mouen. S'afegeix una validació curta sense publicació; encara no hi ha atles nous.
+
+## Caiguda ofensiva (prototip de fase 1)
+- A l'aire: mantenir avall i prémer l'atac primari activa la caiguda. Conserva el descens normal per plataformes quan només es manté avall.
+- Efecte únic en aterrar sobre una superfície, recuperació breu i cancel·lació per esquiva, dany o canvi de sala. No concedeix invulnerabilitat ni salts nous.
+- Proves de col·lisió i consum de l'acció; animació de descens amb l'última postura del nou atles. Encara pendent de validació i de revisió artística.

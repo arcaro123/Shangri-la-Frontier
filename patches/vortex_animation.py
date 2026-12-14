@@ -60,6 +60,11 @@ def draw_player(native,p,s,cam,bottom,blink):
     finally:
         p.anim=old
 
+def slam_pose(p,clips):
+    if getattr(p,'_vortex_slam',False) and not p.on_ground:
+        return 'jump',min(clips['jump']-1,12)
+    return None
+
 def landing_pose(p,clips):
     remaining=max(0.,getattr(p,'land_t',0.))
     duration=max(.10,getattr(p,'_vortex_land_duration',.18))

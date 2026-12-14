@@ -18,6 +18,7 @@ def clear(p):
     p._vortex_dash=0.
     p.jbuf=0.
     p.abuf=0.
+    cancel_slam(p)
 
 def cancel_if_inactive(g):
     p=g.player
@@ -43,6 +44,45 @@ def take_dash(p):
     # the dodge can still be buffered by the native controller.
     p.abuf=0.
     p.lunge_t=0.
+    cancel_slam(p)
+
+SLAM_RECOVERY=.16
+SLAM_RADIUS=66
+SLAM_DAMAGE=18.
+
+def cancel_slam(p):
+    p._vortex_slam=False
+    p._vortex_slam_recovery=0.
+
+def slam_active(p):return getattr(p,'_vortex_slam',False)
+
+def slam_blocking(p):return slam_active(p) or getattr(p,'_vortex_slam_recovery',0.)>0
+
+def slam_tick(p,inp,room,dt):
+    if getattr(p,'_vortex_slam_room',None) is not room:
+        cancel_slam(p);p._vortex_slam_room=room
+    p._vortex_slam_recovery=max(0.,getattr(p,'_vortex_slam_recovery',0.)-dt)
+    if p.dead or p.stun>0 or getattr(p,'hurt_anim_t',0)>0 or p.roll_t>0:
+        cancel_slam(p);return
+    if (not p.on_ground and not slam_blocking(p) and p.atk is None
+            and not inp.pressed('dash') and inp.held('down') and inp.pressed('attack')):
+        p._vortex_slam=True
+        p.jbuf=p.abuf=p.coyote=p.lunge_t=0.
+
+def slam_velocity(p,max_fall):
+    if slam_active(p):
+        p.vx=0.
+        p.vy=max_fall
+
+def slam_land(p,g):
+    if not slam_active(p):return False
+    p._vortex_slam=False
+    p._vortex_slam_recovery=SLAM_RECOVERY
+    # One area effect on confirmed ground contact, never on a timer or draw.
+    g.explode(p.cx,p.y+p.h-5,SLAM_RADIUS,SLAM_DAMAGE*max(.5,min(2.,p.dmg_mult)),('explosion',),color=(137,197,225),wid=None)
+    g.add_shake(8)
+    g.burst(p.cx,p.y+p.h-2,(174,210,231),12,145,2,-45,.26)
+    return True
 
 def attack_slot(p,inp):
     # The most recent intentional weapon input beats a held previous weapon.

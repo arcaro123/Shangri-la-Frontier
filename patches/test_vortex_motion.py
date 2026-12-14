@@ -74,6 +74,33 @@ assert p.stats["rolls"]==before
 for _ in range(5):p.update(1/60,g.inp,g)
 assert p.stats["rolls"]==before+1 and p._vortex_dash==0
 assert V.biome_room(NS(id=2)) and not V.biome_room(r)
+# Real collision simulation of a downward attack, including a single
+# effect after contacting solid ground and no extra attack/ammunition use.
+from unittest.mock import patch
+p.x=300;p.y=9*TILE-p.h-110;p.on_ground=False;p.vx=80;p.vy=30
+p.atk=None;p.roll_t=0.;p.roll_cd=0.;p.stun=0.;p.hurt_anim_t=0.
+p.jbuf=p.abuf=p.coyote=0.;p._vortex_slam_room=r
+g.inp.pressed_set.clear();g.inp.pressed_set.add("attack")
+hits=[]
+def effect(*args,**kwargs):hits.append((args,kwargs))
+with patch.object(g.inp,"held",side_effect=lambda key:key=="down"),patch.object(g,"explode",side_effect=effect):
+    p.update(1/60,g.inp,g)
+    assert V.slam_active(p) and p.atk is None and p.vy>0
+    assert not hits
+    g.inp.pressed_set.clear()
+    for _ in range(45):
+        p.update(1/60,g.inp,g)
+        if p.on_ground:break
+    assert p.on_ground and not V.slam_active(p) and len(hits)==1
+    assert hits[0][0][2]==V.SLAM_RADIUS
+    for _ in range(15):p.update(1/60,g.inp,g)
+    assert len(hits)==1
+    # Grounded down + primary attack remains a normal attack input.
+    assert not V.slam_active(p)
+# Pure cancel paths: dodge, damage, room changes.
+p._vortex_slam=True;V.take_dash(p);assert not V.slam_active(p)
+p._vortex_slam=True;p.stun=.1;V.slam_tick(p,g.inp,r,.01);assert not V.slam_active(p)
+p.stun=0.;p._vortex_slam=True;V.slam_tick(p,g.inp,object(),.01);assert not V.slam_active(p)
 p.atk=None
 g.room=original_room
 g.mode="title";g.draw()
