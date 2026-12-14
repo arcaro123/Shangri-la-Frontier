@@ -1,0 +1,10 @@
+# VORTEX · Bloc 4–6 (en desenvolupament)
+
+Base aprovada: 1fba9703. Les dues compilacions del bloc 1–3 han passat. Sense desplegament.
+
+## Primera iteració
+Fase 4: galeries superiors opcionals amb dues entrades, plataformes alternades i comprovació prèvia de la geometria. Cap canvi als identificadors de les aparicions prèvies.
+Fase 5: arquitectura modular pixel art específica de cada família de biomes, dibuixada darrere de les col·lisions.
+Fase 6: recompenses de galeria diferenciades per bioma amb l'actual sistema de plànols i cofres. Encara no és el sistema complet de mutacions i sinergies.
+
+Proves de generació, preservació de les aparicions, i captures reals per a revisió. No es declara acabat el bloc fins a la verificació visual i funcional.

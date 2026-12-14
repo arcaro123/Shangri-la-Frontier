@@ -1,0 +1,10 @@
+from pathlib import Path
+import ast,shutil,sys
+root=Path(sys.argv[1])/"deepcells"
+shutil.copyfile(Path(__file__).with_name("vortex_galleries.py"),root/"vortex_galleries.py")
+def edit(name,a,b):
+    p=root/(name+".py");s=p.read_text(encoding="utf-8")
+    assert s.count(a)==1,(name,a,s.count(a))
+    s=s.replace(a,b);ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("levels","    exploration.extend(room)\\n    return room".replace("\\n","\n"),"    exploration.extend(room)\n    from . import vortex_galleries\n    return vortex_galleries.extend(room,seed)")
+edit("game","        biome_depth.chamber(self,cam)","        biome_depth.chamber(self,cam)\n        from . import vortex_galleries\n        vortex_galleries.draw(self,cam)")

@@ -1,0 +1,41 @@
+"""Actual generated maps, old spawn identity, two accessible gallery shafts."""
+import os
+os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
+import pygame
+from pathlib import Path
+from unittest.mock import patch
+from deepcells.game import Game
+from deepcells.levels import build_level
+from deepcells import vortex_galleries as V
+from deepcells.settings import TILE
+old=pygame.display.set_mode
+pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
+g=Game();pygame.display.set_mode=old
+out=Path("vortex-block456-preview");out.mkdir(exist_ok=True)
+counts=[0]*8
+for n in range(8):
+    for seed in range(1,9):
+        with patch.object(V,"extend",side_effect=lambda r,s:r):
+            oldroom=build_level(n,seed)
+        r=build_level(n,seed);info=r.vortex_gallery
+        assert r.spawns[:len(oldroom.spawns)]==oldroom.spawns
+        assert r.portal==oldroom.portal and r.start==oldroom.start and r.boss_keys==oldroom.boss_keys
+        if not info:continue
+        counts[n]+=1
+        lo,hi,roof,floor=(info[k] for k in ("lo","hi","roof","floor"))
+        assert r.spawns[-2][3]["vortex_gallery"] and r.spawns[-1][3]["vortex_gallery"]
+        assert len(info["shafts"])==2 and all(r.tile(x,floor)=="=" for shaft in info["shafts"] for x in shaft)
+        assert all(r.tile(x,floor)=="#" for x in range(lo+6,hi-5))
+        assert all(r.tile(x,roof)=="." for x in range(lo,hi+1))
+        for y,row in enumerate(oldroom.grid):
+            for x,ch in enumerate(row):
+                if ch!="#" and ch!=r.grid[y][x]:
+                    assert r.grid[y][x]=="=" and any(x in sh for sh in info["shafts"])
+        if counts[n]==1:
+            g.seed=seed;g.load_level(n);g.mode="play"
+            g.player.x=(lo+hi)*TILE/2-g.player.w/2;g.player.y=floor*TILE-g.player.h
+            g.fade=0.;g.iris=None;g.room_title_t=0.;g.update_camera(0,snap=True);g.draw()
+            pygame.image.save(g.screen,str(out/f"gallery-{n}.png"))
+print("VORTEX gallery coverage across 64 generated maps:",counts)
+assert sum(counts)>=16,counts
+pygame.quit()

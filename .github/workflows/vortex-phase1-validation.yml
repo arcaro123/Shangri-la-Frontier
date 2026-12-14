@@ -66,6 +66,7 @@ jobs:
           python patches/approved_enemy_roster_install.py game
           python patches/vortex_phase1_install.py game
           python patches/vortex_animation_install.py game
+          python patches/vortex_galleries_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -489,12 +490,17 @@ jobs:
           cp patches/test_vortex_animation.py game/test_vortex_animation.py
           cd game
           python test_vortex_animation.py
+          cp ../patches/test_vortex_galleries.py .
+          python test_vortex_galleries.py
+          rm test_vortex_galleries.py
           rm test_vortex_animation.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: vortex-block-1-3-preview
-          path: game/vortex-block-preview
+          path: |
+            game/vortex-block-preview
+            game/vortex-block456-preview
       - name: Neteja captures del bloc
         run: rm -rf game/vortex-block-preview
       - name: Exclou els desaments i les dades de prova
