@@ -37,6 +37,7 @@ g.load_level(0);g.mode="play"
 r=Room("test","test",40,12)
 for y in range(12):r.grid[y]=["."]*40
 for y in (9,10,11):r.grid[y]=["#"]*40
+original_room=g.room
 g.room=r
 p=g.player;p.x=300;p.y=9*TILE-p.h;p.vx=p.vy=0;p.on_ground=True
 g.inp.pressed_set.clear()
@@ -44,7 +45,28 @@ g.inp.pressed_set.clear()
 p.jbuf=V.JUMP_BUFFER
 p.update(1/60,g.inp,g)
 assert p.stats["jumps"]>=1 and p.vy<0 and p.jbuf==0
+# Landing-buffer regression: native controller consumes exactly one jump.
+p.x=300;p.y=9*TILE-p.h-12;p.on_ground=False;p.vx=0;p.vy=250
+p.coyote=0;p.air_jumps=0;p.jbuf=V.JUMP_BUFFER
+before=p.stats["jumps"]
+for _ in range(10):
+    p.update(1/60,g.inp,g)
+    if p.stats["jumps"]>before:break
+assert p.stats["jumps"]==before+1 and p.jbuf==0
+for _ in range(3):p.update(1/60,g.inp,g)
+assert p.stats["jumps"]==before+1
+# Queue a dash just before cooldown ends; never reset its cooldown or grant extra air rolls.
+p.x=300;p.y=9*TILE-p.h;p.on_ground=True;p.vy=0;p.roll_t=0;p.roll_cd=.04
+p.stun=0;p.jbuf=0.;p.atk=None
+before=p.stats["rolls"]
+g.inp.pressed_set.add("dash")
+p.update(1/60,g.inp,g);g.inp.pressed_set.clear()
+assert p.stats["rolls"]==before
+for _ in range(5):p.update(1/60,g.inp,g)
+assert p.stats["rolls"]==before+1 and p._vortex_dash==0
+assert V.biome_room(NS(id=2)) and not V.biome_room(r)
 p.atk=None
+g.room=original_room
 g.mode="title";g.draw()
 out=Path("vortex-preview");out.mkdir(exist_ok=True)
 pygame.image.save(g.screen,str(out/"title.png"))

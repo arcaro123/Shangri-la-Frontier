@@ -9,6 +9,13 @@ assert s.count(old)==1
 s=s.replace(old,"grip=authored[1] if authored else VA.draw_player(draw_pixel_player,self,s,cam,bottom,blink)")
 s+="\nfrom . import vortex_animation as VA\n"
 ast.parse(s);p.write_text(s,encoding="utf-8")
+# Use actual authored jump frames: takeoff, rise, apex, fall and landing.
+# The action selector still takes precedence over movement.
+p=root/"animation_timing.py";s=p.read_text(encoding="utf-8")
+old="    if p.land_t>0:return 'jump',min(clips['jump']-1,2)"
+assert s.count(old)==1
+s=s.replace(old,"    if p.land_t>0:\\n        duration=max(.10,getattr(p,'_vortex_land_duration',.18))\\n        q=max(0.,min(1.,p.land_t/duration))\\n        return 'jump',min(clips['jump']-1,max(0,int(q*3-.0001)))")
+ast.parse(s);p.write_text(s,encoding="utf-8")
 p=root/"game.py";s=p.read_text(encoding="utf-8")
 s+="\nfrom . import vortex_animation as _vortex_animation\n_vortex_animation.install()\n"
 ast.parse(s);p.write_text(s,encoding="utf-8")

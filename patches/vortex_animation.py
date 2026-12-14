@@ -15,6 +15,9 @@ def advance_player(p, old_x, was_running):
         p._vortex_stride_clock = None
         return
     distance = abs(p.x-old_x)
+    if distance<.02 and getattr(p,'hit_wall',0):
+        p._vortex_stride_clock=None
+        return
     clock = getattr(p,"_vortex_stride_clock",None)
     if not was_running or clock is None or distance>MAX_STEP:
         clock = 0.
@@ -26,8 +29,11 @@ def player_update(fn):
     @wraps(fn)
     def update(p,*a,**kw):
         x=p.x
+        grounded=p.on_ground
         running=locomoting(p)
         result=fn(p,*a,**kw)
+        if not grounded and p.on_ground:
+            p._vortex_land_duration=max(.10,p.land_t)
         advance_player(p,x,running)
         return result
     return update
@@ -53,7 +59,7 @@ def cycle(n,q):
 def enemy_sample(native,e,name,clips):
     role,idx=native(e,name,clips)
     if role=="walk" and name in ("archer","knight","golem","mage","minotaur","ogre","skeleton","spider","bat","slime"):
-        if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and abs(e.vx)<8:
+        if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and (getattr(e,'hit_wall',0) or abs(e.vx)<8):
             return "idle",int(e.t*7)%clips["idle"]
         if math.hypot(e.vx,e.vy if e.flying else 0)>6:
             q=getattr(e,"_full_walk",None)
@@ -67,6 +73,10 @@ def enemy_update(fn):
         x,y=e.cx,e.cy
         result=fn(e,dt,g)
         e._vortex_moved=math.hypot(e.cx-x,e.cy-y) if e.flying else abs(e.cx-x)
+        # Sample state changes in simulation, including off-screen enemies.
+        if not e.dead and not e.boss:
+            from . import enemy_animation_upgrade as AU
+            AU.track(e)
         return result
     return update
 

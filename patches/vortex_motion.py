@@ -7,6 +7,10 @@ GROUND_ACCEL=3800.
 GROUND_BRAKE=4400.
 AIR_ACCEL=2600.
 
+def biome_room(room):
+    rid=getattr(room,"id",None)
+    return isinstance(rid,int) and 0<=rid<8
+
 def acceleration(on_ground, direction):
     return (GROUND_ACCEL if direction else GROUND_BRAKE) if on_ground else AIR_ACCEL
 

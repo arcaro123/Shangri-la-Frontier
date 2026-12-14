@@ -14,3 +14,6 @@
 
 ## Auditoria del controlador original i tercera iteració
 L'auditoria 49376631175 confirma el buffer de salt natiu (120 ms), coyote (100 ms), doble salt, atac i esquiva originals. Es reemplaça el buffer extern anterior per ajustar directament el controlador: 150 ms de salt, 110 ms de coyote, acceleració 3800/2600 i frenada a terra 4400, preservant gel i pantà. Esquiva amb buffer de 100 ms i consum únic, sense canviar invulnerabilitat ni recàrrega. Atacs amb passos màxims de 1/120 s per no saltar finestres actives. Carrera sincronitzada a la velocitat base real de 250 px/s. No s'han dibuixat atles nous. Validació del motor pendent.
+
+## Quarta iteració
+La validació 49376630701 va superar la suite completa; 49377094437 va passar les regressions anteriors però fallar a la prova nova perquè Room.id era text. Es tracta explícitament aquest cas sense modificar els biomes numèrics. S'afegeixen proves reals de salt en aterrar i esquiva amb recàrrega pendent. El salt no es conserva en baixar plataformes ni iniciar una esquiva. La recuperació d'aterratge utilitza tres poses originals en comptes d'una. Els enemics actualitzen l'estat d'animació també fora de pantalla i no caminen contra el mur quan no es mouen. S'afegeix una validació curta sense publicació; encara no hi ha atles nous.

@@ -8,6 +8,7 @@ from deepcells.game import Game
 from deepcells import vortex_animation as V, entities as E, pixel_enemies as PX, enemy_animation_upgrade as AU
 from deepcells import player_attack_art as A
 from deepcells.weapons import WEAPONS
+from deepcells.animation_timing import player_pose
 p=NS(on_ground=True,vx=150,dead=False,atk=None,anim=3.,x=10.)
 V.advance_player(p,0.,False);assert p._vortex_stride_clock==0.
 p.x=35.;V.advance_player(p,10.,True);assert abs(p._vortex_stride_clock-.1)<1e-8
@@ -49,7 +50,19 @@ for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
         if A.strip(A.clip_name(wid)) is not None:
             assert A.draw(p,surf,(p.cx-55-i*110,p.y+p.h-170),p.y+p.h+1,False)
     pygame.image.save(surf,str(out/(wid+"-attack.png")))
-p.atk=None;g.update_camera(0,snap=True);g.draw()
+p.atk=None;p.vx=0;p.on_ground=True;p.roll_t=0;p.hurt_anim_t=0;p.stun=0;p.heal_t=0;p.throw_t=0
+p._vortex_land_duration=.18
+surf=pygame.Surface((600,200),pygame.SRCALPHA)
+landing=[]
+for i,t in enumerate((.18,.12,.06,.01)):
+    p.land_t=t
+    role,idx=player_pose(p,PX.INDEX["player"])
+    assert role=="jump"
+    landing.append(idx)
+    E.draw_pixel_player(p,surf,(p.cx-65-i*150,p.y+p.h-150),p.y+p.h+1,False)
+assert landing[0]>landing[-1],landing
+pygame.image.save(surf,str(out/"player-landing.png"))
+p.land_t=0;g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))
 pygame.quit()
 print("VORTEX authored walk cycle and attack renderer regression passed.")
