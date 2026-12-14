@@ -251,6 +251,15 @@ p.hurt_anim_t=p.heal_t=p.throw_t=0.;p._vortex_slam=False;p._vortex_slam_recovery
 g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))
 
+# Verify the flight clock also follows slow-motion simulation time.
+from unittest.mock import patch
+bat=E.Flyer(480,310,("review","slow-bat"))
+bat._vortex_flight_phase=0.;bat.vx=bat.vy=0.
+@V.enemy_update
+def slow_tick(e,dt,g):
+    e.t+=dt*.45
+slow_tick(bat,.1,g)
+assert abs(bat._vortex_flight_phase-.1*.45*1.4)<1e-8
 # Native AI and movement review, rather than manually assigning attack states.
 # Isolated arena with real Room collision and Enemy.update; not a playthrough.
 from deepcells.rooms import Room

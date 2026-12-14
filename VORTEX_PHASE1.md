@@ -53,3 +53,6 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 
 ## Revisió del comportament real
 - Escenari de proves amb col·lisions originals: cadascuna de les deu espècies executa el seu propi controlador d'IA, amb preparació i acció observades al motor. Es registren els estats i els fotogrames i s'exporten GIF de l'execució. Aquesta prova és una arena aïllada, no una partida completa.
+
+## Sincronització final de l'IA
+- El ritme de les ales segueix el temps real de simulació, incloent la lentitud aplicada per les habilitats. L'ogre prepara el salt segons el seu temporitzador real i acaba amb els fotogrames d'aterratge corresponents. No s'han alterat danys, col·lisions ni durades de l'IA.

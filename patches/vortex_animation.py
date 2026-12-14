@@ -157,6 +157,14 @@ def enemy_sample(native,e,name,clips):
     # Hovering bats must still flap their wings. Only override true
     # locomotion, never an anticipation, special, hurt or defeat pose.
     phase=getattr(e,'_vortex_flight_phase',None)
+    # The ogre's actual leap anticipation is .72s, not the legacy .9s.
+    # Use the simulation's state clock and retain the correct landing clip.
+    if name=='ogre' and role=='special' and e.state in ('windup','land_attack','recover'):
+        from . import enemy_animation_upgrade as AU
+        n=clips['special']
+        q=min(.9999,AU.progress(e,.72 if e.state=='windup' else .28 if e.state=='land_attack' else .62))
+        if e.state=='windup':return role,min(n-1,int(q*4))
+        return role,max(0,n-4)+min(3,int(q*4))
     if (name=='bat' and e.flying and role=='idle' and phase is not None
             and e.state in ('idle','walk','chase','return','drift','patrol')
             and getattr(e,'stun',0)<=0 and not e.dead):
@@ -189,7 +197,9 @@ def enemy_update(fn):
     def update(e,dt,g):
         x,y=e.cx,e.cy
         previous=e.state
+        old_time=e.t
         result=fn(e,dt,g)
+        elapsed=max(0.,e.t-old_time)
         if previous in ('air','drop') and e.state=='chase' and e.on_ground:
             e._vortex_recover_at=e.t
         e._vortex_moved=math.hypot(e.cx-x,e.cy-y) if e.flying else abs(e.cx-x)
@@ -199,7 +209,7 @@ def enemy_update(fn):
             # Wing beats must continue even when a flying enemy is braking.
             if e.flying:
                 speed=math.hypot(e.vx,e.vy)
-                e._vortex_flight_phase=(getattr(e,'_vortex_flight_phase',0.)+dt*(1.4+min(1.2,speed/240.)))%1.
+                e._vortex_flight_phase=(getattr(e,'_vortex_flight_phase',0.)+elapsed*(1.4+min(1.2,speed/240.)))%1.
             AU.track(e)
         return result
     return update
