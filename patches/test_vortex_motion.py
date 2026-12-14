@@ -98,6 +98,18 @@ with patch.object(g.inp,"held",side_effect=lambda key:key=="down"),patch.object(
     assert len(hits)==1
     # Grounded down + primary attack remains a normal attack input.
     assert not V.slam_active(p) and not V.slam_blocking(p)
+# Actual engine explosion, not only the mock above. Use an ordinary archer
+# with sufficient HP and a second distant archer outside the radius.
+from deepcells.entities import Archer
+old_enemies=g.enemies
+near=Archer(p.cx+30,9*TILE,("slam-review",1));far=Archer(p.cx+230,9*TILE,("slam-review",2))
+near.hp=near.max_hp=200.;far.hp=far.max_hp=200.
+g.enemies=[near,far];p._vortex_slam=True
+assert V.slam_land(p,g)
+assert near.hp<200. and far.hp==200.
+hp=near.hp
+assert not V.slam_land(p,g) and near.hp==hp
+g.enemies=old_enemies
 # Pure cancel paths: dodge, damage, room changes.
 p._vortex_slam=True;V.take_dash(p);assert not V.slam_active(p)
 p._vortex_slam=True;p.stun=.1;V.slam_tick(p,g.inp,r,.01);assert not V.slam_active(p)

@@ -109,8 +109,29 @@ def idle_pose(p,clips):
 
 def slam_pose(p,clips):
     if getattr(p,'_vortex_slam',False) and not p.on_ground:
-        return 'jump',min(clips['jump']-1,12)
+        i=10+min(2,int(getattr(p,'_vortex_slam_age',0.)/.035))
+        return 'jump',min(clips['jump']-1,i)
+    recovery=getattr(p,'_vortex_slam_recovery',0.)
+    if recovery>0 and p.on_ground:
+        return 'jump',min(clips['jump']-1,max(0,int(recovery/.16*3-.0001)))
     return None
+
+def skill_pose(p,clips):
+    # Skill objects are released immediately by the existing game logic.
+    # These are follow-through poses, not a delayed launch or duplicate action.
+    duration=max(.2,getattr(p,'_vortex_throw_duration',.24))
+    q=max(0.,min(.9999,1-p.throw_t/duration))
+    return 'light',min(clips['light']-1,8+int(q*5))
+
+def skill_update(fn):
+    @wraps(fn)
+    def use(p,i,g):
+        old=p.stats.get('sk%d'%i,0)
+        result=fn(p,i,g)
+        if p.stats.get('sk%d'%i,0)>old and p.throw_t>0:
+            p._vortex_throw_duration=p.throw_t
+        return result
+    return use
 
 def landing_pose(p,clips):
     remaining=max(0.,getattr(p,'land_t',0.))
@@ -140,6 +161,16 @@ def enemy_sample(native,e,name,clips):
             and e.state in ('idle','walk','chase','return','drift','patrol')
             and getattr(e,'stun',0)<=0 and not e.dead):
         return 'walk',cycle(clips['walk'],phase)
+    # A spider lands directly into chase; finish the original recovery
+    # poses while it is stationary. Never hold a pose over a new attack.
+    if name=='spider' and role=='idle' and e.state=='chase' and abs(e.vx)<8:
+        age=e.t-getattr(e,'_vortex_recover_at',-100.)
+        if 0<=age<.20:return 'attack',min(clips['attack']-1,10+int(age/.20*3))
+    if name=='slime' and role=='special' and e.state=='air' and not e.on_ground:
+        # Sample the rising/falling half of the source jump poses by real velocity.
+        count=max(1,clips['special']//2)
+        q=max(0.,min(.9999,(e.vy+480)/960))
+        return role,min(count-1,int(q*count))
     if role=="walk":
         if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and (getattr(e,'hit_wall',0) or abs(e.vx)<8):
             return "idle",int(e.t*7)%clips["idle"]
@@ -157,7 +188,10 @@ def enemy_update(fn):
     @wraps(fn)
     def update(e,dt,g):
         x,y=e.cx,e.cy
+        previous=e.state
         result=fn(e,dt,g)
+        if previous in ('air','drop') and e.state=='chase' and e.on_ground:
+            e._vortex_recover_at=e.t
         e._vortex_moved=math.hypot(e.cx-x,e.cy-y) if e.flying else abs(e.cx-x)
         # Sample state changes in simulation, including off-screen enemies.
         if not e.dead and not e.boss:
@@ -173,6 +207,7 @@ def enemy_update(fn):
 def install():
     from . import entities as E, enemy_animation_upgrade as AU
     E.Player.update=player_update(E.Player.update)
+    E.Player.use_skill=skill_update(E.Player.use_skill)
     E.Enemy.update=enemy_update(E.Enemy.update)
     old=AU.sample
     @wraps(old)

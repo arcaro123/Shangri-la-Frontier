@@ -58,10 +58,13 @@ descent=[jump_sheet.crop((i*128,0,(i+1)*128,128)) for i in range(8,13)]
 assert len({im.tobytes() for im in descent})==5
 assert all(im.getbbox() for im in descent)
 assert descent[-1].getbbox()[3]>descent[0].getbbox()[3]
-# All poses retain the supplied upper body, detailed leg shading and opacity.
+# The exact original apex pose has 32 visible RGB colors in this region.
+# Compare the real source instead of an invented threshold (45 was invalid).
+def leg_colors(frame):
+    return len({p[:3] for p in frame.crop((22,65,90,116)).getdata() if p[3]>0})
+apex=jump_sheet.crop((7*128,0,8*128,128))
 for frame in descent:
-    rgba=frame.crop((22,65,90,116))
-    assert len({p[:3] for p in rgba.getdata() if p[3]>0})>45
+    assert leg_colors(frame)>=leg_colors(apex)
     assert frame.getbbox()[3]<=116
 
 idle_sheet=Image.open(source/"player_idle.png").convert("RGBA")
@@ -222,6 +225,29 @@ for j in range(16):
 gif("player-turn",turn_frames,40)
 p._vortex_transition_t=0.
 p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
+# Additional engine-rendered states: heal, hurt, skill and the complete slam.
+for action in ('heal','hurt','skill','slam'):
+    frames=[];selected=set()
+    p.atk=None;p.roll_t=0.;p.stun=0.;p.hurt_anim_t=0.;p.heal_t=0.;p.throw_t=0.
+    p._vortex_slam=False;p._vortex_slam_recovery=0.;p.land_t=0.;p.on_ground=True
+    for i in range(18):
+        q=i/17
+        if action=='heal':p.heal_t=max(.001,.6*q)
+        elif action=='hurt':p.hurt_anim_t=max(.001,.28*(1-q))
+        elif action=='skill':p.throw_t=max(.001,.24*(1-q));p._vortex_throw_duration=.24
+        else:
+            p.on_ground=q>=.5
+            p._vortex_slam=not p.on_ground
+            p._vortex_slam_age=.18*q
+            p._vortex_slam_recovery=max(.001,.16*(2-2*q)) if p.on_ground else 0.
+        selected.add(player_pose(p,PX.INDEX['player']))
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
+        E.Player.draw(p,frame,(p.cx-180,p.y+p.h-200),g)
+        frames.append(snapshot(frame))
+    assert len(selected)>=3,(action,selected)
+    gif('player-'+action,frames,35)
+p.hurt_anim_t=p.heal_t=p.throw_t=0.;p._vortex_slam=False;p._vortex_slam_recovery=0.;p.on_ground=True
 g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))
 pygame.quit()

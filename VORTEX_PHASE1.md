@@ -44,3 +44,9 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 ## Revisió artística del descens
 - Substituït el prototip de cames planes per cinc postures articulades, amb segments independents i textures de botes i pantalons extretes de l'atles original. Manté l'armadura, la cara i el drap originals; no és un redibuix complet.
 - Revisió local dels cinc fotogrames i comprovacions de varietat de píxels i de límits. Pendent de prova dins del motor.
+
+## Tancament de transicions
+- Caiguda ofensiva: tres postures en descens i tres de recuperació; l'impacte s'executa una sola vegada. Evita duplicar el tremolor que ja aporta el motor.
+- Habilitats de llançament: seqüència original de seguiment, mantenint la sortida real de l'objecte i el temps de recàrrega.
+- Aranya: recuperació visual després de l'aterratge. Llimac: postures aèries dependents de la velocitat vertical.
+- Revisió del descens: el test ara compara la riquesa cromàtica amb la postura original mesurada (32 colors), no un llindar inventat. Afegides mostres de cura, reacció, habilitats i caiguda ofensiva, i prova d'impacte amb enemics reals.

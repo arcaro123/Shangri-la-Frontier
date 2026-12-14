@@ -52,6 +52,7 @@ SLAM_DAMAGE=18.
 
 def cancel_slam(p):
     p._vortex_slam=False
+    p._vortex_slam_age=0.
     p._vortex_slam_recovery=0.
 
 def slam_active(p):return getattr(p,'_vortex_slam',False)
@@ -64,9 +65,11 @@ def slam_tick(p,inp,room,dt):
     p._vortex_slam_recovery=max(0.,getattr(p,'_vortex_slam_recovery',0.)-dt)
     if p.dead or p.stun>0 or getattr(p,'hurt_anim_t',0)>0 or p.roll_t>0:
         cancel_slam(p);return
+    if slam_active(p):p._vortex_slam_age=getattr(p,'_vortex_slam_age',0.)+dt
     if (not p.on_ground and not slam_blocking(p) and p.atk is None
             and not inp.pressed('dash') and inp.held('down') and inp.pressed('attack')):
         p._vortex_slam=True
+        p._vortex_slam_age=0.
         p.jbuf=p.abuf=p.coyote=p.lunge_t=0.
 
 def slam_velocity(p,max_fall):
@@ -80,7 +83,7 @@ def slam_land(p,g):
     p._vortex_slam_recovery=SLAM_RECOVERY
     # One area effect on confirmed ground contact, never on a timer or draw.
     g.explode(p.cx,p.y+p.h-5,SLAM_RADIUS,SLAM_DAMAGE*max(.5,min(2.,p.dmg_mult)),('explosion',),color=(137,197,225),wid=None)
-    g.add_shake(8)
+    # Game.explode already applies its own camera shake and hitstop.
     g.burst(p.cx,p.y+p.h-2,(174,210,231),12,145,2,-45,.26)
     return True
 
