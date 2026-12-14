@@ -2,6 +2,7 @@
 import os
 os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
 import pygame
+from PIL import Image
 from pathlib import Path
 from types import SimpleNamespace as NS
 from deepcells.game import Game
@@ -29,11 +30,16 @@ pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 g=Game();pygame.display.set_mode=old
 g.load_level(0);g.mode="play";g.fade=0.;g.iris=None
 out=Path("vortex-block-preview");out.mkdir(exist_ok=True)
+def gif(name,frames,duration=70):
+    assert len(frames)>1
+    frames[0].save(out/(name+".gif"),save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
+def snapshot(s):
+    return Image.frombytes("RGB",s.get_size(),pygame.image.tobytes(s,"RGB"))
 for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider","Slime","Skeleton"):
     e=getattr(E,cls)(480,310,("vortex",cls));name=PX.SPECIES[cls]
     e.state="idle";e.vx=85;e.vy=0;e.on_ground=True;e.flash=0.;e._pixel_hurt_until=0.
     surf=pygame.Surface((960,230));surf.fill((22,28,40))
-    n=PX.INDEX[name]["walk"];seen=set()
+    n=PX.INDEX[name]["walk"];seen=set();preview=[]
     for i in range(8):
         e._full_walk=i/8
         e.x=60+i*120-e.w/2;e.y=200-e.h
@@ -42,6 +48,12 @@ for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider",
         seen.add(idx);e.render(surf,(0,0))
     assert len(seen)>=min(2,n)
     pygame.image.save(surf,str(out/(cls+"-walk.png")))
+    for i in range(16):
+        e._full_walk=i/16;e.x=180-e.w/2;e.y=200-e.h
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
+        e.render(frame,(0,0));preview.append(snapshot(frame))
+    gif(cls+"-walk",preview)
 # Verify the existing authored attack clips are still selected and render.
 p=g.player;p.on_ground=True;p.stun=0;p.roll_t=0;p.hurt_anim_t=0;p.heal_t=0
 for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
@@ -57,6 +69,11 @@ for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
     pygame.image.save(surf,str(out/(wid+"-attack.png")))
 p.atk=None;p.vx=0;p.on_ground=True;p.roll_t=0;p.hurt_anim_t=0;p.stun=0;p.heal_t=0;p.throw_t=0
 p._vortex_land_duration=.18
+p.vx=180;p.land_t=.18
+assert player_pose(p,PX.INDEX["player"])[0]=="jump"
+p.land_t=.03
+assert player_pose(p,PX.INDEX["player"])[0]=="run"
+p.vx=0
 surf=pygame.Surface((600,200),pygame.SRCALPHA)
 landing=[]
 for i,t in enumerate((.18,.12,.06,.01)):

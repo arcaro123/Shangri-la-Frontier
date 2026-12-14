@@ -60,6 +60,16 @@ def draw_player(native,p,s,cam,bottom,blink):
     finally:
         p.anim=old
 
+def landing_pose(p,clips):
+    remaining=max(0.,getattr(p,'land_t',0.))
+    duration=max(.10,getattr(p,'_vortex_land_duration',.18))
+    if remaining<=0:return None
+    # A running landing shows the contact and compression, then blends
+    # immediately back into the authored run cycle. Standing uses all poses.
+    if abs(p.vx)>30 and remaining/duration<.48:return None
+    q=max(0.,min(1.,remaining/duration))
+    return 'jump',min(clips['jump']-1,max(0,int(q*3-.0001)))
+
 def cycle(n,q):
     # Skip the bookend neutral poses in long authored walk strips.
     q=q%1.
@@ -73,7 +83,8 @@ def enemy_sample(native,e,name,clips):
         if getattr(e,"_vortex_moved",None) is not None and not e.flying and e._vortex_moved<.02 and (getattr(e,'hit_wall',0) or abs(e.vx)<8):
             return "idle",int(e.t*7)%clips["idle"]
         if math.hypot(e.vx,e.vy if e.flying else 0)>6:
-            q=getattr(e,"_full_walk",None)
+            q=getattr(e,"_vortex_flight_phase",None) if e.flying else None
+            if q is None:q=getattr(e,"_full_walk",None)
             if q is not None:
                 return role,cycle(clips[role],q)
     return role,idx
@@ -87,6 +98,10 @@ def enemy_update(fn):
         # Sample state changes in simulation, including off-screen enemies.
         if not e.dead and not e.boss:
             from . import enemy_animation_upgrade as AU
+            # Wing beats must continue even when a flying enemy is braking.
+            if e.flying:
+                speed=math.hypot(e.vx,e.vy)
+                e._vortex_flight_phase=(getattr(e,'_vortex_flight_phase',0.)+dt*(1.4+min(1.2,speed/240.)))%1.
             AU.track(e)
         return result
     return update

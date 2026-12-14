@@ -39,6 +39,10 @@ def dash_tick(p, inp, room, dt):
 
 def take_dash(p):
     p._vortex_dash=0.
+    # Cancel only actions queued before the new dodge. Inputs made during
+    # the dodge can still be buffered by the native controller.
+    p.abuf=0.
+    p.lunge_t=0.
 
 def attack_substeps(fn):
     @wraps(fn)

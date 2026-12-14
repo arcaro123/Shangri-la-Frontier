@@ -9,7 +9,9 @@ i=NS(pressed=lambda k:k=="dash")
 assert V.dash_tick(p,i,room,.016)
 i.pressed=lambda k:False
 assert V.dash_tick(p,i,room,.06)
+p.abuf=.15;p.lunge_t=.09
 V.take_dash(p);assert not V.dash_tick(p,i,room,.01)
+assert p.abuf==0 and p.lunge_t==0
 i.pressed=lambda k:k=="dash";assert V.dash_tick(p,i,room,.016)
 i.pressed=lambda k:False;assert not V.dash_tick(p,i,object(),.01)
 i.pressed=lambda k:k=="dash";assert V.dash_tick(p,i,room,.016)
