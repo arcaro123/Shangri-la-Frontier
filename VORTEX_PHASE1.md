@@ -40,3 +40,7 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 ## Diferenciació visual d'armes
 - Daga: atles original. Espasa i katana: geometries de fulla repintades a resolució nativa i alineades amb la mà de cada postura.
 - Les poses corporals originals es conserven, i el motor tria l'atles corresponent a l'arma equipada. Es generen mostres de les tres seqüències d'atac i proves de píxels diferents. No implica una nova animació corporal per arma.
+
+## Revisió artística del descens
+- Substituït el prototip de cames planes per cinc postures articulades, amb segments independents i textures de botes i pantalons extretes de l'atles original. Manté l'armadura, la cara i el drap originals; no és un redibuix complet.
+- Revisió local dels cinc fotogrames i comprovacions de varietat de píxels i de límits. Pendent de prova dins del motor.

@@ -58,6 +58,12 @@ descent=[jump_sheet.crop((i*128,0,(i+1)*128,128)) for i in range(8,13)]
 assert len({im.tobytes() for im in descent})==5
 assert all(im.getbbox() for im in descent)
 assert descent[-1].getbbox()[3]>descent[0].getbbox()[3]
+# All poses retain the supplied upper body, detailed leg shading and opacity.
+for frame in descent:
+    rgba=frame.crop((22,65,90,116))
+    assert len({p[:3] for p in rgba.getdata() if p[3]>0})>45
+    assert frame.getbbox()[3]<=116
+
 idle_sheet=Image.open(source/"player_idle.png").convert("RGBA")
 assert idle_sheet.size==(1152,128)
 closed=idle_sheet.crop((4*128,0,5*128,128))
