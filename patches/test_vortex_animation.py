@@ -250,5 +250,62 @@ for action in ('heal','hurt','skill','slam'):
 p.hurt_anim_t=p.heal_t=p.throw_t=0.;p._vortex_slam=False;p._vortex_slam_recovery=0.;p.on_ground=True
 g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))
+
+# Native AI and movement review, rather than manually assigning attack states.
+# Isolated arena with real Room collision and Enemy.update; not a playthrough.
+from deepcells.rooms import Room
+from deepcells.settings import TILE
+import json, random
+random.seed(274)
+room=Room("test","VORTEX test",60,14)
+for y in range(14):room.grid[y]=["#" if y>=11 or x in (0,59) else "." for x in range(60)]
+g.room=room
+g.opts["flashes"]=False
+g.player.invuln=999.
+g.player.hp=g.player.max_hp=10000.
+g.player.atk=None
+g.player.weapons=["espasa","daga"];g.player.cur=0
+g.player.on_ground=True;g.player.vx=g.player.vy=0
+g.player.hurt_anim_t=g.player.stun=0.
+distances={"Archer":220,"Mage":230,"Knight":78,"Golem":94,"Ogre":90,
+           "Minotaur":175,"Flyer":155,"Spider":100,"Slime":150,"Skeleton":64}
+results={}
+for cls,distance in distances.items():
+    e=getattr(E,cls)(620,11*TILE,("live-review",cls))
+    e.on_ground=not e.flying;e.cool=0.;e.face=1
+    g.enemies=[e];g._enemy_ai_active=[e]
+    g.projs=[];g.fx=[];g.impacts=[];g.texts=[]
+    p=g.player;p.x=e.cx+distance-p.w/2;p.y=11*TILE-p.h
+    p.facing=-1;p.anim=0.
+    name=PX.SPECIES[cls];clips=PX.INDEX[name]
+    seen={};frames=[];started=False;active=False;finished=False
+    for tick in range(240):
+        g._pursuit_budget=3
+        e.update(1/60,g)
+        p.anim+=1/60
+        role,idx=AU.sample(e,name,clips)
+        assert role in clips and 0<=idx<clips[role],(cls,e.state,role,idx)
+        seen.setdefault(e.state,set()).add((role,idx))
+        if e.state=="windup":started=True
+        if started and e.state!="windup" and (role in ("attack","special") or e.state in ("charge","swoop","air","leap","slam","land_attack")):active=True
+        for pr in list(g.projs):
+            if not pr.dead:pr.update(1/60,g)
+        g.projs=[pr for pr in g.projs if not pr.dead]
+        if tick%3==0:
+            s=pygame.Surface((640,300));s.fill((22,28,40))
+            cam=(p.cx-320,11*TILE-248)
+            pygame.draw.rect(s,(40,48,54),(0,248,640,52))
+            pygame.draw.line(s,(82,98,111),(0,248),(640,248),2)
+            e.render(s,cam);E.Player.draw(p,s,cam,g)
+            for pr in g.projs:pr.draw(s,cam)
+            frames.append(snapshot(s))
+        if active and tick>=90 and e.state in ("idle","chase","return","recover","dizzy") and role not in ("attack","special"):
+            finished=True;break
+    assert started and active,(cls,{k:sorted(v) for k,v in seen.items()})
+    assert len(seen.get("windup",()))>=2,(cls,"windup animation")
+    assert len({im.tobytes() for im in frames})>2
+    gif(cls+"-live-ai",frames,50)
+    results[cls]={"states":{k:sorted(v) for k,v in seen.items()},"ticks":tick+1,"completed_recovery":finished}
+(out/"live-ai.json").write_text(json.dumps(results,indent=2))
 pygame.quit()
 print("VORTEX authored walk cycle and attack renderer regression passed.")

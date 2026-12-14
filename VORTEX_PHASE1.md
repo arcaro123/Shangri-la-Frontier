@@ -50,3 +50,6 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 - Habilitats de llançament: seqüència original de seguiment, mantenint la sortida real de l'objecte i el temps de recàrrega.
 - Aranya: recuperació visual després de l'aterratge. Llimac: postures aèries dependents de la velocitat vertical.
 - Revisió del descens: el test ara compara la riquesa cromàtica amb la postura original mesurada (32 colors), no un llindar inventat. Afegides mostres de cura, reacció, habilitats i caiguda ofensiva, i prova d'impacte amb enemics reals.
+
+## Revisió del comportament real
+- Escenari de proves amb col·lisions originals: cadascuna de les deu espècies executa el seu propi controlador d'IA, amb preparació i acció observades al motor. Es registren els estats i els fotogrames i s'exporten GIF de l'execució. Aquesta prova és una arena aïllada, no una partida completa.
