@@ -14,7 +14,7 @@ ast.parse(s);p.write_text(s,encoding="utf-8")
 p=root/"animation_timing.py";s=p.read_text(encoding="utf-8")
 old="    if p.land_t>0:return 'jump',min(clips['jump']-1,2)"
 assert s.count(old)==1
-s=s.replace(old,"    landing=landing_pose(p,clips)\n    if landing is not None:return landing")
+s=s.replace(old,"")
 # Landing contact takes priority over running, but never over dodge, attack,
 # hurt, healing or airborne poses; those were handled by the native selector.
 old="    if abs(p.vx)>30:"

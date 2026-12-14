@@ -23,6 +23,11 @@ def update(p,dt,g):calls.append(dt)
 update(p,.075,None);assert abs(sum(calls)-.075)<1e-8 and max(calls)<=1/120
 calls.clear();p.atk_speed=3.
 update(p,.075,None);assert abs(sum(calls)-.075)<1e-8 and max(calls)<=1/360+1e-10
+p.abuf=.1;p.abuf_slot=1
+held=NS(held=lambda k:k=="attack")
+assert V.attack_slot(p,held)==1
+p.abuf=0;assert V.attack_slot(p,held)==0
+assert V.attack_slot(p,NS(held=lambda k:False)) is None
 print("Vortex controller constants, bounded dash and attack substeps passed.")
 
 import os

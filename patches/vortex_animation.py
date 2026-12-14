@@ -63,7 +63,7 @@ def draw_player(native,p,s,cam,bottom,blink):
 def landing_pose(p,clips):
     remaining=max(0.,getattr(p,'land_t',0.))
     duration=max(.10,getattr(p,'_vortex_land_duration',.18))
-    if remaining<=0:return None
+    if remaining<=0 or not p.on_ground:return None
     # A running landing shows the contact and compression, then blends
     # immediately back into the authored run cycle. Standing uses all poses.
     if abs(p.vx)>30 and remaining/duration<.48:return None

@@ -54,6 +54,16 @@ for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider",
         pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
         e.render(frame,(0,0));preview.append(snapshot(frame))
     gif(cls+"-walk",preview)
+    # Render the supplied attack strip in engine coordinates. This is an
+    # atlas review, separate from the AI state-machine regression.
+    preview=[];clips=PX.INDEX[name];n=clips["attack"]
+    for i in range(n):
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
+        PX.draw_frame(frame,(0,0),name,"attack",i,1,180,201,e.h,255)
+        preview.append(snapshot(frame))
+    assert len({im.tobytes() for im in preview})>1,(cls,"attack")
+    gif(cls+"-attack-atlas",preview)
 # Verify the existing authored attack clips are still selected and render.
 p=g.player;p.on_ground=True;p.stun=0;p.roll_t=0;p.hurt_anim_t=0;p.heal_t=0
 for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
@@ -67,6 +77,16 @@ for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
         if A.strip(A.clip_name(wid)) is not None:
             assert A.draw(p,surf,(p.cx-55-i*110,p.y+p.h-170),p.y+p.h+1,False)
     pygame.image.save(surf,str(out/(wid+"-attack.png")))
+    preview=[]
+    total=w["startup"]+w["active"]+w["recovery"]
+    count=max(8,min(80,round(total*20)))
+    for i in range(count):
+        p.atk["t"]=total*i/count
+        frame=pygame.Surface((360,230));frame.fill((22,28,40))
+        pygame.draw.line(frame,(70,82,91),(0,201),(360,201),2)
+        E.Player.draw(p,frame,(p.cx-180,p.y+p.h-200),g)
+        preview.append(snapshot(frame))
+    gif(wid+"-attack",preview,max(20,round(total/count*1000)))
 p.atk=None;p.vx=0;p.on_ground=True;p.roll_t=0;p.hurt_anim_t=0;p.stun=0;p.heal_t=0;p.throw_t=0
 p._vortex_land_duration=.18
 p.vx=180;p.land_t=.18

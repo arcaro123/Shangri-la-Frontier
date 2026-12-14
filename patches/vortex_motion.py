@@ -44,6 +44,13 @@ def take_dash(p):
     p.abuf=0.
     p.lunge_t=0.
 
+def attack_slot(p,inp):
+    # The most recent intentional weapon input beats a held previous weapon.
+    if p.abuf>0:return p.abuf_slot
+    if inp.held('attack'):return 0
+    if inp.held('attack2'):return 1
+    return None
+
 def attack_substeps(fn):
     @wraps(fn)
     def update(p,dt,g):
