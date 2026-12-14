@@ -23,7 +23,14 @@ s=s.replace(old,"    landing=landing_pose(p,clips)\n    if landing is not None:r
 old="    if not p.on_ground:"
 assert s.count(old)==1
 s=s.replace(old,"    slam=slam_pose(p,clips)\n    if slam is not None:return slam\n"+old)
-s+="\nfrom .vortex_animation import landing_pose,slam_pose\n"
+old="    if abs(p.vx)>30:"
+assert s.count(old)==1
+s=s.replace(old,"    running=run_pose(p,clips)\
+    if running is not None:return running\
+"+old)
+s+="\
+from .vortex_animation import landing_pose,slam_pose,run_pose\
+"
 ast.parse(s);p.write_text(s,encoding="utf-8")
 p=root/"game.py";s=p.read_text(encoding="utf-8")
 s+="\nfrom . import vortex_animation as _vortex_animation\n_vortex_animation.install()\n"

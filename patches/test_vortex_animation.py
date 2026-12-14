@@ -22,6 +22,22 @@ assert V.draw_player(lambda p,*a:p.vx,p,None,None,0,False)==0. and p.vx==150
 p.hit_wall=False;p.x+=10.;V.advance_player(p,p.x-10.,True)
 assert not p._vortex_wall_idle and p._vortex_stride_clock==0.
 p.on_ground=False;V.advance_player(p,35.,True);assert p._vortex_stride_clock is None
+# Real authored sprint frames exclude the stop and neutral bookends.
+p.on_ground=True;p.vx=180;p.facing=1;p._vortex_wall_idle=False
+p._vortex_transition_t=0.;p._vortex_stride_clock=0.
+run_ids=set()
+for k in range(50):
+    p._vortex_stride_clock=k/24
+    run_ids.add(V.run_pose(p,{'run':13})[1])
+assert run_ids==set(range(1,11)),run_ids
+p.facing=-1;V.locomotion_transition(p,True,180,1,.016)
+assert V.run_pose(p,{'run':13})==('run',11)
+V.locomotion_transition(p,True,150,-1,.06)
+assert V.run_pose(p,{'run':13})==('run',1)
+p.vx=0;V.locomotion_transition(p,True,50,-1,.016)
+assert V.run_pose(p,{'run':13})==('run',11)
+V.locomotion_transition(p,True,0,-1,.12)
+assert V.run_pose(p,{'run':13}) is None
 for n in (1,2,3,6,12):
     ids=[V.cycle(n,i/100) for i in range(100)]
     assert min(ids)>=0 and max(ids)<n
@@ -135,6 +151,19 @@ for motion in ("idle","run","jump","roll"):
         frames.append(snapshot(frame))
     assert len(selected)>1 and len({im.tobytes() for im in frames})>1,motion
     gif("player-"+motion,frames,42 if motion in ("jump","roll") else 55)
+# Preview the actual turn pose on both sides, including the authored brake.
+p.on_ground=True;p.roll_t=0.;p.vx=180.;p.facing=1;p._vortex_transition_t=0.
+turn_frames=[]
+for j in range(16):
+    old_face=p.facing
+    if j==5:p.facing=-1
+    V.locomotion_transition(p,True,p.vx,old_face,1/60)
+    p._vortex_stride_clock=j/24
+    frame=pygame.Surface((360,230));frame.fill((22,28,40))
+    V.draw_player(E.draw_pixel_player,p,frame,(p.cx-180,p.y+p.h-200),p.y+p.h+1,False)
+    turn_frames.append(snapshot(frame))
+gif("player-turn",turn_frames,40)
+p._vortex_transition_t=0.
 p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
 g.update_camera(0,snap=True);g.draw()
 pygame.image.save(g.screen,str(out/"real-room.png"))

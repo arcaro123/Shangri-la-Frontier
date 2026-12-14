@@ -22,3 +22,8 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 - A l'aire: mantenir avall i prémer l'atac primari activa la caiguda. Conserva el descens normal per plataformes quan només es manté avall.
 - Efecte únic en aterrar sobre una superfície, recuperació breu i cancel·lació per esquiva, dany o canvi de sala. No concedeix invulnerabilitat ni salts nous.
 - Proves de col·lisió i consum de l'acció; animació de descens amb l'última postura del nou atles. Encara pendent de validació i de revisió artística.
+
+## Carrera i canvi de direcció
+- El cicle de carrera utilitza els deu fotogrames de desplaçament; les poses de frenada i repòs es reserven a les transicions.
+- Canvi de direcció i parada temporitzats independentment de la física. Es mantenen les prioritats de salt, esquiva, aterratge i atac.
+- Proves dels índexs de carrera i les transicions, amb GIF generat pel motor. Reutilitza les poses originals; no són nous dibuixos.

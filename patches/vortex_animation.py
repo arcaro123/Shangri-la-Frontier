@@ -27,16 +27,52 @@ def advance_player(p, old_x, was_running):
         clock += distance/REFERENCE_SPEED
     p._vortex_stride_clock = clock
 
+# The supplied 13-frame run strip includes neutral bookends and a
+# separate braking pose (11). Never replay braking in a continuous sprint.
+TURN_TIME=.085
+STOP_TIME=.10
+RUN_FRAMES=tuple(range(1,11))
+
+def locomotion_transition(p,was_grounded,old_vx,old_face,dt):
+    p._vortex_transition_t=max(0.,getattr(p,'_vortex_transition_t',0.)-dt)
+    if not p.on_ground or not was_grounded or p.dead or p.atk or any(
+        getattr(p,k,0)>0 for k in ('roll_t','stun','hurt_anim_t','heal_t','land_t','throw_t')):
+        p._vortex_transition_t=0.
+        return
+    if abs(old_vx)>55 and old_face!=p.facing:
+        p._vortex_transition='turn';p._vortex_transition_t=TURN_TIME
+        p._vortex_stride_clock=0.
+    elif abs(old_vx)>30>=abs(p.vx):
+        p._vortex_transition='stop';p._vortex_transition_t=STOP_TIME
+    elif abs(p.vx)>30 and getattr(p,'_vortex_transition',None)=='stop':
+        p._vortex_transition_t=0.
+
+def run_pose(p,clips):
+    if not p.on_ground or getattr(p,'_vortex_wall_idle',False):return None
+    t=getattr(p,'_vortex_transition_t',0.)
+    mode=getattr(p,'_vortex_transition',None)
+    if t>0 and mode in ('turn','stop'):
+        i=11 if t>(TURN_TIME if mode=='turn' else STOP_TIME)*.45 else (1 if mode=='turn' else 12)
+        return 'run',min(clips['run']-1,i)
+    if abs(p.vx)>30:
+        clock=getattr(p,'_vortex_stride_clock',None)
+        if clock is None:clock=p.anim
+        return 'run',min(clips['run']-1,RUN_FRAMES[int(max(0.,clock)*24)%len(RUN_FRAMES)])
+    return None
+
 def player_update(fn):
     @wraps(fn)
     def update(p,*a,**kw):
         x=p.x
         grounded=p.on_ground
         running=locomoting(p)
+        old_vx,old_face=p.vx,p.facing
+        dt=a[0] if a else kw.get('dt',0.)
         result=fn(p,*a,**kw)
         if not grounded and p.on_ground:
             p._vortex_land_duration=max(.10,p.land_t)
         advance_player(p,x,running)
+        locomotion_transition(p,grounded,old_vx,old_face,dt)
         return result
     return update
 
