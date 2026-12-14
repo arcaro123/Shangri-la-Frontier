@@ -58,4 +58,30 @@ def bake(path):
         cloak=Image.new('RGBA',(128,128));cloak.paste(src,(0,0),mask);pose.alpha_composite(cloak)
         atlas.paste(pose,(i*128,0))
     atlas.save(path)
-if __name__=='__main__':bake(Path(sys.argv[1])/'assets/pixel/player_jump.png')
+def bake_idle(path):
+    # Two explicitly pixel-painted eyelid poses, using the existing skin
+    # palette and preserving the head silhouette, feet and all equipment.
+    path=Path(path);atlas=Image.open(path).convert('RGBA')
+    assert atlas.size==(1152,128),atlas.size
+    for i,closed in ((3,False),(4,True)):
+        frame=atlas.crop((128*i,0,128*(i+1),128))
+        d=ImageDraw.Draw(frame)
+        y=43 if i==3 else 42
+        dark=(43,48,29,255);mid=(113,120,64,255)
+        light=(154,161,83,255);ink=(10,9,9,255)
+        if closed:
+            d.polygon([(65,y),(67,y),(69,y+1),(70,y+2),(67,y+2),(65,y+1)],fill=mid)
+            d.line([(65,y),(67,y),(69,y+1)],fill=light)
+            d.line([(65,y+1),(67,y+2),(69,y+2),(70,y+1)],fill=dark)
+            d.point((70,y+2),fill=ink)
+        else:
+            d.line([(66,y),(67,y),(68,y+1)],fill=mid)
+            d.line([(66,y+1),(67,y+1)],fill=light)
+            d.point((68,y+2),fill=(193,28,37,255))
+        atlas.paste(frame,(128*i,0))
+    atlas.save(path)
+
+if __name__=='__main__':
+    root=Path(sys.argv[1])/'assets/pixel'
+    bake(root/'player_jump.png')
+    bake_idle(root/'player_idle.png')

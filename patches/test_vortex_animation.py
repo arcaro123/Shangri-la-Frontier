@@ -58,6 +58,16 @@ descent=[jump_sheet.crop((i*128,0,(i+1)*128,128)) for i in range(8,13)]
 assert len({im.tobytes() for im in descent})==5
 assert all(im.getbbox() for im in descent)
 assert descent[-1].getbbox()[3]>descent[0].getbbox()[3]
+idle_sheet=Image.open(source/"player_idle.png").convert("RGBA")
+assert idle_sheet.size==(1152,128)
+closed=idle_sheet.crop((4*128,0,5*128,128))
+open_pose=idle_sheet.crop((5*128,0,6*128,128))
+assert closed.crop((64,41,72,46)).tobytes()!=open_pose.crop((64,41,72,46)).tobytes()
+assert closed.crop((0,48,128,128)).tobytes()==open_pose.crop((0,48,128,128)).tobytes()
+assert V.idle_pose(NS(anim=3.55),{'idle':9})==('idle',3)
+assert V.idle_pose(NS(anim=3.64),{'idle':9})==('idle',4)
+assert V.idle_pose(NS(anim=3.73),{'idle':9})==('idle',3)
+assert all(V.idle_pose(NS(anim=k*.05),{'idle':9})[1] not in (3,4) for k in range(70))
 def gif(name,frames,duration=70):
     assert len(frames)>1
     frames[0].save(out/(name+".gif"),save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
@@ -158,7 +168,7 @@ for motion in ("idle","run","jump","roll"):
     frames=[];selected=set();p.atk=None;p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
     for i in range(24):
         q=i/23
-        if motion=="idle":p.anim=q*1.25
+        if motion=="idle":p.anim=q*3.8
         elif motion=="run":p.vx=180.;p.anim=q*1.0;p._vortex_stride_clock=p.anim
         elif motion=="jump":
             p.on_ground=False;p.vy=-680+q*1400;p.jump_t=max(0.,.16-q*.8)

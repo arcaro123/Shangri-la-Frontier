@@ -32,3 +32,7 @@ La validació 49376630701 va superar la suite completa; 49377094437 va passar le
 - Els ratpenats continuen el moviment d'ales quan queden suspesos, amb prioritats intactes per a les altres accions.
 - Quan un enemic retrocedeix mantenint la mirada en el jugador, el cicle de passos es reprodueix a la inversa.
 - S'exporta també la seqüència de derrota de cadascun dels deu enemics amb el renderitzador real, per revisar els fotogrames existents.
+
+## Animació de repòs
+- Dos fotogrames amb parpelles repintades a resolució nativa, mantenint el mateix personatge i paleta. El parpelleig té temporització pròpia i no es repeteix a cada cicle de respiració.
+- Validació de les zones de píxels i de la selecció temporal; revisió visual pendent.

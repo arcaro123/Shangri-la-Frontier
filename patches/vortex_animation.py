@@ -96,6 +96,17 @@ def draw_player(native,p,s,cam,bottom,blink):
     finally:
         p.anim=old
 
+# Blink poses are not part of the continuous breathing loop. Use them
+# briefly on a deterministic, simulation-time schedule instead.
+IDLE_LOOP=(0,1,2,5,6,7,8)
+def idle_pose(p,clips):
+    if clips['idle']!=9:return 'idle',int(p.anim*8)%clips['idle']
+    age=max(0.,p.anim)
+    blink=age%3.8
+    if 3.52<=blink<3.76:
+        return 'idle',4 if 3.58<=blink<3.70 else 3
+    return 'idle',IDLE_LOOP[int(age*8)%len(IDLE_LOOP)]
+
 def slam_pose(p,clips):
     if getattr(p,'_vortex_slam',False) and not p.on_ground:
         return 'jump',min(clips['jump']-1,12)
