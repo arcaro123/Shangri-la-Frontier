@@ -1,0 +1,36 @@
+name: VORTEX · Auditoria del motor i dels atles
+on:
+  push:
+    branches: [vortex-fase-1]
+    paths: ['.github/workflows/vortex-source-audit.yml']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Inspect the original player controller and sprite selectors
+        run: |
+          unzip -q shangri-web-part-1.zip -d game
+          unzip -q shangri-web-part-2.zip -d game
+          python - <<'PY'
+          import ast
+          from pathlib import Path
+          root=Path('game/deepcells')
+          for file in ('entities.py','animation_timing.py','pixel_player.py','settings.py'):
+              p=root/file
+              if not p.exists():continue
+              s=p.read_text();tree=ast.parse(s)
+              print('===',file,'===')
+              for node in tree.body:
+                  if isinstance(node,ast.ClassDef) and node.name=='Player':
+                      for m in node.body:
+                          if isinstance(m,ast.FunctionDef) and m.name in ('__init__','update','draw','start_attack','update_attack'):
+                              print(ast.get_source_segment(s,m))
+                  elif isinstance(node,ast.FunctionDef) and file in ('animation_timing.py','pixel_player.py'):
+                      print(ast.get_source_segment(s,node))
+          print('=== Player assets ===')
+          for p in sorted(Path('game/assets').rglob('*')):
+              if p.is_file() and ('player' in p.name.lower() or 'hero' in p.name.lower()):print(p)
+          PY

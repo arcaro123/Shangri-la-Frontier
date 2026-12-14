@@ -1,0 +1,55 @@
+"""Vortex 1–3: real assets, frame routing and non-mutating presentation."""
+import os
+os.environ["SDL_VIDEODRIVER"]="dummy";os.environ["SDL_AUDIODRIVER"]="dummy"
+import pygame
+from pathlib import Path
+from types import SimpleNamespace as NS
+from deepcells.game import Game
+from deepcells import vortex_animation as V, entities as E, pixel_enemies as PX, enemy_animation_upgrade as AU
+from deepcells import player_attack_art as A
+from deepcells.weapons import WEAPONS
+p=NS(on_ground=True,vx=150,dead=False,atk=None,anim=3.,x=10.)
+V.advance_player(p,0.,False);assert p._vortex_stride_clock==3.
+p.x=25.;V.advance_player(p,10.,True);assert abs(p._vortex_stride_clock-3.1)<1e-8
+def native(p,*args):return p.anim
+assert abs(V.draw_player(native,p,None,None,0,False)-3.1)<1e-8 and p.anim==3.
+p.on_ground=False;V.advance_player(p,25.,True);assert p._vortex_stride_clock is None
+for n in (1,2,3,6,12):
+    ids=[V.cycle(n,i/100) for i in range(100)]
+    assert min(ids)>=0 and max(ids)<n
+    if n>3:assert set(ids)==set(range(1,n-1))
+old=pygame.display.set_mode
+pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
+g=Game();pygame.display.set_mode=old
+g.load_level(0);g.mode="play";g.fade=0.;g.iris=None
+out=Path("vortex-block-preview");out.mkdir(exist_ok=True)
+for cls in ("Archer","Knight","Golem","Mage","Minotaur","Ogre","Flyer","Spider","Slime","Skeleton"):
+    e=getattr(E,cls)(480,310,("vortex",cls));name=PX.SPECIES[cls]
+    e.state="idle";e.vx=85;e.vy=0;e.on_ground=True;e.flash=0.;e._pixel_hurt_until=0.
+    surf=pygame.Surface((960,230));surf.fill((22,28,40))
+    n=PX.INDEX[name]["walk"];seen=set()
+    for i in range(8):
+        e._full_walk=i/8
+        e.x=60+i*120-e.w/2;e.y=200-e.h
+        role,idx=AU.sample(e,name,PX.INDEX[name]);assert role=="walk",(cls,role)
+        assert idx==V.cycle(n,i/8),(cls,idx)
+        seen.add(idx);e.render(surf,(0,0))
+    assert len(seen)>=min(2,n)
+    pygame.image.save(surf,str(out/(cls+"-walk.png")))
+# Verify the existing authored attack clips are still selected and render.
+p=g.player;p.on_ground=True;p.stun=0;p.roll_t=0;p.hurt_anim_t=0;p.heal_t=0
+for wid in ("llanca","espasa","katana","escut","bacul_gel","bacul_foc"):
+    w=dict(WEAPONS[wid],wid=wid,arts=())
+    p.weapons=[wid,"espasa"];p.cur=0
+    surf=pygame.Surface((900,210),pygame.SRCALPHA)
+    for i,q in enumerate((.05,.5,.95,1.05,1.5,2.1,2.5,2.95)):
+        t=q*w["startup"] if q<1 else w["startup"]+(q-1)*w["active"] if q<2 else w["startup"]+w["active"]+(q-2)*w["recovery"]
+        p.atk=dict(w=w,id=wid,t=t,last=False,dir="side",slot=0,combo=0,hit=set(),fired=False)
+        idx=A.frame_index(p.atk);assert 0<=idx<A.CLIPS[A.role(wid)][0]
+        if A.strip(A.clip_name(wid)) is not None:
+            assert A.draw(p,surf,(p.cx-55-i*110,p.y+p.h-170),p.y+p.h+1,False)
+    pygame.image.save(surf,str(out/(wid+"-attack.png")))
+p.atk=None;g.update_camera(0,snap=True);g.draw()
+pygame.image.save(g.screen,str(out/"real-room.png"))
+pygame.quit()
+print("VORTEX authored walk cycle and attack renderer regression passed.")

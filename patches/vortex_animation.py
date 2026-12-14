@@ -1,0 +1,69 @@
+"""Vortex 2–3: distance-driven authored locomotion, without modifying physics.
+The original frame selectors, asset files and all non-locomotion actions remain.
+"""
+import math
+from functools import wraps
+
+REFERENCE_SPEED = 150.
+MAX_STEP = 80.
+def locomoting(p):
+    return (p.on_ground and abs(p.vx)>6 and not p.dead and not p.atk
+            and not any(getattr(p,k,0)>0 for k in ("roll_t","stun","hurt_anim_t","heal_t")))
+
+def advance_player(p, old_x, was_running):
+    if not locomoting(p):
+        p._vortex_stride_clock = None
+        return
+    distance = abs(p.x-old_x)
+    clock = getattr(p,"_vortex_stride_clock",None)
+    if not was_running or clock is None or distance>MAX_STEP:
+        clock = float(p.anim)
+    else:
+        clock += distance/REFERENCE_SPEED
+    p._vortex_stride_clock = clock
+
+def player_update(fn):
+    @wraps(fn)
+    def update(p,*a,**kw):
+        x=p.x
+        running=locomoting(p)
+        result=fn(p,*a,**kw)
+        advance_player(p,x,running)
+        return result
+    return update
+
+def draw_player(native,p,s,cam,bottom,blink):
+    clock=getattr(p,"_vortex_stride_clock",None)
+    if clock is None or not locomoting(p):
+        return native(p,s,cam,bottom,blink)
+    old=p.anim
+    try:
+        p.anim=clock
+        return native(p,s,cam,bottom,blink)
+    finally:
+        p.anim=old
+
+def cycle(n,q):
+    # Skip the bookend neutral poses in long authored walk strips.
+    q=q%1.
+    if n<=0:raise ValueError("empty animation")
+    if n<=3:return min(n-1,int(q*n))
+    return 1+min(n-3,int(q*(n-2)))
+
+def enemy_sample(native,e,name,clips):
+    role,idx=native(e,name,clips)
+    if role=="walk" and name in ("archer","knight","golem","mage","minotaur","ogre","skeleton","spider","bat","slime"):
+        if math.hypot(e.vx,e.vy if e.flying else 0)>6:
+            q=getattr(e,"_full_walk",None)
+            if q is not None:
+                return role,cycle(clips[role],q)
+    return role,idx
+
+def install():
+    from . import entities as E, enemy_animation_upgrade as AU
+    E.Player.update=player_update(E.Player.update)
+    old=AU.sample
+    @wraps(old)
+    def sample(e,name,clips):
+        return enemy_sample(old,e,name,clips)
+    AU.sample=sample
