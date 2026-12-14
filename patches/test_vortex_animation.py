@@ -35,6 +35,13 @@ out=Path("vortex-block-preview");out.mkdir(exist_ok=True)
 source=out/"native-player-sheets";source.mkdir(exist_ok=True)
 for path in Path("assets/pixel").glob("player_*.png"):
     shutil.copyfile(path,source/path.name)
+# All five new descent poses are genuinely distinct pixels at native resolution.
+jump_sheet=Image.open(source/"player_jump.png").convert("RGBA")
+assert jump_sheet.size==(1664,128)
+descent=[jump_sheet.crop((i*128,0,(i+1)*128,128)) for i in range(8,13)]
+assert len({im.tobytes() for im in descent})==5
+assert all(im.getbbox() for im in descent)
+assert descent[-1].getbbox()[3]>descent[0].getbbox()[3]
 def gif(name,frames,duration=70):
     assert len(frames)>1
     frames[0].save(out/(name+".gif"),save_all=True,append_images=frames[1:],duration=duration,loop=0,disposal=2)
