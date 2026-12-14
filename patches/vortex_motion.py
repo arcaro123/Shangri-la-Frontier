@@ -47,7 +47,7 @@ def attack_substeps(fn):
         # A browser stall must not skip the entire active window.
         # Keep the same total elapsed time and original hit-ID protection.
         while dt>1e-8 and p.atk is attack and attack is not None:
-            step=min(dt,1/120)
+            step=min(dt,1/120/max(1.,getattr(p,'atk_speed',1.)))
             fn(p,step,g)
             dt-=step
     return update

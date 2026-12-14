@@ -11,12 +11,14 @@ def locomoting(p):
             and not any(getattr(p,k,0)>0 for k in ("roll_t","stun","hurt_anim_t","heal_t")))
 
 def advance_player(p, old_x, was_running):
+    p._vortex_wall_idle = False
     if not locomoting(p):
         p._vortex_stride_clock = None
         return
     distance = abs(p.x-old_x)
     if distance<.02 and getattr(p,'hit_wall',0):
         p._vortex_stride_clock=None
+        p._vortex_wall_idle=True
         return
     clock = getattr(p,"_vortex_stride_clock",None)
     if not was_running or clock is None or distance>MAX_STEP:
@@ -40,6 +42,15 @@ def player_update(fn):
 
 def draw_player(native,p,s,cam,bottom,blink):
     clock=getattr(p,"_vortex_stride_clock",None)
+    if getattr(p,"_vortex_wall_idle",False) and locomoting(p):
+        # The controller can still have a requested velocity at a solid wall.
+        # Use the authored idle pose without changing the simulation velocity.
+        old_vx=p.vx
+        try:
+            p.vx=0.
+            return native(p,s,cam,bottom,blink)
+        finally:
+            p.vx=old_vx
     if clock is None or not locomoting(p):
         return native(p,s,cam,bottom,blink)
     old=p.anim

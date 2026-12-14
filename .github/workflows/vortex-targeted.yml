@@ -85,6 +85,11 @@ jobs:
           python patches/player_attack_bake.py game
           python patches/biome_depth_bake.py game
           python patches/ascension_bake.py game
+          python patches/redesign_props.py game/assets props-preview
+          python patches/redesign_weapons.py game props-preview
+          python patches/art_revision_build.py game/assets
+          python patches/environment_style_build.py game/assets
+          python patches/exceptional_enemies_build.py game/assets
       - name: Valida controlador i transicions amb el motor real
         run: |
           cp patches/test_vortex_motion.py patches/test_vortex_animation.py game/

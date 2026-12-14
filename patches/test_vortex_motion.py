@@ -19,6 +19,8 @@ calls=[];p.atk={}
 @V.attack_substeps
 def update(p,dt,g):calls.append(dt)
 update(p,.075,None);assert abs(sum(calls)-.075)<1e-8 and max(calls)<=1/120
+calls.clear();p.atk_speed=3.
+update(p,.075,None);assert abs(sum(calls)-.075)<1e-8 and max(calls)<=1/360+1e-10
 print("Vortex controller constants, bounded dash and attack substeps passed.")
 
 import os

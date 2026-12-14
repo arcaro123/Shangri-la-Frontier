@@ -14,6 +14,11 @@ V.advance_player(p,0.,False);assert p._vortex_stride_clock==0.
 p.x=35.;V.advance_player(p,10.,True);assert abs(p._vortex_stride_clock-.1)<1e-8
 def native(p,*args):return p.anim
 assert abs(V.draw_player(native,p,None,None,0,False)-.1)<1e-8 and p.anim==3.
+p.hit_wall=True;V.advance_player(p,p.x,True)
+assert p._vortex_wall_idle and p._vortex_stride_clock is None
+assert V.draw_player(lambda p,*a:p.vx,p,None,None,0,False)==0. and p.vx==150
+p.hit_wall=False;p.x+=10.;V.advance_player(p,p.x-10.,True)
+assert not p._vortex_wall_idle and p._vortex_stride_clock==0.
 p.on_ground=False;V.advance_player(p,35.,True);assert p._vortex_stride_clock is None
 for n in (1,2,3,6,12):
     ids=[V.cycle(n,i/100) for i in range(100)]
