@@ -63,7 +63,12 @@ assert idle_sheet.size==(1152,128)
 closed=idle_sheet.crop((4*128,0,5*128,128))
 open_pose=idle_sheet.crop((5*128,0,6*128,128))
 assert closed.crop((64,41,72,46)).tobytes()!=open_pose.crop((64,41,72,46)).tobytes()
-assert closed.crop((0,48,128,128)).tobytes()==open_pose.crop((0,48,128,128)).tobytes()
+from PIL import ImageChops
+# Use a single original breathing pose as the base, so the eyelid is the
+# only region that changes during this very short transition.
+diff=ImageChops.difference(closed.convert("RGB"),open_pose.convert("RGB")).getbbox()
+assert diff and 64<=diff[0]<diff[2]<=72 and 41<=diff[1]<diff[3]<=46,diff
+assert closed.getchannel("A").tobytes()==open_pose.getchannel("A").tobytes()
 assert V.idle_pose(NS(anim=3.55),{'idle':9})==('idle',3)
 assert V.idle_pose(NS(anim=3.64),{'idle':9})==('idle',4)
 assert V.idle_pose(NS(anim=3.73),{'idle':9})==('idle',3)
@@ -166,8 +171,9 @@ p.land_t=0;p.jump_t=0;p._vortex_wall_idle=False
 # Inspect all original motion states as real engine-rendered loops.
 for motion in ("idle","run","jump","roll"):
     frames=[];selected=set();p.atk=None;p.roll_t=0.;p.on_ground=True;p.vx=0.;p.vy=0.;p.jump_t=0.;p._vortex_stride_clock=None
-    for i in range(24):
-        q=i/23
+    count=96 if motion=="idle" else 24
+    for i in range(count):
+        q=i/(count-1)
         if motion=="idle":p.anim=q*3.8
         elif motion=="run":p.vx=180.;p.anim=q*1.0;p._vortex_stride_clock=p.anim
         elif motion=="jump":
@@ -180,7 +186,7 @@ for motion in ("idle","run","jump","roll"):
         V.draw_player(E.draw_pixel_player,p,frame,(p.cx-180,p.y+p.h-200),p.y+p.h+1,False)
         frames.append(snapshot(frame))
     assert len(selected)>1 and len({im.tobytes() for im in frames})>1,motion
-    gif("player-"+motion,frames,42 if motion in ("jump","roll") else 55)
+    gif("player-"+motion,frames,40 if motion=="idle" else 42 if motion in ("jump","roll") else 55)
 # Preview the actual turn pose on both sides, including the authored brake.
 p.on_ground=True;p.roll_t=0.;p.vx=180.;p.facing=1;p._vortex_transition_t=0.
 turn_frames=[]

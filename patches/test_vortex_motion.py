@@ -93,10 +93,11 @@ with patch.object(g.inp,"held",side_effect=lambda key:key=="down"),patch.object(
         if p.on_ground:break
     assert p.on_ground and not V.slam_active(p) and len(hits)==1
     assert hits[0][0][2]==V.SLAM_RADIUS
+    assert V.slam_blocking(p) and p._vortex_slam_recovery>0
     for _ in range(15):p.update(1/60,g.inp,g)
     assert len(hits)==1
     # Grounded down + primary attack remains a normal attack input.
-    assert not V.slam_active(p)
+    assert not V.slam_active(p) and not V.slam_blocking(p)
 # Pure cancel paths: dodge, damage, room changes.
 p._vortex_slam=True;V.take_dash(p);assert not V.slam_active(p)
 p._vortex_slam=True;p.stun=.1;V.slam_tick(p,g.inp,r,.01);assert not V.slam_active(p)

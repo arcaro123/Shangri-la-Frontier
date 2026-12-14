@@ -63,16 +63,17 @@ def bake_idle(path):
     # palette and preserving the head silhouette, feet and all equipment.
     path=Path(path);atlas=Image.open(path).convert('RGBA')
     assert atlas.size==(1152,128),atlas.size
+    base=atlas.crop((128*5,0,128*6,128))
     for i,closed in ((3,False),(4,True)):
-        frame=atlas.crop((128*i,0,128*(i+1),128))
+        frame=base.copy()
         d=ImageDraw.Draw(frame)
-        y=43 if i==3 else 42
+        y=42
         dark=(43,48,29,255);mid=(113,120,64,255)
         light=(154,161,83,255);ink=(10,9,9,255)
         if closed:
-            d.polygon([(65,y),(67,y),(69,y+1),(70,y+2),(67,y+2),(65,y+1)],fill=mid)
+            d.polygon([(65,y),(67,y),(69,y+1),(70,y+2),(69,y+3),(66,y+3),(65,y+2)],fill=mid)
             d.line([(65,y),(67,y),(69,y+1)],fill=light)
-            d.line([(65,y+1),(67,y+2),(69,y+2),(70,y+1)],fill=dark)
+            d.line([(65,y+2),(67,y+3),(69,y+3),(70,y+2)],fill=dark)
             d.point((70,y+2),fill=ink)
         else:
             d.line([(66,y),(67,y),(68,y+1)],fill=mid)
