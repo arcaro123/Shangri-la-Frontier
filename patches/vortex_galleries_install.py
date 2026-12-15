@@ -87,6 +87,10 @@ edit("ascension","    modern=VR.variation(g)",
 edit("ascension","    if modern:g.expedition_state[VR.LAYOUT_KEY]=True",
      "    if modern:g.expedition_state[VR.LAYOUT_KEY]=True\n    g.expedition_state[GEAR.KEY]=gear")
 
+# V9/V10: exact frame-scoped neighborhood queries.
+shutil.copyfile(Path(__file__).with_name("vortex_neighbors.py"),root/"vortex_neighbors.py")
+edit("game","        self._enemy_ai_active = tuple(active)\n        self._pursuit_budget=3\n        for e in active:",
+     "        self._enemy_ai_active = tuple(active)\n        self._pursuit_budget=3\n        from . import vortex_neighbors as VN\n        self._vortex_ai_max_height=max((e.h for e in active),default=0)\n        for e in VN.ordered(self,active):")
 # V7/V8 mutation and merchant services; only visible inside a real refuge.
 shutil.copyfile(Path(__file__).with_name("vortex_refuge.py"),root/"vortex_refuge.py")
 p=root/"game.py"
@@ -102,3 +106,9 @@ edit("ascension","    gear=GEAR.inherit(g)",
      "    gear=GEAR.inherit(g)\n    from . import vortex_refuge as REFUGE\n    mutations=REFUGE.inherited(g)")
 edit("ascension","    g.expedition_state[GEAR.KEY]=gear",
      "    g.expedition_state[GEAR.KEY]=gear\n    g.expedition_state[REFUGE.KEY]=mutations")
+
+# V11/V12: new-run variants and an optional rare guard; reuse approved art.
+shutil.copyfile(Path(__file__).with_name("vortex_variants.py"),root/"vortex_variants.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_variants as VARIANTS\nVARIANTS.install()\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")

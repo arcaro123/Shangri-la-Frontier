@@ -98,10 +98,17 @@ def attack_substeps(fn):
     @wraps(fn)
     def update(p,dt,g):
         attack=p.atk
-        # A browser stall must not skip the entire active window.
-        # Keep the same total elapsed time and original hit-ID protection.
+        # The same bounded native substeps are retained during preparation
+        # and contact. Only a strictly completed active window is eligible
+        # for the cheaper recovery path; never skip its first frame.
         while dt>1e-8 and p.atk is attack and attack is not None:
-            step=min(dt,1/120/max(1.,getattr(p,'atk_speed',1.)))
+            speed=max(1.,getattr(p,'atk_speed',1.))
+            w=attack.get("w",{})
+            t=attack.get("t",0.)
+            recovering=("startup" in w and "active" in w and
+                        t>w["startup"]+w["active"]+1/120 and
+                        (w.get("kind")=="melee" or attack.get("fired",False)))
+            step=min(dt,(1/60 if recovering else 1/120)/speed)
             fn(p,step,g)
             dt-=step
     return update

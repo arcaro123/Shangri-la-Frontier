@@ -54,7 +54,9 @@ ATTACK_STATES=frozenset(("windup","attack","pounce","slam","charge","leap","land
 RANGED=frozenset(("Archer","Mage","Imp"))
 HEAVY=frozenset(("Ogre","Golem","Charger","Knight"))
 def nearby_attackers(g,e):
-    return sum(1 for o in getattr(g,"_enemy_ai_active",g.enemies)
+    from . import vortex_neighbors as VN
+    source=getattr(g,"_enemy_ai_active",g.enemies)
+    return sum(1 for o in VN.candidates(g,e,520,200,source)
                if o is not e and not o.dead and not o.boss and o.state in ATTACK_STATES
                and abs(o.cx-e.cx)<520 and abs(o.cy-e.cy)<200)
 def can_start(g,e,limit=2):

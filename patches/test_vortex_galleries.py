@@ -438,4 +438,49 @@ RF.contact(g,a,1);assert abs(p.roll_cd-.9)<.001
 assert not RF.buy(g,0,0)[0]
 print("V7/V8: limited mutations, independent deterministic stock, no double purchase, native equip/forge and checkpoint reload.")
 
+# V11/V12: seeded plans on actual native entities, stable checkpoint keys,
+# all variant animation frames from the existing approved sprites.
+from deepcells import vortex_variants as VV, ascension as ASC, pixel_enemies as PX, bestiary as B
+from deepcells import approved_enemy_roster as R
+kinds=set();rare_tested=False;plans=0
+for level in range(1,8):
+    for seed in range(1,7):
+        g.reset_progress(seed)
+        g.expedition_state.pop(ASC.KEY,None)
+        g.expedition_state[VR.LAYOUT_KEY]=True
+        g.load_level(level);g.mode="play"
+        if ASC.second(g):continue
+        original=VV.plan
+        state=g.expedition_state.get(VV.KEY,{})
+        rows=state.get("%s:%s"%(seed,level),[])
+        if rows:plans+=1
+        assert len(rows)<=3 and len({row[0] for row in rows})==len(rows)
+        variants=[e for e in g.enemies if getattr(e,"_asc_kind",None) is not None and not getattr(e,"_vortex_rare",False)]
+        for e in variants:
+            kinds.add(e._asc_kind)
+            assert type(e).__name__ in R.NORMAL and e.key[1] in {row[0] for row in rows}
+            assert B.variant_for(e)==ASC.NAMES[e._asc_kind]
+        if variants and plans==1:
+            e=variants[0];g.player.x=e.cx-100-g.player.w/2;g.player.y=e.y+e.h-g.player.h
+            g.fade=0.;g.iris=None;g.update_camera(0,snap=True);g.draw()
+            pygame.image.save(g.screen,str(out/"vortex-variant.png"))
+        if rows:
+            plan_copy=[row[:] for row in rows];ids={e.key for e in variants}
+            g.load_level(level)
+            assert g.expedition_state[VV.KEY]["%s:%s"%(seed,level)]==plan_copy
+            assert {e.key for e in g.enemies if getattr(e,"_asc_kind",None) is not None and not getattr(e,"_vortex_rare",False)}==ids
+        rare=next((e for e in g.enemies if getattr(e,"_vortex_rare",False)),None)
+        if rare is not None and not rare_tested:
+            rare_tested=True
+            assert rare.elite and rare.name==VV.RARE_NAME and B.variant_for(rare)==VV.RARE_NAME
+            cells=rare.cells;VV.rare(g);assert rare.cells==cells
+            VV.rare_tick(rare,.2);assert abs(rare.vuln_mult-rare._asc_vuln*.58)<.001
+            VV.rare_tick(rare,1.5);assert rare.vuln_mult==rare._asc_vuln
+            VV.rare_tick(rare,3.5);assert abs(rare.vuln_mult-rare._asc_vuln*.58)<.001
+            g.player.x=rare.cx-100-g.player.w/2;g.player.y=rare.y+rare.h-g.player.h
+            g.fade=0.;g.iris=None;g.update_camera(0,snap=True);g.draw()
+            pygame.image.save(g.screen,str(out/"vortex-rare-guardian.png"))
+assert plans>0 and len(kinds)>=3 and rare_tested,(plans,kinds,rare_tested)
+print("V11/V12: actual variant plans",plans,"palettes",sorted(kinds),"rare guardian verified.")
+
 pygame.quit()
