@@ -13,6 +13,7 @@ def stats(item):
     """Only unconditional item affixes. No player mutation, random draws,
     cooldown consumption or misleading assumptions about conditional effects."""
     w=dict(GEAR.WEAPONS[item["id"]])
+    w["wid"]=item["id"]
     for key in item["mods"]:
         _,_,_,field,op,value,cond,_=GEAR.AFFIXES[key]
         if cond=="always" and field in ("dmg","startup","recovery") and op=="mul":w[field]*=value
