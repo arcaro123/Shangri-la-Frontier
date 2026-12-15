@@ -7,7 +7,8 @@ from pathlib import Path
 from deepcells.game import Game
 from deepcells.levels import build_level,Gen
 from deepcells.maze import build
-from deepcells import exploration as ex
+from deepcells import exploration as ex, vortex_galleries as VG
+from unittest.mock import patch
 
 for level,m in enumerate(ex.MYSTERIES):
     rule,answer=m[2:4];steps=[]
@@ -35,7 +36,11 @@ print("128 generated maps: all puzzle objects fit; terrain, spawns and portals u
 vault_counts=[0]*8
 for seed in range(1,17):
     for level in range(8):
-        old=build(Gen(level,seed));new=build_level(level,seed)
+        old=build(Gen(level,seed))
+        # Isolate the older vault-only contract. The new gallery geometry
+        # and appended slots are independently compared in test_vortex_galleries.
+        with patch.object(VG,'extend',side_effect=lambda r,s:r):
+            new=build_level(level,seed)
         assert old.spawns==new.spawns and old.portal==new.portal and old.boss_keys==new.boss_keys
         assert old.layout_edges==new.layout_edges and old.start==new.start and old.arenas==new.arenas
         vault=new.mystery_vault

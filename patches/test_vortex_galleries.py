@@ -13,6 +13,10 @@ pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 g=Game();pygame.display.set_mode=old
 out=Path("vortex-block456-preview");out.mkdir(exist_ok=True)
 counts=[0]*8
+from deepcells.weapons import WEAPONS
+# Verify all weapon choices refer to the real catalogue, not guessed IDs.
+invalid={w for pair in V.WEAPONS for w in pair if w not in WEAPONS}
+assert not invalid,invalid
 for n in range(8):
     for seed in range(1,9):
         with patch.object(V,"extend",side_effect=lambda r,s:r):
@@ -24,6 +28,8 @@ for n in range(8):
         counts[n]+=1
         lo,hi,roof,floor=(info[k] for k in ("lo","hi","roof","floor"))
         assert r.spawns[-2][3]["vortex_gallery"] and r.spawns[-1][3]["vortex_gallery"]
+        assert info['weapon'] in WEAPONS
+        assert V.gallery_relic(info['theme'],0).get_bounding_rect().height>40
         assert len(info["shafts"])==2 and all(r.tile(x,floor)=="=" for shaft in info["shafts"] for x in shaft)
         assert all(r.tile(x,floor)=="#" for x in range(lo+6,hi-5))
         assert all(r.tile(x,roof)=="." for x in range(lo,hi+1))

@@ -68,7 +68,7 @@ def extend(room,seed):
     room.spawn("W",center-2,floor-1,dict(kind="weapon",id=wid,vortex_gallery=True))
     room.spawn("W",center+2,floor-1,dict(kind="cells",n=80+20*n,vortex_gallery=True))
     room.torches.extend(((lo+7,roof+2),(hi-7,roof+2)))
-    room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid)
+    room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid,center=center)
     return room
 
 def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c)
@@ -113,6 +113,28 @@ def architecture(theme,height,kind):
             pygame.draw.line(s,accent,(64,39),(64,77),2)
     return s
 
+@lru_cache(maxsize=24)
+def gallery_relic(theme,kind):
+    # Hand-authored 48x64 pixel-art silhouette, each material uses the biome's
+    # palette; masonry plinth and framed inlay rather than a floating icon.
+    p=THEMES[theme];s=pygame.Surface((48,64),pygame.SRCALPHA)
+    dark=shade(p["wall"],.52);base=shade(p["wall"],.94);edge=shade(p["hi"],.78)
+    jewel=shade(p["accent"],.9)
+    pygame.draw.polygon(s,dark,[(4,60),(10,53),(10,44),(15,40),(33,40),(38,44),(38,53),(44,60),(44,63),(4,63)])
+    pygame.draw.lines(s,edge,False,[(5,59),(12,52),(36,52),(43,59)],2)
+    pygame.draw.rect(s,base,(12,44,24,7));pygame.draw.line(s,edge,(13,44),(34,44))
+    if kind==0:
+        pts=[(24,2),(34,16),(30,33),(24,40),(17,32),(14,16)]
+        pygame.draw.polygon(s,dark,pts);pygame.draw.polygon(s,jewel,[(24,5),(31,17),(28,31),(24,36),(19,29),(17,17)])
+        pygame.draw.polygon(s,edge,[(24,5),(24,34),(17,17)])
+        pygame.draw.line(s,base,(24,7),(30,17),2)
+    else:
+        pygame.draw.polygon(s,dark,[(24,3),(36,13),(36,29),(24,40),(12,29),(12,13)])
+        pygame.draw.polygon(s,base,[(24,6),(33,14),(33,28),(24,36),(15,28),(15,14)])
+        pygame.draw.polygon(s,jewel,[(24,12),(30,21),(24,30),(18,21)])
+        pygame.draw.line(s,edge,(24,12),(18,21),2)
+    return s
+
 def draw(g,cam):
     info=getattr(g.room,"vortex_gallery",None)
     if not info:return
@@ -122,6 +144,21 @@ def draw(g,cam):
         px=x*TILE+16-cx
         if -130<px<s.get_width()+130:
             s.blit(architecture(info["theme"],floor-roof,i%2),(round(px-64),round(roof-cy)))
+    # Central architectural focal point: two carved relics and a suspended
+    # chain, all world anchored. Animation is limited to light motes.
+    center=info["center"]*TILE+TILE/2
+    for i,offset in enumerate((-112,112)):
+        wx=center+offset;x=round(wx-cx);y=round(floor-cy)
+        if -40<x<s.get_width()+40:
+            s.blit(gallery_relic(info["theme"],i),(x-24,y-64))
+            if getattr(g,"_perf_level",0)<2:
+                import math
+                t=g.real_t
+                color=shade(THEMES[info["theme"]]["accent"],.8)
+                for j in range(5):
+                    px=x+round(math.sin(t*.8+j*1.7)*12)
+                    py=y-48-round((t*13+j*11)%36)
+                    pygame.draw.rect(s,color,(px,py,2,2))
     # A small luminous mark at each entrance; artwork is behind terrain.
     for shaft in info["shafts"]:
         x=(shaft[2]+.5)*TILE

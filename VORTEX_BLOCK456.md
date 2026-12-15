@@ -8,3 +8,7 @@ Fase 5: arquitectura modular pixel art específica de cada família de biomes, d
 Fase 6: recompenses de galeria diferenciades per bioma amb l'actual sistema de plànols i cofres. Encara no és el sistema complet de mutacions i sinergies.
 
 Proves de generació, preservació de les aparicions, i captures reals per a revisió. No es declara acabat el bloc fins a la verificació visual i funcional.
+
+## Segona iteració
+- Aïllada la regressió del test dels secrets antics: conserva la comparació exacta de la geometria antiga mentre el nou test comprova les galeries i els identificadors previs.
+- Dues peces decoratives de pixel art pròpies, amb materials de cada bioma i motes animades. Afegida comprovació dels identificadors d'armes.
