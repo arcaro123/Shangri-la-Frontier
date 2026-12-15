@@ -46,3 +46,5 @@ Els patrons especials dels set guardians reserven la preparació, les pulsacions
 
 ## Bloc final · informació contextual i renderització
 Publicació estable e40a78c confirmada; segona publicació 9793928 iniciada des de la versió 4949ed2 amb proves globals correctes. El següent canvi mostra preparació, pulsació encadenada i recuperació amb informació textual al guardià, afegeix un resum de ressonàncies a la pausa sense moure els botons i indexa els detalls de mur per dibuixar només els visibles conservant-ne l'ordre. Proves de dibuix dels guardians, col·lisions de la interfície i equivalència dels índexs afegides. Pendent de CI.
+
+Correcció de la prova d'indexació: el filtre M8 exclou també escenografia, altars, bancs, portals i trampes. La comparació de referència conserva aquest mateix filtre i només substitueix l'índex de spawns pel recorregut lineal original.

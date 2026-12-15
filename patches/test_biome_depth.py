@@ -37,9 +37,14 @@ for n in range(len(LEVELS)):
     # edges and spawn coordinates. No changes to prop placement.
     for wx in range(0,r.w*32,71):
         for wy in range(0,r.h*32,97):
-            expected=any(abs(wx-l["x"])<70 and l["high"]-80<=wy<=l["low"]+32 for l in r.lifts)
-            expected=expected or any(abs(wx-x)<42 and abs(wy-y)<66 for _,x,y,_ in r.spawns)
-            assert biome_living.blocked(g,wx,wy)==expected
+            # M8 wraps blocked() with extra scenery exclusions. Compare
+            # both paths with exactly the same wrapper, not just its base.
+            from deepcells import environment_finish as EF
+            def reference(game,x,y):
+                return (any(abs(x-l["x"])<70 and l["high"]-80<=y<=l["low"]+32 for l in r.lifts)
+                        or any(abs(x-px)<42 and abs(y-py)<66 for _,px,py,_ in r.spawns))
+            expected=EF.blocked(g,wx,wy,reference)
+            assert biome_living.blocked(g,wx,wy)==expected,(n,wx,wy)
     # Compare the culling index against the original full scan at multiple
     # camera positions, including negative edges and vertically offset rooms.
     for cx in range(-60,r.w*32,617):
