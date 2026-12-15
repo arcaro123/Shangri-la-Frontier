@@ -591,4 +591,44 @@ for level in range(1,8):
 assert natural>0
 print("V16/V17: 20 ordinary encounters, stable modern schedules, native transaction, persistent choice and one-time refuge delivery.")
 
+# V18/V19: native guild menu, project gates, real bays, class kit
+# preservation, run-only rank and specialization through checkpoint reload.
+from deepcells import vortex_guild as GU, sanctuary_life_upgrade as LIFE
+from deepcells.classes import CLASSES
+g.meta["longquest"]={}
+g.reset_progress(73192);g.load_hub();g.mode="pause"
+assert ("Casa dels gremis","vortex_guild") in g.menu_items()
+g.do_menu("vortex_guild");assert g.mode==GU.MODE
+g.draw();pygame.image.save(g.screen,str(out/"guild-classes.png"))
+assert set(GU.CLASS_PATHS)=={c["id"] for c in CLASSES} and not GU.restore(g,"garden")
+g.meta["restoration"]=3;g.meta["fragments"]=10
+VE.permanent(g.meta)["aid"]=["garden","archive","forge"]
+for k in GU.PROJECTS:
+    original=LIFE.room_panel(g,k,3)
+    assert GU.restore(g,k)
+    updated=LIFE.room_panel(g,k,3)
+    assert updated.get_size()==original.get_size()
+    assert pygame.image.tobytes(updated,"RGBA")!=pygame.image.tobytes(original,"RGBA")
+    assert not GU.restore(g,k)
+assert g.meta["fragments"]==4
+g._guild_tab=1;g.draw();pygame.image.save(g.screen,str(out/"guild-projects.png"))
+for c in CLASSES:
+    for path in (0,1):
+        GU.meta(g)["paths"][c["id"]]=path
+        g.new_game(c["id"]);p=g.player
+        assert p.weapons==c["weapons"] and p.skills==c["skills"]
+        assert p.max_flasks==c.get("flasks",2)+1
+        assert GEAR.equipped(g,0)["q"]==1
+        assert GU.rank(g)==1 and GU.profile(g)==GU.CLASS_PATHS[c["id"]][path]
+        assert g.expedition_state[GU.KEY]["archive_used"]
+        p.on_ground=True;p.atk=None
+        p.start_attack(0,g.inp,g)
+        assert p.atk and p.atk["_guild_effect"][0]==GU.profile(g)[1]
+        g.save();assert g.load_save()
+        assert GU.rank(g)==1 and GU.profile(g)==GU.CLASS_PATHS[c["id"]][path]
+        g.expedition_state[VR.KEY]=[0,1,2,3,4]
+        assert GU.rank(g)==3
+        assert GU.inheritance(g)["completed"]==4
+print("V18/V19: three project services, restored actual panels, fourteen class branches, fixed native kits and saved ranks.")
+
 pygame.quit()
