@@ -20,7 +20,7 @@ from deepcells import vortex_attunements as VA, expedition_features as EF
 invalid={w for pair in V.WEAPONS for w in pair if w not in WEAPONS}
 assert not invalid,invalid
 for n in range(8):
-    for seed in range(1,9):
+    for seed in range(1,17):
         with patch.object(V,"extend",side_effect=lambda r,s:r):
             oldroom=build_level(n,seed)
         r=build_level(n,seed);info=r.vortex_gallery
@@ -61,7 +61,8 @@ for n in range(8):
                 p.on_ground=True;p.last_safe=(p.x,p.y)
                 keys=set();pressed=set()
                 inp=SimpleNamespace(axis=lambda:0,held=lambda k:k in keys,pressed=lambda k:k in pressed)
-                while p.y+p.h>floor*TILE+.1:
+                for attempt in range(len(levels)+1):
+                    if p.y+p.h<=floor*TILE+.1:break
                     start=p.y+p.h
                     keys.add("jump");pressed.add("jump")
                     p.update(1/120,inp,g);pressed.clear()
@@ -76,6 +77,16 @@ for n in range(8):
                     if abs(p.y+p.h-levels[-1]*TILE)<.1 and p.on_ground:break
                 assert p.on_ground and abs(p.y+p.h-levels[-1]*TILE)<.1,(n,seed,tx,p.y+p.h,levels)
                 climbed+=1
+            # Verify the actual horizontal connection between both shafts.
+            left,right=g.room.vortex_gallery["landings"]
+            p=Player();g.player=p;p.abilities["djump"]=False
+            p.x=(left[0]+.5)*TILE-p.w/2;p.y=floor*TILE-p.h
+            p.on_ground=True;p.last_safe=(p.x,p.y)
+            inp=SimpleNamespace(axis=lambda:1,held=lambda k:False,pressed=lambda k:False)
+            for tick in range(600):
+                p.update(1/120,inp,g)
+                if p.cx>=(right[0]+.5)*TILE:break
+            assert p.cx>=(right[0]+.5)*TILE and abs(p.y+p.h-floor*TILE)<.1,(n,seed,p.cx,p.y)
             g.player=p0
 # Real choice menu, actual weapon preparation, repeat/reload protection.
 for n in range(8):
@@ -86,6 +97,14 @@ for n in range(8):
     break
 g.seed=seed;g.expedition_state={};g.load_level(n);g.mode="play"
 o=VA.gallery_object(g);assert o in g.expedition_objects
+# Open both gallery chests through the real one-use reward handler.
+chests=[c for c in g.chests if c.extra.get("vortex_gallery")]
+assert len(chests)==2
+for c in chests:
+    assert not c.taken and c.key not in g.collected
+    g.open_chest(c);assert c.taken and c.key in g.collected
+    rewards=(len(g.pickups),len(g.drops));g.open_chest(c)
+    assert rewards==(len(g.pickups),len(g.drops))
 g.player.x=o["x"]-g.player.w/2;g.player.y=o["y"]-g.player.h
 g.enemies=[];g.room.active_doors.clear();g.amb_active=None
 p=g.player;p.weapons=["espasa","bacul_gel"]
@@ -107,10 +126,11 @@ assert WEAPONS["espasa"]["dmg"]<w["dmg"]
 g.expedition_state[VA.KEY]={VA.key(g):choice}
 p.atk=None;g.save();assert g.load_save()
 assert VA.ranks(g)[choice]==1 and VA.claimed(g,VA.gallery_object(g))
+assert all(c.taken for c in g.chests if c.extra.get("vortex_gallery"))
 g.reset_progress(seed)
 assert not any(VA.ranks(g).values())
-print("VORTEX gallery coverage across 64 generated maps:",counts)
-assert sum(counts)>=16,counts
+print("VORTEX gallery coverage across 128 generated maps:",counts)
+assert sum(counts)>=32,counts
 assert climbed==2*sum(c>0 for c in counts),climbed
 print('Native two-way shaft traversals:',climbed)
 pygame.quit()

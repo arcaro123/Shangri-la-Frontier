@@ -28,9 +28,13 @@ def candidate(room,cols,floors,ceilings,i):
         for x in shaft:
             j=x-lo
             if fs[j]-floor>17:return None
+            # Profile floors predate later spike-pit carving; require real solid ground.
+            if room.tile(x,fs[j])!='#':return None
             if any(room.tile(x,y)!="#" for y in range(floor,cs[j])):return None
             if any(room.tile(x,y)!="." for y in range(cs[j],fs[j])):return None
         if any(abs(l["x"]/TILE-(shaft[0]+2))<5 and l["high"]/TILE<=max(fs) and l["low"]/TILE>=roof for l in room.lifts):return None
+        if any(abs(px/TILE-(shaft[0]+2.5))<4 and roof-1<=py/TILE<=max(fs)+1
+               for ch,px,py,_ in room.spawns if ch in "BWTMKQ"):return None
     return lo,hi,roof,floor,shafts
 
 def extend(room,seed):

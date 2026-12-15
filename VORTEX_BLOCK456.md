@@ -22,3 +22,6 @@ Proves de generació, preservació de les aparicions, i captures reals per a rev
 - Plataformes contínues a les dues entrades de cada galeria; distància vertical màxima de tres caselles. Permet pujar sense doble salt i baixar amb el control original.
 - Prova del controlador real a les dues entrades de cada bioma, en els dos sentits, sense teletransportar el personatge entre plataformes.
 - Les proves dels esdeveniments contextuals continuen exigint les ubicacions originals i ara comproven l'altar de galeria separadament.
+
+## Correcció de recorreguts
+Es verifica el terra real de cada entrada, inclosos els fossats afegits després de generar els perfils. Es preserven cofres, portes i trampes preexistents. Mostra de 128 mapes, prova horitzontal del controlador i obertura/persistència dels cofres natius. Pendent de superar les proves.
