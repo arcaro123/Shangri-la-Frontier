@@ -31,7 +31,9 @@ class BrowserChannel:
         platform.window.shangriAudio.stop(self.slot)
         self.sound=None;self.until=0.
     def set_volume(self,v):
-        self.volume=max(0.,min(1.,v))
+        value=max(0.,min(1.,v))
+        if abs(value-self.volume)<.001:return
+        self.volume=value
         if self.sound is not None:
             platform.window.shangriAudio.gain(self.slot,self.volume*self.sound.volume)
     def get_busy(self):return self.sound is not None and time.monotonic()<self.until

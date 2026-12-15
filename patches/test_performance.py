@@ -61,6 +61,23 @@ for level in (0,2):
         samples.append((time.perf_counter()-start)*1000)
     print("PERF real level renderer quality=%d median=%.2f ms p95=%.2f ms"%(level,statistics.median(samples),sorted(samples)[37]))
     pygame.image.save(g.screen,str(out/("level-quality-%d.png"%level)))
+# Pixel equivalence for direct present and incompatible-format fallback.
+from deepcells.performance import present_world
+from types import SimpleNamespace
+src=pygame.Surface((64,36),depth=32)
+for y in range(36):
+    for x in range(64):src.set_at((x,y),((x*13)%256,(y*11)%256,(x+y)*2))
+dummy=SimpleNamespace(world=src)
+direct=pygame.Surface((96,54),depth=32)
+reference=pygame.transform.scale(src,(96,54))
+assert present_world(dummy,direct)
+assert pygame.image.tobytes(direct,"RGB")==pygame.image.tobytes(reference,"RGB")
+other=pygame.Surface((96,54),depth=16)
+old=other.copy();old.blit(reference,(0,0))
+assert not present_world(dummy,other)
+assert pygame.image.tobytes(other,"RGB")==pygame.image.tobytes(old,"RGB")
+assert g.screen.get_size()==(960,540)
+print("V23 present: byte-equivalent direct scale; original format-converting fallback.")
 # Ensure a frame still accepts input and updates/draws without losing the world.
 g.step(1/60)
 assert g.running

@@ -117,6 +117,7 @@ def install(Game):
                   and e.key not in g.bosses)
         result=old_boss(g,e)
         if eligible and award(g,"guardian:"+type(e).__name__,2):
+            g.sfx.play("vortex_mastery")
             g.show_msg("Domini perfecte · "+e.title+" · +2 fragments",5)
         return result
     Game.start_boss=intro;E.Player.hurt=hurt;Game.on_boss_dead=boss

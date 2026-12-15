@@ -157,3 +157,19 @@ edit("ascension","    fracture=DF.rank(g)",
      "    fracture=DF.rank(g)\n    from . import vortex_guild as GUILD\n    guild=GUILD.inheritance(g)")
 edit("ascension","    g.expedition_state[DF.KEY]=fracture",
      "    g.expedition_state[DF.KEY]=fracture\n    g.expedition_state[GUILD.KEY]=guild")
+
+# V20/V21: read-only comparison and route map on the original pause menu.
+shutil.copyfile(Path(__file__).with_name("vortex_overview.py"),root/"vortex_overview.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_overview as OVERVIEW\nOVERVIEW.install(Game)\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")
+
+# V23: scale directly into the real screen when the SDL pixel formats match.
+# The fallback preserves the previous blit path on other devices.
+edit("game",'''            scaled=getattr(self,"_scaled_world",None)
+            if scaled is None or scaled.get_size()!=(W,H):
+                scaled=self._scaled_world=pygame.Surface((W,H),0,self.world)
+            pygame.transform.scale(self.world,(W,H),scaled)
+            real.blit(scaled,(0,0))''',
+     '''            from .performance import present_world
+            present_world(self,real)''')

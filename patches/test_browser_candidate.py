@@ -28,7 +28,7 @@ try:
         start=time.perf_counter()
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         # Some pygbag bootstraps require a user gesture.
-        page.locator("body").click(position={"x":640,"y":400},timeout=10000)
+        page.locator("body").click(position={"x":12,"y":12},timeout=10000)
         try:
             page.wait_for_function("""() => {
             const c=document.querySelector('canvas#canvas,canvas.emscripten');
@@ -74,11 +74,81 @@ try:
             requestAnimationFrame(f)
         })""")
         report["raf_median_ms"]=round(statistics.median(report.pop("raf_ms")),3)
+        # Real Python game-step telemetry, not requestAnimationFrame FPS.
+        page.wait_for_function("() => window.vortexTelemetry && window.vortexTelemetry.latest !== null",timeout=30000)
+        samples=[]
+        for _ in range(6):
+            page.wait_for_timeout(1050)
+            sample=page.evaluate("window.vortexTelemetry.latest")
+            assert 0<sample["fps"]<=65 and sample["cpu"]>=0 and sample["p95"]>=0
+            samples.append(sample)
+        report["engine_menu_samples"]=samples
+        report["engine_menu_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
+        report["engine_menu_median_cpu_ms"]=round(statistics.median(s["cpu"] for s in samples),2)
+        report["audio_cache"]=page.evaluate("window.shangriAudio.cacheStats()")
+        # No device-specific FPS threshold: runners differ. Persist real values
+        # and fail on missing telemetry or runtime errors, not hardware speed.
         assert page.evaluate("typeof window.shangriAudio === 'object'"),"Native audio bridge unavailable"
         # Verify the keyboard can reach the game; menu transitions must alter pixels.
         page.keyboard.press("ArrowDown");page.wait_for_timeout(200)
         canvas.screenshot(path=str(out/"desktop-after-input.png"))
         assert (out/"desktop-menu.png").read_bytes()!=(out/"desktop-after-input.png").read_bytes(),"No visible frame change"
+        # Use the real public menu/controller, not a debug teleport or a
+        # specially instrumented save. Telemetry only reads engine state.
+        def latest():
+            return page.evaluate("window.vortexTelemetry.latest")
+        def fresh(timeout=10000):
+            old=latest()["sequence"]
+            page.wait_for_function("(s) => window.vortexTelemetry.latest.sequence>s",arg=old,timeout=timeout)
+            return latest()
+        def wait_mode(mode,timeout=30000):
+            page.wait_for_function("(m) => window.vortexTelemetry.latest.mode===m",arg=mode,timeout=timeout)
+            return latest()
+        # ArrowDown above selected Options. Return to Jugar and enter the hub.
+        page.keyboard.press("ArrowUp")
+        page.keyboard.press("Enter")
+        page.wait_for_function("() => ['story','play'].includes(window.vortexTelemetry.latest.mode)",timeout=30000)
+        if latest()["mode"]=="story":
+            page.keyboard.press("Backspace")
+        wait_mode("play")
+        state=fresh()
+        assert state["hub"] and state["gate"]>0,state
+        # Move towards the actual entrance, in small bounded key holds.
+        for _ in range(18):
+            delta=state["gate"]-state["x"]
+            if abs(delta)<20:break
+            key="d" if delta>0 else "a"
+            page.keyboard.down(key)
+            page.wait_for_timeout(max(70,min(450,round(abs(delta)/250*1000))))
+            page.keyboard.up(key)
+            state=fresh()
+            assert state["mode"]=="play" and state["hub"],state
+        assert abs(state["gate"]-state["x"])<55,state
+        page.keyboard.press("g");wait_mode("start")
+        page.keyboard.press("Enter");wait_mode("classes")
+        page.keyboard.press("Enter")
+        page.wait_for_function("() => {const t=window.vortexTelemetry.latest;return t.mode==='play'&&!t.hub&&t.level===0}",timeout=45000)
+        state=fresh();start_x=state["x"]
+        samples=[];positions=[start_x]
+        try:
+            for i in range(8):
+                key="d" if i%4<2 else "a"
+                page.keyboard.down(key)
+                if i%2==0:page.keyboard.press("Space")
+                if i%2==1:page.keyboard.press("j")
+                sample=fresh()
+                page.keyboard.up(key)
+                assert sample["mode"]=="play" and not sample["hub"] and sample["level"]==0,sample
+                assert 0<sample["fps"]<=65 and sample["cpu"]>=0 and sample["p95"]>=0
+                samples.append(sample);positions.append(sample["x"])
+        finally:
+            page.keyboard.up("a");page.keyboard.up("d")
+        assert max(positions)-min(positions)>16,positions
+        report["engine_gameplay_samples"]=samples
+        report["engine_gameplay_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
+        report["engine_gameplay_median_cpu_ms"]=round(statistics.median(s["cpu"] for s in samples),2)
+        report["engine_gameplay_max_p95_ms"]=round(max(s["p95"] for s in samples),2)
+        canvas.screenshot(path=str(out/"first-biome-gameplay.png"))
         # Errors are recorded rather than hidden; loader must actually reach ready.
         assert not report["errors"],report["errors"]
         report["boot_completed"]=True

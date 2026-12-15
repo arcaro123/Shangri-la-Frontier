@@ -32,8 +32,12 @@ assert game.menu_items()[2][1]=="pause_archive"
 assert game.item_enabled("pause_archive")
 game.draw();pygame.image.save(game.screen,str(out/"pause.png"))
 game.do_menu("pause_archive")
-assert len(game.menu_items())==7
-assert [v[1] for v in game.menu_items()[:-1]]==[v[1] for v in original[2:8]]
+assert len(game.menu_items())==8
+assert [v[1] for v in game.menu_items()[:6]]==[v[1] for v in original[2:8]]
+assert [v[1] for v in game.menu_items()[-2:]]==["vortex_route_map","pause_archive_back"]
+rects=game.menu_rects(len(game.menu_items()))
+assert all(a[1]+a[3]<=b[1] for a,b in zip(rects,rects[1:]))
+assert rects[-1][1]+rects[-1][3]<=540
 game.draw();pygame.image.save(game.screen,str(out/"pause_archive.png"))
 game.do_menu("pause_archive_back")
 assert len(game.menu_items())==5

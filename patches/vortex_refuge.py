@@ -68,7 +68,7 @@ def confirm(g,values):
     if g.player.cells<cost:return False,"No tens prou cel·les."
     g.player.cells-=cost
     state(g)["mutations"]=list(values);local(g)["confirmed"]=True
-    g.save()
+    g.save();g.sfx.play("vortex_mutation")
     return True,"Mutacions equipades."
 def prepare(g,p,a):
     # A successful attack snapshots its mutation set; no per-frame stat changes.
@@ -163,7 +163,7 @@ def buy(g,index,slot):
     p.weapons[slot]=item["id"];p.cur=slot;p.ammo_of(item["id"]);p.atk=None
     GEAR.state(g)["slots"]=rows
     d=Drop("weapon",old_id,p.cx,p.y+p.h);d.vortex_gear=old
-    g.drops.append(d);g.save()
+    g.drops.append(d);g.save();g.sfx.play("vortex_trade")
     return True,"Compra completada. L’arma anterior és a terra."
 def forge_cost(g,slot):
     item=GEAR.equipped(g,slot)
@@ -187,6 +187,7 @@ def forge(g,slot):
     from . import vortex_encounters as VE
     VE.consume(g,"forge")
     g.player.cells-=cost;g.save()
+    g.sfx.play("vortex_forge")
     return True,"Qualitat millorada."
 def open_menu(g):
     if not refuge(g):return False

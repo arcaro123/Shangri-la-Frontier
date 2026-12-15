@@ -68,6 +68,18 @@ mix=sound.Sfx()
 assert mix.enabled and mix.effect_channels, "Audio mixer did not initialize"
 for name in ("roll","slash","hit","coin","step","ui_move","trap_warning"):
     assert name in mix.sounds,name
+# All new service cues are distinct, loaded by the actual mixer and
+# available in the Web Audio duration manifest. Keep the one-effect rule.
+import hashlib,json
+names=("mutation","forge","trade","route","project","mastery")
+manifest=json.loads(Path("assets/native_audio_lengths.json").read_text())
+assert len({hashlib.sha256(Path("assets/audio/vortex_"+k+".ogg").read_bytes()).digest() for k in names})==6
+for k in names:
+    name="vortex_"+k
+    assert name in mix.sounds and .25<=manifest["audio/"+name+".ogg"]<=.65
+    mix._stop_effect();mix.last.clear();mix.group_last.clear()
+    mix.play(name);assert mix.active[1][0]==name and len(mix.active)==1
+mix._stop_effect();mix.last.clear();mix.group_last.clear()
 for _ in range(50):mix.play("hit")
 assert sum(v[0]=="hit" for v in mix.active.values())<=1
 assert len(mix.active)==1
