@@ -27,6 +27,34 @@ def roll():
     new='g.sfx.play("roll")\n            self.stats["rolls"] += 1'
     assert source.count(old)==1,"Roll sound call changed"
     path.write_text(source.replace(old,new),encoding="utf-8")
+    # Original short melodic cues: six distinct timbres and rhythms,
+    # normalized to a restrained peak. The existing two-channel mixer
+    # still prevents overlapping effects and retains its priority rules.
+    cues={
+        "mutation":((294,392,494),.33,.045,2.0),
+        "forge":((196,392,579),.37,.028,2.7),
+        "trade":((392,523,659),.29,.040,1.3),
+        "route":((147,220,330),.46,.065,1.5),
+        "project":((262,330,392,523),.54,.065,1.1),
+        "mastery":((330,440,554,660),.62,.078,1.4),
+    }
+    for key,(notes,dur,spacing,harmonic) in cues.items():
+        rate=22050;n=round(rate*dur);samples=[]
+        for i in range(n):
+            t=i/rate;v=0.
+            for j,f in enumerate(notes):
+                u=t-j*spacing
+                if u<0:continue
+                env=min(1.,u/.014)*math.exp(-u*(8+j*.8))
+                v+=env*(math.sin(2*math.pi*f*u)+.18*math.sin(2*math.pi*f*harmonic*u))/(1+j*.35)
+            samples.append(v*min(1.,max(0.,(dur-t)/.055)))
+        peak=max(.001,max(map(abs,samples)))
+        tmp=root/"assets/audio"/("vortex_"+key+".wav")
+        with wave.open(str(tmp),"wb") as w:
+            w.setnchannels(1);w.setsampwidth(2);w.setframerate(rate)
+            w.writeframes(b"".join(struct.pack("<h",round(v/peak*.25*32767)) for v in samples))
+        subprocess.run(["ffmpeg","-v","error","-y","-i",str(tmp),"-c:a","libvorbis","-q:a","4",str(tmp.with_suffix(".ogg"))],check=True)
+        tmp.unlink()
     def duration(p):
         if p.suffix==".wav":
             with wave.open(str(p),"rb") as w:return w.getnframes()/w.getframerate()

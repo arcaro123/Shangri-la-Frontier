@@ -6,14 +6,14 @@ import time
 import pygame
 
 RATE=22050
-EVENTS="roll slash heavy hit jump djump dash hurt coin spell shoot bomb explode heal pickup boss die land step light_attack thrust shield whip magic_fire magic_ice magic_lightning ui_move ui_confirm ui_back ui_adjust ui_error dialogue door portal chest rest lift hit_armor trap_warning curse".split()
+EVENTS="roll slash heavy hit jump djump dash hurt coin spell shoot bomb explode heal pickup boss die land step light_attack thrust shield whip magic_fire magic_ice magic_lightning ui_move ui_confirm ui_back ui_adjust ui_error dialogue door portal chest rest lift hit_armor trap_warning curse vortex_mutation vortex_forge vortex_trade vortex_route vortex_project vortex_mastery".split()
 GROUPS={
     "attack":("slash","heavy","light_attack","thrust","shield","whip","spell","shoot","bomb","magic_fire","magic_ice","magic_lightning"),
     "impact":("hit","hit_armor","hurt","explode","die"),
     "movement":("roll","jump","djump","dash","land","step"),
-    "reward":("coin","heal","pickup","chest","rest"),
-    "ui":("ui_move","ui_confirm","ui_back","ui_adjust","ui_error","dialogue"),
-    "world":("boss","door","portal","lift","trap_warning","curse"),
+    "reward":("coin","heal","pickup","chest","rest","vortex_forge","vortex_trade","vortex_project","vortex_mastery"),
+    "ui":("ui_move","ui_confirm","ui_back","ui_adjust","ui_error","dialogue","vortex_mutation"),
+    "world":("boss","door","portal","lift","trap_warning","curse","vortex_route"),
 }
 CHANNELS={group:(1,) for group in GROUPS}
 GAIN={"attack":.44,"impact":.42,"movement":.21,"reward":.39,"ui":.31,"world":.43}
@@ -22,6 +22,7 @@ GROUP_GAP={"attack":.105,"impact":.13,"movement":.12,"reward":.18,"ui":.10,"worl
 EVENT_GROUP={name:group for group,events in GROUPS.items() for name in events}
 PRIORITY={"hurt":3,"die":4,"boss":4,"portal":3,"ui_confirm":3,"ui_back":3,"ui_error":3,"heal":3,"explode":2,"chest":2,"curse":3}
 PRIORITY.update({"roll":3,"hit":2,"hit_armor":2,"hurt":4,"trap_warning":4,"die":5,"boss":4})
+PRIORITY.update(dict(vortex_mutation=3,vortex_forge=3,vortex_trade=3,vortex_route=3,vortex_project=3,vortex_mastery=4))
 MAX_EFFECTS=1
 MUSIC_GAIN=.56
 STORY_GAIN=.51

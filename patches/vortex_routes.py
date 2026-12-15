@@ -79,5 +79,6 @@ def enter(g,n):
         extra=VE.consume(g,"route")
         g.player.cells+=extra
     g.load_level(n)
+    if not visited:g.sfx.play("vortex_route")
     if amount and not visited:g.show_msg("Ruta escollida · "+description(n),4)
     return True

@@ -53,3 +53,8 @@ Base: dc85cdd, publicació anterior verificada.
 - Comparador natiu amb dany base i durada del cicle, diferències respecte de l'arma trobada, modificadors i propietat llegendària. Exclou explícitament efectes condicionals i del jugador.
 - Mapa de rutes natiu accessible des de la pausa, amb recorregut visitat, possibles sortides, guardians derrotats i altars activats. No altera les destinacions ni el desament.
 - Àudio web: cache LRU amb pressupost de 24 MiB de PCM descodificat (excloses pistes actives), menys crides repetides de volum. Mesures reals de pas del motor publicades localment al navegador un cop per segon; sense enviament de dades. Pendent validar en navegador i ampliar cues musicals, V22–V24 no finalitzats.
+
+## Iteració 12 · V22–V24
+- Sis cues originals i diferenciades per transaccions, mutacions, rutes, projectes i domini. Manté l'únic canal d'efectes, amb prioritats, durades verificades i música contextual original. No s'ha redissenyat tot el catàleg d'àudio anterior.
+- Validació integral: la compilació candidata ara executa el smoke test de Chromium amb telemetria del motor real (sis mostres al menú) i cache d'àudio, captura responsive i errors de navegador. S'afegeix al conjunt existent de proves de combat, geometria, desament i rendiment natiu. Els FPS de joc al dispositiu de l'usuari i una partida sencera al navegador segueixen sense mesurar. Pendent CI i revisió visual.
+- V18/V19 verificades a 3f7993c (49531283176/49531283234); publicació 2f1ec8e iniciada.

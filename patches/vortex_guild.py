@@ -52,7 +52,7 @@ def restore(g,k):
     # Preserve the existing departure condition and personal story. A restored
     # profession offers a second path to settling an already-known traveler.
     settle(g)
-    g.save_meta();g.load_hub();g.mode=MODE;return True
+    g.save_meta();g.load_hub();g.sfx.play("vortex_project");g.mode=MODE;return True
 def settle(g):
     if not g.in_hub:return
     book=g.meta.setdefault("npc_memory",{})

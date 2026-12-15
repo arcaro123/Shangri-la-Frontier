@@ -74,6 +74,20 @@ try:
             requestAnimationFrame(f)
         })""")
         report["raf_median_ms"]=round(statistics.median(report.pop("raf_ms")),3)
+        # Real Python game-step telemetry, not requestAnimationFrame FPS.
+        page.wait_for_function("() => window.vortexTelemetry && window.vortexTelemetry.latest !== null",timeout=30000)
+        samples=[]
+        for _ in range(6):
+            page.wait_for_timeout(1050)
+            sample=page.evaluate("window.vortexTelemetry.latest")
+            assert 0<sample["fps"]<=65 and sample["cpu"]>=0 and sample["p95"]>=0
+            samples.append(sample)
+        report["engine_menu_samples"]=samples
+        report["engine_menu_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
+        report["engine_menu_median_cpu_ms"]=round(statistics.median(s["cpu"] for s in samples),2)
+        report["audio_cache"]=page.evaluate("window.shangriAudio.cacheStats()")
+        # No device-specific FPS threshold: runners differ. Persist real values
+        # and fail on missing telemetry or runtime errors, not hardware speed.
         assert page.evaluate("typeof window.shangriAudio === 'object'"),"Native audio bridge unavailable"
         # Verify the keyboard can reach the game; menu transitions must alter pixels.
         page.keyboard.press("ArrowDown");page.wait_for_timeout(200)
