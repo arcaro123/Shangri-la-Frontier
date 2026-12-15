@@ -17,6 +17,7 @@ LABELS={
 "RELIQUIARI":("RELICARIO","RELIQUARY"),"ARXIU DEL LLEGAT":("ARCHIVO DEL LEGADO","LEGACY ARCHIVE"),
 "CONFIGURACIÓ AVANÇADA":("CONFIGURACIÓN AVANZADA","ADVANCED SETTINGS"),
 "Qualitat gràfica":("Calidad gráfica","Graphics quality"),"Idioma de menús":("Idioma de menús","Menu language"),
+"Límit de FPS":("Límite de FPS","FPS limit"),"Auto · fins a 144":("Auto · hasta 144","Auto · up to 144"),
 "Restablir controls":("Restablecer controles","Reset controls"),
 "Prem una tecla nova":("Pulsa una tecla nueva","Press a new key"),
 "Tecla reservada o en ús":("Tecla reservada o en uso","Reserved or already used key"),
@@ -70,9 +71,9 @@ def advanced_event(g,ev):
         else:g.mode=g._advanced_return
         return True
     if g._adv_wait:
-        g._adv_notice="" if bind(g,ACTIONS[g._adv_sel-2][0],ev.key) else "Tecla reservada o en ús"
+        g._adv_notice="" if bind(g,ACTIONS[g._adv_sel-3][0],ev.key) else "Tecla reservada o en ús"
         g._adv_wait=False;return True
-    count=len(ACTIONS)+3
+    count=len(ACTIONS)+4
     if ev.key in (pygame.K_UP,pygame.K_w):g._adv_sel=(g._adv_sel-1)%count
     elif ev.key in (pygame.K_DOWN,pygame.K_s):g._adv_sel=(g._adv_sel+1)%count
     elif ev.key in (pygame.K_RETURN,pygame.K_LEFT,pygame.K_RIGHT,pygame.K_SPACE):
@@ -81,6 +82,8 @@ def advanced_event(g,ev):
             seq=("auto","high","low");g.opts["quality"]=seq[(seq.index(g.opts.get("quality","auto"))+step)%3];g.save_settings()
         elif g._adv_sel==1:
             g.opts["language"]=LANGS[(LANGS.index(g.opts.get("language","ca"))+step)%3];g.save_settings()
+        elif g._adv_sel==2:
+            g.opts["fps_limit"]="60" if g.opts.get("fps_limit","auto")=="auto" else "auto";g.save_settings()
         elif g._adv_sel==count-1:
             g.opts["keybinds"]={};install_keys(g.opts);g.save_settings()
         else:g._adv_wait=True
@@ -90,11 +93,12 @@ def draw_advanced(g):
     g.draw_text("CONFIGURACIÓ AVANÇADA",g.f_mid,GOLD,W//2,20,center=True)
     lang=g.opts.get("language","ca");ix=LANGS.index(lang)
     rows=[("Qualitat gràfica",{"auto":"Mode automàtic","high":"Qualitat alta","low":"Qualitat baixa"}[g.opts["quality"]]),("Idioma de menús",("Català","Español","English")[ix])]
+    rows.append(("Límit de FPS","60 FPS" if g.opts.get("fps_limit","auto")=="60" else "Auto · fins a 144"))
     rows += [(row[ix+1],pygame.key.name(KEYS[row[0]][0]).upper()) for row in ACTIONS]
     rows.append(("Restablir controls","↵"))
     for i,(name,val) in enumerate(rows):
-        x=52+(i//7)*440;y=90+(i%7)*51
-        s.blit(art.panel(416,43,(47,50,53) if i==g._adv_sel else (25,31,43),GOLD if i==g._adv_sel else (83,84,86)),(x,y))
+        x=52+(i//8)*440;y=82+(i%8)*45
+        s.blit(art.panel(416,40,(47,50,53) if i==g._adv_sel else (25,31,43),GOLD if i==g._adv_sel else (83,84,86)),(x,y))
         g.draw_text(name,g.f,MUTED if i!=g._adv_sel else PAPER,x+14,y+11)
         g.draw_text(val,g.f_small,GOLD,x+402,y+14,right=True)
     g.draw_text("Prem una tecla nova" if g._adv_wait else g._adv_notice or "Esc · Tornar",g.f,GOLD,W//2,478,center=True)

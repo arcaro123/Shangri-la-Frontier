@@ -228,3 +228,29 @@ a="        pygame.display.flip()\n\n    def update(self, dt):"
 assert s.count(a)==1
 s=s.replace(a,"        pygame.display.flip()\n        self._vortex_stage_ms=((_tick_update-_tick_start)*1000,(perf_counter()-_tick_draw)*1000)\n\n    def update(self, dt):")
 ast.parse(s);p.write_text(s,encoding="utf-8")
+
+# Separate native update and present, preserving the old step(dt) contract.
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+a=ast.parse(s)
+cl=next(n for n in a.body if isinstance(n,ast.ClassDef) and n.name=="Game")
+fn=next(n for n in cl.body if isinstance(n,ast.FunctionDef) and n.name=="step")
+lines=s.splitlines(keepends=True)
+part="".join(lines[fn.lineno-1:fn.end_lineno])
+anchor="        _tick_draw=perf_counter()\n"
+assert part.count(anchor)==1
+first,last=part.split(anchor,1)
+first=first.replace("    def step(self, dt):","    def advance_frame(self, dt):",1)
+first=first.replace("        self.inp.clear()","        self._vortex_render_dt=dt\n        self.inp.clear()",1)
+first+="        self._vortex_update_ms=(_tick_update-_tick_start)*1000\n        return True\n"
+last=last.replace("((_tick_update-_tick_start)*1000,(perf_counter()-_tick_draw)*1000)","(getattr(self,'_vortex_update_ms',0.),(perf_counter()-_tick_draw)*1000)")
+new=first+"\n    def present_frame(self):\n        from time import perf_counter\n"+anchor+last.rstrip()+"\n\n    def step(self,dt):\n        if self.advance_frame(dt):self.present_frame()\n"
+s="".join(lines[:fn.lineno-1])+new+"".join(lines[fn.end_lineno:])
+ast.parse(s);p.write_text(s,encoding="utf-8")
+# Time-normalize two cosmetic status particles without changing status damage.
+# The enemy and boss both have _stun_guard; the unique particle branch
+# identifies the enemy update, never patches the boss method accidentally.
+edit("entities","        if self.slow > 0:\n            self.slow -= dt\n            dt *= 0.45\n            if random.random() < 0.15:",
+     "        _cosmetic_dt=dt\n        if self.slow > 0:\n            self.slow -= dt\n            dt *= 0.45\n            if random.random() < 1-.85**(_cosmetic_dt*60):")
+edit("entities","            if random.random() < 0.1:\n                g.burst(self.cx, self.cy, (120, 230, 90)",
+     "            if random.random() < 1-.9**(_cosmetic_dt*60):\n                g.burst(self.cx, self.cy, (120, 230, 90)")

@@ -16,9 +16,10 @@ def method(s,cls,name,fn):
 def game(s):
     s=rep(s,"from .settings import W, H, FPS, TILE, TITLE, KEYS","from .settings import W, H, FPS, TILE, TITLE, KEYS\nfrom . import release_polish as RP")
     s=rep(s,"        self.opts = self.load_settings()","        self.opts = self.load_settings()\n        RP.install_keys(self.opts)")
-    s=method(s,"Game","load_settings",lambda m:rep(m,"        opts = dict(self.DEFAULT_OPTS)",'        opts = dict(self.DEFAULT_OPTS,language="ca",quality="auto",keybinds={})'))
+    s=method(s,"Game","load_settings",lambda m:rep(m,"        opts = dict(self.DEFAULT_OPTS)",'        opts = dict(self.DEFAULT_OPTS,language="ca",quality="auto",keybinds={},fps_limit="auto")'))
     s=method(s,"Game","load_settings",lambda m:rep(m,"        return opts",'''        if opts["language"] not in RP.LANGS:opts["language"]="ca"
         if opts["quality"] not in ("auto","high","low"):opts["quality"]="auto"
+        if opts["fps_limit"] not in ("auto","60"):opts["fps_limit"]="auto"
         return opts'''))
     s=method(s,"Game","step",lambda m:rep(m,"        for ev in pygame.event.get():","        for ev in pygame.event.get():\n            if RP.advanced_event(self,ev):continue"))
     s=method(s,"Game","update",lambda m:rep(m,"        inp = self.inp","        if self.mode==\"advanced_settings\":return\n        inp = self.inp"))

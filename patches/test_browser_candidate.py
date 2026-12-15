@@ -80,7 +80,7 @@ try:
         for _ in range(6):
             page.wait_for_timeout(1050)
             sample=page.evaluate("window.vortexTelemetry.latest")
-            assert 0<sample["fps"]<=65 and sample["cpu"]>=0 and sample["p95"]>=0
+            assert 0<sample["fps"]<=max(65,sample["target"]+5) and sample["cpu"]>=0 and sample["p95"]>=0 and 60<=sample["target"]<=144
             samples.append(sample)
         report["engine_menu_samples"]=samples
         report["engine_menu_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
@@ -139,12 +139,14 @@ try:
                 sample=fresh()
                 page.keyboard.up(key)
                 assert sample["mode"]=="play" and not sample["hub"] and sample["level"]==0,sample
-                assert 0<sample["fps"]<=65 and sample["cpu"]>=0 and sample["p95"]>=0
+                assert 0<sample["fps"]<=max(65,sample["target"]+5) and sample["cpu"]>=0 and sample["p95"]>=0 and 60<=sample["target"]<=144
                 samples.append(sample);positions.append(sample["x"])
         finally:
             page.keyboard.up("a");page.keyboard.up("d")
         assert max(positions)-min(positions)>16,positions
         report["engine_gameplay_samples"]=samples
+        report["detected_refresh_hz"]=samples[-1]["refresh"]
+        report["render_target_fps"]=samples[-1]["target"]
         report["engine_gameplay_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
         report["engine_gameplay_median_cpu_ms"]=round(statistics.median(s["cpu"] for s in samples),2)
         report["engine_gameplay_max_p95_ms"]=round(max(s["p95"] for s in samples),2)
