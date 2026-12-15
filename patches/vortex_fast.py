@@ -18,6 +18,7 @@ def reveal(g,radius,tx,ty):
         y=ty+dy
         if not 0<=y<room.h:continue
         row=g.reveal[y];lo=max(0,tx-width);hi=min(room.w,tx+width+1)
+        if lo>=hi:continue
         if isinstance(row,bytearray):
             # Skip already discovered cells in C instead of Python. Hidden
             # secrets are tested live, so newly opened secrets can reveal.
@@ -44,7 +45,7 @@ def vignette(g,source,real):
         return True
     return False
 
-def minimap_backdrop(g,atlas,slot,key,rect,w,h,subrect):
+def minimap_backdrop(g,atlas,slot,key,rect,w,h,img):
     """Reuse the whole static map backdrop until tile/viewport revision changes.
     The live player, boss, loot and other moving markers are still drawn
     every frame by native cartography. Grid and lift cues keep original art.
@@ -61,7 +62,6 @@ def minimap_backdrop(g,atlas,slot,key,rect,w,h,subrect):
     pygame.draw.rect(s,C.INK,(0,0,pw,ph),border_radius=7)
     for x in range(12,pw,24):pygame.draw.line(s,(22,29,40),(x,2),(x,ph-2))
     for y in range(12,ph,24):pygame.draw.line(s,(22,29,40),(2,y),(pw-2,y))
-    img=pygame.transform.scale(atlas.subsurface(subrect),(w,h))
     ox=(pw-w)//2;oy=(ph-h)//2
     s.blit(img,(ox,oy))
     cache[slot]=(full,s)

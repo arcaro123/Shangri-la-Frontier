@@ -103,7 +103,9 @@ def apply(g,cam,theme,lights):
     for x,y,col,rad,st in lights:
         # Very small lights below the quantization threshold retain at
         # least a four-pixel soft glow on the reduced map.
-        SPR.glow(dest,x*scale,y*scale,col,max(4,rad*1.15*scale),min(1.,st*1.8))
+        scaled_radius=rad*1.15*scale
+        if scale==.25:scaled_radius=max(4,scaled_radius)
+        SPR.glow(dest,x*scale,y*scale,col,scaled_radius,min(1.,st*1.8))
     # Stable nearest visible sources, budget independent of level size.
     sources=getattr(g,"_n9_sources",())
     cx,cy=cam

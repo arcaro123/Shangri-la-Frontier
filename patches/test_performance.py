@@ -107,7 +107,25 @@ for i in range(100):
 assert VF.visible_impact([0,0,0,0,0],(0,0),640,360)
 assert not VF.visible_impact([-500,0,0,0,0],(0,0),640,360)
 assert VF.visible_impact([-500,0,0,0,0,"giant_fire"],(0,0),640,360)
-print("Exploration: 100 clipped/secret reveal cases exactly equivalent; off-screen impact culling.")
+# Compare cached minimap pixels against the old separate primitives.
+from deepcells import cartography as C
+atlas=pygame.Surface((44,26),pygame.SRCALPHA)
+atlas.fill((67,100,115,255),(3,4,30,18))
+img=pygame.transform.scale(atlas,(188,96))
+rect=(12,16,220,112);px,py,pw,ph=rect
+a=pygame.Surface((250,145));a.fill((71,83,97));b=a.copy()
+pygame.draw.rect(a,C.INK,rect,border_radius=7)
+clip=a.get_clip();a.set_clip(rect)
+for x in range(px+12,px+pw,24):pygame.draw.line(a,(22,29,40),(x,py+2),(x,py+ph-2))
+for y in range(py+12,py+ph,24):pygame.draw.line(a,(22,29,40),(px+2,y),(px+pw-2,y))
+a.blit(img,(px+(pw-188)//2,py+(ph-96)//2));a.set_clip(clip)
+holder=SimpleNamespace()
+layer=VF.minimap_backdrop(holder,atlas,"mini",(0,),rect,188,96,img)
+assert VF.minimap_backdrop(holder,atlas,"mini",(0,),rect,188,96,img) is layer
+b.blit(layer,(px,py))
+assert pygame.image.tobytes(a,"RGB")==pygame.image.tobytes(b,"RGB")
+assert VF.minimap_backdrop(holder,atlas,"mini",(1,),rect,188,96,img) is not layer
+print("Exploration: 100 clipped/secret reveal cases exactly equivalent; identical minimap pixels; off-screen impact culling.")
 # Ensure a frame still accepts input and updates/draws without losing the world.
 g.step(1/60)
 assert g.running

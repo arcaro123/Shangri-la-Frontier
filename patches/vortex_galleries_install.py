@@ -209,7 +209,7 @@ edit("cartography",'''    for x in range(px+12,px+pw,24):pygame.draw.line(s,(22,
     s.blit(img,(ox,oy))''',
      '''    if mini:
         from . import vortex_fast
-        s.blit(vortex_fast.minimap_backdrop(g,atlas,slot,key,rect,w,h,(x0*u,y0*u,cols*u,rows*u)),(px,py))
+        s.blit(vortex_fast.minimap_backdrop(g,atlas,slot,key,rect,w,h,img),(px,py))
     else:
         for x in range(px+12,px+pw,24):pygame.draw.line(s,(22,29,40),(x,py+2),(x,py+ph-2))
         for y in range(py+12,py+ph,24):pygame.draw.line(s,(22,29,40),(px+2,y),(px+pw-2,y))
