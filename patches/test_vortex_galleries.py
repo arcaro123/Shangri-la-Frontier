@@ -14,6 +14,7 @@ g=Game();pygame.display.set_mode=old
 out=Path("vortex-block456-preview");out.mkdir(exist_ok=True)
 counts=[0]*8
 from deepcells.weapons import WEAPONS
+from deepcells import vortex_attunements as VA, expedition_features as EF
 # Verify all weapon choices refer to the real catalogue, not guessed IDs.
 invalid={w for pair in V.WEAPONS for w in pair if w not in WEAPONS}
 assert not invalid,invalid
@@ -22,6 +23,7 @@ for n in range(8):
         with patch.object(V,"extend",side_effect=lambda r,s:r):
             oldroom=build_level(n,seed)
         r=build_level(n,seed);info=r.vortex_gallery
+        assert EF.candidates(oldroom)==EF.candidates(r),(n,seed,"legacy event placement")
         assert r.spawns[:len(oldroom.spawns)]==oldroom.spawns
         assert r.portal==oldroom.portal and r.start==oldroom.start and r.boss_keys==oldroom.boss_keys
         if not info:continue
@@ -42,6 +44,38 @@ for n in range(8):
             g.player.x=(lo+hi)*TILE/2-g.player.w/2;g.player.y=floor*TILE-g.player.h
             g.fade=0.;g.iris=None;g.room_title_t=0.;g.update_camera(0,snap=True);g.draw()
             pygame.image.save(g.screen,str(out/f"gallery-{n}.png"))
+# Real choice menu, actual weapon preparation, repeat/reload protection.
+for n in range(8):
+    for seed in range(1,9):
+        r=build_level(n,seed)
+        if r.vortex_gallery:break
+    else:continue
+    break
+g.seed=seed;g.expedition_state={};g.load_level(n);g.mode="play"
+o=VA.gallery_object(g);assert o in g.expedition_objects
+g.player.x=o["x"]-g.player.w/2;g.player.y=o["y"]-g.player.h
+g.enemies=[];g.room.active_doors.clear();g.amb_active=None
+p=g.player;p.weapons=["espasa","bacul_gel"]
+p.atk=None;p.start_attack(0,g.inp,g);before=p.atk["w"]["dmg"];p.atk=None;p.combo_t=0
+EF.activate(g,o);assert g.mode=="expedition_event"
+g.draw();pygame.image.save(g.screen,str(out/"attunement-menu.png"))
+choice=VA.PAIRS[n][0]
+assert EF.event_resolve(g,0) and VA.ranks(g)[choice]==1
+assert not EF.event_resolve(g,0) and VA.ranks(g)[choice]==1
+p.start_attack(0,g.inp,g)
+if choice=="valor":assert p.atk["w"]["dmg"]>before
+# Cross-check all synergy paths with copied weapon dictionaries.
+g.expedition_state[VA.KEY]={"a":"valor","b":"arcana","c":"ritme"}
+w=dict(WEAPONS["espasa"]);a=dict(id="espasa",w=w,last=True)
+VA.apply_attack(a,p,g)
+assert abs(w["dmg"]/WEAPONS["espasa"]["dmg"]-1.14)<1e-8
+assert WEAPONS["espasa"]["dmg"]<w["dmg"]
+# Restore only the actual claim; reload must keep the original gallery claim.
+g.expedition_state[VA.KEY]={VA.key(g):choice}
+p.atk=None;g.save();assert g.load_save()
+assert VA.ranks(g)[choice]==1 and VA.claimed(g,VA.gallery_object(g))
+g.reset_progress(seed)
+assert not any(VA.ranks(g).values())
 print("VORTEX gallery coverage across 64 generated maps:",counts)
 assert sum(counts)>=16,counts
 pygame.quit()

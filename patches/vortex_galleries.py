@@ -47,19 +47,23 @@ def extend(room,seed):
     if not candidates:return room
     rng=random.Random(seed*7237+n*191+826)
     (lo,hi,roof,floor,shafts),theme,cols,fs,cs=rng.choice(candidates)
+    # Retain exact old tiles for legacy encounter-placement calculations.
+    changes={};old_spawns=len(room.spawns)
+    def put(x,y,ch):
+        changes.setdefault((x,y),room.grid[y][x]);room.grid[y][x]=ch
     for x in range(lo,hi+1):
-        for y in range(roof,floor):room.grid[y][x]="."
+        for y in range(roof,floor):put(x,y,".")
     for shaft in shafts:
         for x in shaft:
             j=x-lo
-            for y in range(floor,cs[j]):room.grid[y][x]="."
+            for y in range(floor,cs[j]):put(x,y,".")
         # Alternating 3-tile ledges, at most 3 tiles vertically apart.
         bottom=min(fs[x-lo] for x in shaft)
         for k,y in enumerate(range(bottom-3,floor,-3)):
             start=shaft[0] if k%2==0 else shaft[2]
             for x in range(start,start+3):
-                if room.tile(x,y)==".":room.grid[y][x]="="
-        for x in shaft:room.grid[floor][x]="="
+                if room.tile(x,y)==".":put(x,y,"=")
+        for x in shaft:put(x,floor,"=")
     room.chamber_profiles.append(("vortex_gallery",tuple(range(lo,hi+1)),(floor,)*24,(roof,)*24,theme))
     center=(lo+hi)//2
     # Appending preserves every historic spawn slot. Existing chest handler
@@ -69,6 +73,8 @@ def extend(room,seed):
     room.spawn("W",center+2,floor-1,dict(kind="cells",n=80+20*n,vortex_gallery=True))
     room.torches.extend(((lo+7,roof+2),(hi-7,roof+2)))
     room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid,center=center)
+    room._vortex_base_changes=changes
+    room._vortex_base_spawn_count=old_spawns
     return room
 
 def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c)
@@ -159,6 +165,17 @@ def draw(g,cam):
                     px=x+round(math.sin(t*.8+j*1.7)*12)
                     py=y-48-round((t*13+j*11)%36)
                     pygame.draw.rect(s,color,(px,py,2,2))
+    # The interactive pedestal uses the same native art and is separate from
+    # the two reward chests. It fades after a choice has been claimed.
+    from . import vortex_attunements as VA
+    o=VA.gallery_object(g)
+    if o:
+        x=round(o["x"]-cx);y=round(o["y"]-cy)
+        if -40<x<s.get_width()+40:
+            im=gallery_relic(info["theme"],1)
+            if VA.claimed(g,o):
+                im=im.copy();im.set_alpha(115)
+            s.blit(im,(x-24,y-64))
     # A small luminous mark at each entrance; artwork is behind terrain.
     for shaft in info["shafts"]:
         x=(shaft[2]+.5)*TILE
