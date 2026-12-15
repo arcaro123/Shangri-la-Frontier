@@ -34,3 +34,6 @@ Vuit peces centrals originals, de siluetes diferents: segell d'arrels, engranatg
 
 ## Fase 5 · materials i paisatges
 Les vuit plataformes tenen materials originals diferenciats (pissarra, metall, arrels, gel, mosaic cristal·lí, cornisa, maçoneria i maó submergit), amb una vora de col·lisió uniforme. Els fons llunyans incorporen siluetes arquitectòniques i naturals específiques de cada bioma. Es conserva la resolució i la geometria. Afegida una làmina dels materials reals i proves de transparència, lectura de les vores i render de tots els nivells. Pendent de CI.
+
+## Fase 6 · llegat i noves disciplines
+Base gràfica 4c038c2: proves específiques i globals superades. Afegides les disciplines Bastió (guarda per combo final amb contacte, compartint la recàrrega de mestratge) i Flux (recàrrega de les habilitats després d'un ús confirmat). Es desbloquegen permanentment després de descobrir altars en 2 i 4 biomes diferents. Llegat complet als 8 biomes: 1 fragment únic. Les ofertes queden fixades per expedició/bioma; els rangs tornen a zero en reiniciar. El menú mostra rangs, sinergies actives i progrés permanent. Proves de desbloqueig, idempotència, ofertes, límits i desament afegides. La prova d'habilitat usa el wrapper real amb callback controlat, no una partida completa. Pendent de CI.

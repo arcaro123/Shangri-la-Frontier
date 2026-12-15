@@ -145,6 +145,55 @@ assert VA.ranks(g)[choice]==1 and VA.claimed(g,VA.gallery_object(g))
 assert all(c.taken for c in g.chests if c.extra.get("vortex_gallery"))
 g.reset_progress(seed)
 assert not any(VA.ranks(g).values())
+# Permanent unlocks, old saves and stable offers.
+g.meta.setdefault("longquest",{}).pop(VA.CODEX_KEY,None)
+g.expedition_state={}
+g.level_no=0
+first=VA.offer(g,True);assert first==VA.PAIRS[0]
+fragments=g.meta.get("fragments",0)
+for level in range(8):
+    g.level_no=level
+    learned=VA.remember(g)
+    assert not VA.remember(g)
+    assert VA.unlocked(g,"guarda")==(level>=1)
+    assert VA.unlocked(g,"flux")==(level>=3)
+assert g.meta.get("fragments",0)==fragments+1
+g.level_no=0
+assert VA.offer(g)==first
+g.level_no=1
+assert VA.offer(g,True)[1] in VA.UNLOCKS
+# Guard is granted only for a connected finisher, shares the original
+# six-second cooldown and does not increase global weapon stats.
+g.in_hub=False;g.in_sanct=False;p=g.player
+g.expedition_state[VA.KEY]={"a":"guarda","b":"guarda","c":"flux","d":"ritme"}
+p.shield=0.;p._m2_guard_until=-1
+a={"last":False};VA.after_melee(g,a,1);assert p.shield==0
+a={"last":True};VA.after_melee(g,a,0);assert p.shield==0
+VA.after_melee(g,a,1);assert p.shield==10
+p.shield=0.;VA.after_melee(g,a,1);assert p.shield==0
+VA.after_melee(g,{"last":True},1);assert p.shield==0
+g.real_t+=6.1;VA.after_melee(g,{"last":True},1);assert p.shield==10
+# Use the actual installed skill wrapper with a deterministic successful
+# skill callback, and verify a rejected press does not reduce cooldown.
+from deepcells.vortex_animation import skill_update
+@skill_update
+def successful_skill(p,i,g):
+    p.stats["sk%d"%i]=p.stats.get("sk%d"%i,0)+1;p.scd[i]=10.
+successful_skill(p,0,g)
+assert abs(p.scd[0]-9.1)<1e-8
+@skill_update
+def rejected_skill(p,i,g):pass
+rejected_skill(p,0,g);assert abs(p.scd[0]-9.1)<1e-8
+# Real menu with both additional disciplines available.
+g.seed=seed;g.load_level(n);g.mode="expedition_event";g.event_choice=0
+g.event_selected=VA.gallery_object(g)
+assert g.event_selected
+g.draw();pygame.image.save(g.screen,str(out/"attunement-unlocked.png"))
+g.mode="play";g.save_meta();g.save();assert g.load_save()
+assert len(VA.codex(g)["levels"])==8 and VA.codex(g)["completion_reward"]
+g.reset_progress(seed)
+assert not any(VA.ranks(g).values()) and VA.unlocked(g,"flux")
+print("Five disciplines, permanent unlocks, stable offers, shared guard and successful skill callback verified.")
 print("VORTEX gallery coverage across 128 generated maps:",counts)
 assert sum(counts)>=32,counts
 assert climbed==2*sum(c>0 for c in counts),climbed
