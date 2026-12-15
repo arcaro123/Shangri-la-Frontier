@@ -112,3 +112,23 @@ shutil.copyfile(Path(__file__).with_name("vortex_variants.py"),root/"vortex_vari
 p=root/"game.py"
 s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_variants as VARIANTS\nVARIANTS.install()\n'
 ast.parse(s);p.write_text(s,encoding="utf-8")
+
+# V13–V15: Fractures selected only in the hub, saved per expedition, and
+# unique permanent mastery rewards. Keep original trial and Ascension paths.
+shutil.copyfile(Path(__file__).with_name("vortex_fractures.py"),root/"vortex_fractures.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+a="        self.trial = longquest.selected(self.meta)"
+assert s.count(a)==1;s=s.replace(a,a+"\n        DF.begin(self)")
+# Native refill locations, including a recovered checkpoint before the
+# saved actual flask count is restored. Capacity and other rewards remain.
+assert s.count("p.flasks = p.max_flasks")>=4
+s=s.replace("p.flasks = p.max_flasks","p.flasks = DF.refill(self,p)")
+s+="\nfrom . import vortex_fractures as DF\nDF.install(Game)\n"
+ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("entities","self.cool = max(0.0,self.cool-dt*(1 if self.boss else 1+.12*trial))",
+     "self.cool = max(0.0,self.cool-dt*(1 if self.boss else 1+.12*trial+getattr(self,'_vortex_fracture_speed',0.)))")
+edit("ascension","    mutations=REFUGE.inherited(g)",
+     "    mutations=REFUGE.inherited(g)\n    from . import vortex_fractures as DF\n    fracture=DF.rank(g)")
+edit("ascension","    g.expedition_state[REFUGE.KEY]=mutations",
+     "    g.expedition_state[REFUGE.KEY]=mutations\n    g.expedition_state[DF.KEY]=fracture")

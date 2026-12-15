@@ -48,8 +48,10 @@ PROFILES={
  "GhostBoss":("Ressonància espectral","echo",1.12,26),
  "BlackKnight":("Jurament trencat","duel",1.0,33),
  "ArchMage":("Anells arcans","orbit",1.18,26),
+ "DragonBoss":("Ressonància del drac","cross",1.25,32),
+ "KingBoss":("Corona fragmentada","orbit",1.30,30),
 }
-def zones(b,p,phase,chain=0):
+def zones(b,p,phase,chain=0,cycle=0):
     name,kind,delay,w=PROFILES[type(b).__name__]
     left,right=b.arena
     lo,hi=left+48,right-48;span=hi-lo
@@ -66,10 +68,21 @@ def zones(b,p,phase,chain=0):
         "orbit":[lo+span*.13,lo+span*.39,lo+span*.65,lo+span*.91] if not chain else [lo+span*.26,lo+span*.52,lo+span*.78],
     }
     out=[]
-    for x in patterns[kind]:
+    positions=patterns[kind]
+    # Alternate the existing profile with an offset formation rather than
+    # repeat identical pulses. All widths, tell times and recovery stay fair.
+    if cycle%2 and not chain:
+        positions=[lo+hi-x for x in positions]
+    for x in positions:
         if lo<=x<=hi and all(abs(x-xx)>2*w+8 for xx,_,_ in out):
             out.append((x,b.floor_px,w))
     while sum(2*w for _,_,w in out)>.62*span:out.pop()
+    # Keep a contiguous safe gap in the arena; never depend on an upgrade.
+    while out:
+        edges=sorted((x-w,x+w) for x,_,w in out)
+        gaps=[edges[0][0]-lo]+[a[0]-z[1] for z,a in zip(edges,edges[1:])]+[hi-edges[-1][1]]
+        if max(gaps)>=64:break
+        out.pop()
     return out
 
 def special_busy(b):
@@ -83,14 +96,18 @@ def install_patterns():
     def tick(g,dt):
         b=g.boss
         if b is None or b.dead or not b.awake or type(b).__name__ not in PROFILES or not b.arena:return
+        from . import vortex_fractures as DF
+        fracture=DF.rank(g)
+        if type(b).__name__ in ("DragonBoss","KingBoss") and fracture<5:return
         phase=b.phase();name,kind,tell,w=PROFILES[type(b).__name__];p=g.player
+        if getattr(b,"_phase_change",0)>0:return
         state=getattr(b,"_special",None)
         if state is None:
             b._special=state=dict(phase=phase,cool=4.5,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
         if phase!=state["phase"]:
             state.update(phase=phase,cool=2.6,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
             g.boss_title=(b.title+" · Fase "+str(phase),2.)
-        if phase==1:return
+        if phase==1 and fracture<5:return
         # A chain belongs to the same special; do not allow a normal script
         # to start between its two pulses. The normal AI still updates physics.
         if state["rest"]>0:state["rest"]=max(0.,state["rest"]-dt);return
@@ -105,14 +122,15 @@ def install_patterns():
             state["zones"]=[];state["pulse"]=0.
             # Native recovery pose follows the arena pulse.
             b.idle_t=max(b.idle_t,.65)
-            if phase==3 and state["chain"]==0 and kind in ("cross","pillars","echo","duel","orbit"):
+            if (phase==3 or fracture>=5 and phase>=2) and state["chain"]==0 and kind in ("cross","pillars","echo","duel","orbit"):
                 state["chain"]=1;state["cool"]=.65
             else:
                 state["chain"]=0;state["rest"]=1.5;state["cool"]=5.5
+                state["cycle"]=state.get("cycle",0)+1
             return
         state["cool"]-=dt
         if state["cool"]>0 or b.script is not None or b.tele>0 or b.swing>0:return
-        state["zones"]=zones(b,p,phase,state["chain"])
+        state["zones"]=zones(b,p,phase,state["chain"],state.get("cycle",0))
         if not state["zones"]:
             state["chain"]=0;state["cool"]=2.;return
         state["warning"]=tell;state["pulse"]=tell
@@ -199,6 +217,7 @@ def install(Game):
         cls.pick=gated_pick
     # Keep the existing attack families, encourage ground/air alternation.
     def dragon_pick(b):
+        if special_busy(b):b.idle_t=max(b.idle_t,.08);return
         ph=b.phase()
         ground=[b.a_combo,b.a_breath]
         air=[b.a_leap]+([b.a_crystal_rain] if ph>=2 else [])
@@ -219,6 +238,7 @@ def install(Game):
             b.idle_t=max(b.idle_t,spec(b)[4])
     B.Boss.ai=ai
     def king_pick(b):
+        if special_busy(b):b.idle_t=max(b.idle_t,.08);return
         phase=b.phase()
         options=([b.a_aimed,b.a_dive] if phase==1 else
                  [b.a_orbs,b.a_spikes,b.a_dive] if phase==2 else

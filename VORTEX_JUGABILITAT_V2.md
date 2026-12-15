@@ -34,3 +34,9 @@ Base: dc85cdd, publicació anterior verificada.
 - V11: noves expedicions modernes amb fins a tres variants deterministes per nivell segons bioma, només del catàleg aprovat i amb les paletes animades d'Ascensió ja existents. Exclou la introducció, bancs, arenes i esdeveniments. Es preserven claus, dimensions i geometria. Els esquelets i minotaures aprovats recuperen els comportaments socials que abans només tenien les espècies retirades. Consultes socials acotades.
 - V12: custodi excepcional de l'annex amb finestra de guarda de 1,4 s i obertura de 3,6 s, senyal visible, recompensa extra de cel·les i cofre natiu protegit. No modifica la ruta obligatòria. Proves de plans, recàrrega i efecte real afegides. Les variants modernes inicials no s'apliquen a desaments de geometria antiga.
 - V9/V10: primera compilació bloquejada per l'ancoratge de pressupost de persecució; corregit a 02a8774. V7/V8 verificades (49517278932/49517278970) i publicació f271553 iniciada.
+
+## Iteració 8 · V13–V15
+- V13: alternança de formacions dels patrons especials amb un espai segur continu de 64 px; els dos guardians finals poden executar pulsacions noves en Fractura 5 i mantenen el bloqueig del següent atac. Indicadors natius i recuperacions conservats.
+- V14: sis Fractures acumulatives, seleccionades al menú de la base i fixades per expedició; la 1 accelera recuperació dels enemics, la 2 limita reposició de flascons, la 3 afegeix variants, la 4 incrementa cicles ambientals, la 5 amplia patrons dels guardians. Progressió independent del trial antic i conservada a l'Ascensió.
+- V15: recompenses de fragments una sola vegada per domini perfecte de guardià (cap pèrdua de vida durant el combat), cofre excepcional descobert i primer grau superat. No es concedeixen en entrenament ni fora de les condicions nadiues. Proves de menú, batalla, desament i recompenses afegides; pendent CI.
+- V9–V12 verificats a afda959 (49520982221/49520982196); publicació 2efd637 iniciada.
