@@ -12,16 +12,19 @@ BONUSES={1:("cells",32),2:("health",6),3:("health",8),4:("cells",40),
          6:("cells",48),7:("health",10),5:("cells",0)}
 
 class FramePacer:
-    """One simulation per browser opportunity, no burst catch-up or drift.
-    Early tolerance avoids dropping a whole refresh when scheduling jitters.
-    """
-    def __init__(self,now):
-        self.last=now;self.due=now+1/60
+    """One accepted browser opportunity; preserve actual elapsed time."""
+    def __init__(self,now,rate=60):
+        self.rate=max(30,min(144,int(rate)))
+        self.last=now;self.due=now+1/self.rate
+    def set_rate(self,rate):
+        rate=max(30,min(144,int(rate)))
+        if rate==self.rate:return
+        self.rate=rate;self.due=self.last+1/rate
     def tick(self,now):
         elapsed=now-self.last
-        if elapsed<.010 or now<self.due-.003:return None
+        step=1/self.rate
+        if elapsed<min(.010,step*.60) or now<self.due-min(.003,step*.24):return None
         self.last=now
-        step=1/60
         self.due+=step
         if self.due<now:
             self.due+=math.ceil((now-self.due)/step)*step

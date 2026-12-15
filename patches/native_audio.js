@@ -112,10 +112,30 @@
   window.addEventListener("pageshow",()=>{if(ctx)unlock()});
   window.shangriAudio={available:()=>!!AudioContext,play,stop,gain,
     cacheStats:()=>({entries:buffers.size,decodedBytes,budget:maxDecodedBytes})};
+  // Measure actual display callbacks, not guessed device specifications.
+  let measuredRefresh=60,lastRefresh=0,refreshSamples=[];
+  function measureRefresh(now){
+    const dt=now-lastRefresh;lastRefresh=now;
+    if(document.visibilityState==="visible" && dt>=2.5 && dt<=40){
+      refreshSamples.push(dt);
+      if(refreshSamples.length>=60){
+        const sorted=refreshSamples.slice().sort((a,b)=>a-b);
+        const estimate=1000/sorted[15];
+        const standards=[60,75,90,100,120,144,165,180,200,240,360];
+        const nearest=standards.reduce((a,b)=>Math.abs(a-estimate)<Math.abs(b-estimate)?a:b);
+        if(estimate>=55 && Math.abs(estimate-nearest)/nearest<.10)measuredRefresh=nearest;
+        refreshSamples=[];
+      }
+    }
+    requestAnimationFrame(measureRefresh);
+  }
+  document.addEventListener("visibilitychange",()=>{refreshSamples=[];lastRefresh=0;});
+  requestAnimationFrame(measureRefresh);
+  window.vortexRefresh={rate:()=>measuredRefresh};
   // Local runtime telemetry only, no network requests or player data.
-  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate,updateMs,drawMs){
+  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate,updateMs,drawMs,target,refresh){
     this.latest={fps:Number(fps),cpu:Number(cpu),p95:Number(p95),quality:Number(quality),
       mode:String(mode),level:Number(level),hub:Boolean(hub),x:Number(x),gate:Number(gate),
-      updateMs:Number(updateMs),drawMs:Number(drawMs),sequence:++this.sequence};
+      updateMs:Number(updateMs),drawMs:Number(drawMs),target:Number(target),refresh:Number(refresh),sequence:++this.sequence};
   }};
 })();

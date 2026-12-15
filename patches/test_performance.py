@@ -31,6 +31,38 @@ assert responsive.level>=1
 for _ in range(600):responsive.record(1/60,.006)
 assert responsive.level==0
 
+# Display pacing under deterministic jitter and independent simulated costs.
+from deepcells.performance import RefreshGovernor,display_rates
+from deepcells.vortex_routes import FramePacer
+import random
+assert display_rates(60)==(60,) and display_rates(144)==(60,72,144)
+assert display_rates(120)==(60,120) and display_rates(90)==(60,90)
+for hz in (60,75,90,120,144):
+    p=FramePacer(0.,hz);rng=random.Random(hz)
+    accepted=[]
+    for i in range(1,hz*10+1):
+        t=i/hz+rng.uniform(-.00065,.00065)
+        dt=p.tick(t)
+        if dt is not None:accepted.append(dt)
+    assert abs(len(accepted)-hz*10)<=2,(hz,len(accepted))
+    assert abs(sum(accepted)-10.)<.04,(hz,sum(accepted))
+    assert max(accepted)<2.1/hz
+p=FramePacer(0.);assert p.tick(1/60)
+p.set_rate(144);assert p.tick(1/60+1/144)
+assert p.tick(1/60+1/144+.001) is None
+gov=RefreshGovernor();gov.configure(144)
+for _ in range(900):
+    dt=1/gov.rate;gov.record(dt,.003,dt)
+assert gov.rate==144,gov.rate
+for _ in range(1000):
+    dt=max(1/gov.rate,.018);gov.record(dt,.018,dt)
+assert gov.rate==60,gov.rate
+for _ in range(1000):
+    dt=1/gov.rate;gov.record(dt,.002,dt)
+assert gov.rate==144
+assert gov.configure(144,True)==60
+assert gov.configure(60)==60
+print("High refresh controller: actual elapsed time 60/75/90/120/144 Hz, native-divisor targets, promotion/overload/lock regressions.")
 # Stress the actual glow function with a representative moving-light workload.
 SPR._web_low_detail=False
 surface=pygame.Surface((640,360))

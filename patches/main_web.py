@@ -1,4 +1,4 @@
-"""Cooperative browser loop with measured adaptive quality, up to 60 FPS."""
+"""Cooperative browser loop with measured adaptive quality, adaptive 60–144 FPS."""
 import asyncio
 import time
 import sys
@@ -7,7 +7,7 @@ import pygame
 from deepcells.game import Game, DATA_DIR
 from deepcells.settings import FPS
 from deepcells.persistence import restore_browser_files
-from deepcells.performance import FrameMonitor
+from deepcells.performance import FrameMonitor, RefreshGovernor
 from deepcells.vortex_routes import FramePacer
 from deepcells.release_polish import quality
 
@@ -32,27 +32,35 @@ async def main():
     web=sys.platform=="emscripten"
     last=time.perf_counter()
     pacer=FramePacer(last)
+    governor=RefreshGovernor()
     next_report=last+1
+    refresh=60
+    game._frame_target=60
     while game.running:
         if web:
             now=time.perf_counter()
+            locked=game.opts.get("fps_limit","auto")=="60"
+            pacer.set_rate(governor.configure(refresh,locked))
+            game._frame_target=pacer.rate
             elapsed=pacer.tick(now)
             if elapsed is not None:
                 game._perf_level=quality(game,monitor.level)
                 game._web_low_detail=game._perf_level>0
                 start=time.perf_counter()
                 # Real elapsed time, capped only for severe stalls/tab suspension.
-                game.step(min(elapsed,.075))
+                if game.advance_frame(min(elapsed,.075)):game.present_frame()
                 monitor.record(elapsed,time.perf_counter()-start)
+                governor.record(elapsed,monitor.cpu,monitor.interval)
                 if now>=next_report:
                     next_report=now+1
                     try:
+                        refresh=float(platform.window.vortexRefresh.rate())
                         player=getattr(game,"player",None)
                         hub=getattr(game,"in_hub",False)
                         gate=next((o["x"] for o in getattr(game,"hub_objs",()) if o.get("kind")=="play"),-1) if hub else -1
                         platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level,
                             game.mode,getattr(game,"level_no",-1),bool(hub),float(getattr(player,"cx",0)),float(gate),
-                            *getattr(game,"_vortex_stage_ms",(0.,0.)))
+                            *getattr(game,"_vortex_stage_ms",(0.,0.)),game._frame_target,refresh)
                     except Exception:pass
             await asyncio.sleep(0)
         else:

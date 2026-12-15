@@ -84,7 +84,8 @@ def apply(g,cam,theme,lights):
     q=quality(g)
     target=ambient(g,theme)
     # Smooth transitions even between different neighboring biome families.
-    for i in range(3):g.amb_cur[i]+=(target[i]-g.amb_cur[i])*.075
+    blend=1-(1-.075)**(60*max(0.,min(.075,getattr(g,"_vortex_render_dt",1/60))))
+    for i in range(3):g.amb_cur[i]+=(target[i]-g.amb_cur[i])*blend
     base=tuple(max(0,min(255,round(v))) for v in g.amb_cur)
     low=q==2 or getattr(g,"_web_low_detail",False)
     if low:

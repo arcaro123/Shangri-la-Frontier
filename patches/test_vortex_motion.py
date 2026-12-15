@@ -121,6 +121,20 @@ p._vortex_slam=True;V.take_dash(p);assert not V.slam_active(p)
 p._vortex_slam=True;p.stun=.1;V.slam_tick(p,g.inp,r,.01);assert not V.slam_active(p)
 p.stun=0.;p._vortex_slam=True;V.slam_tick(p,g.inp,object(),.01);assert not V.slam_active(p)
 p.atk=None
+# Native movement and cooldown use the same second at each supported rate.
+measure=[]
+for hz in (60,90,120,144):
+    g.reset_progress(73192);g.room=r;g.mode="play"
+    p=g.player;p.x=300;p.y=9*TILE-p.h;p.vx=p.vy=0;p.on_ground=True
+    p.roll_cd=.50;p.stun=0.;p.jbuf=p.abuf=0.
+    g.inp.pressed_set.clear()
+    with patch.object(g.inp,"held",side_effect=lambda key:key=="right"):
+        for i in range(hz):
+            p.update(1/hz,g.inp,g)
+    assert p.on_ground and p.roll_cd<.001
+    measure.append(p.x-300)
+assert max(measure)-min(measure)<20 and min(measure)>100,measure
+print("Native controller at 60/90/120/144 Hz: one second displacement and cooldown",measure)
 g.room=original_room
 g.mode="title";g.draw()
 out=Path("vortex-preview");out.mkdir(exist_ok=True)

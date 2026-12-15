@@ -80,7 +80,7 @@ def overlay(g):
     m=getattr(g,"_frame_monitor",None)
     if m is None:return
     g.screen.fill((13,20,29),(12,101,244,48))
-    g.draw_text("FPS %d  ·  CPU %.1f ms"%(round(m.fps),m.cpu*1000),g.f_small,(220,239,215),18,107,shadow=False)
+    g.draw_text("FPS %d/%d · CPU %.1f ms"%(round(m.fps),getattr(g,"_frame_target",60),m.cpu*1000),g.f_small,(220,239,215),18,107,shadow=False)
     g.draw_text("P95 %.1f ms  ·  Qualitat %s"%(m.p95,("Alta","Adaptativa","Baixa")[m.level]),g.f_small,(212,200,163),18,128,shadow=False)
 
 def present_world(g,target):
@@ -100,3 +100,49 @@ def present_world(g,target):
     pygame.transform.scale(src,size,buf)
     target.blit(buf,(0,0))
     return False
+
+def display_rates(refresh):
+    """Prefer whole refresh divisors. 60 is the stable fallback."""
+    if not isinstance(refresh,(int,float)) or not math.isfinite(refresh):return (60,)
+    refresh=max(30,min(360,round(refresh)))
+    rates={60}
+    for divisor in range(1,7):
+        rate=round(refresh/divisor)
+        if 60<rate<=144:rates.add(rate)
+    return tuple(sorted(rates))
+
+class RefreshGovernor:
+    """Promote only with sustained measured headroom; retreat on overload."""
+    def __init__(self):
+        self.rate=60
+        self.headroom=self.overload=self.cooldown=0.
+        self.rates=(60,);self.config=None
+    def configure(self,refresh,locked=False):
+        config=(refresh,locked)
+        if config==self.config:return self.rate
+        self.config=config
+        rates=(60,) if locked else display_rates(refresh)
+        if self.rate not in rates:
+            self.rate=max((n for n in rates if n<=self.rate),default=60)
+            self.cooldown=2.;self.headroom=self.overload=0.
+        self.rates=rates
+        return self.rate
+    def record(self,elapsed,cost,interval):
+        if not 0<elapsed<=.25:
+            self.headroom=self.overload=0.;return self.rate
+        self.cooldown=max(0.,self.cooldown-elapsed)
+        budget=1/self.rate
+        if self.rate>60 and self.cooldown<=0:
+            bad=cost>.95*budget or interval>1.18*budget
+            self.overload=max(0.,self.overload+(elapsed if bad else -elapsed*2))
+            if self.overload>=.45:
+                self.rate=self.rates[max(0,self.rates.index(self.rate)-1)]
+                self.headroom=self.overload=0.;self.cooldown=4.
+                return self.rate
+        next_rate=next((n for n in self.rates if n>self.rate),None)
+        if next_rate and self.cooldown<=0 and cost<.74/next_rate and interval<1.12*budget:
+            self.headroom+=elapsed
+            if self.headroom>=2.:
+                self.rate=next_rate;self.headroom=self.overload=0.;self.cooldown=.65
+        else:self.headroom=max(0.,self.headroom-elapsed*2)
+        return self.rate
