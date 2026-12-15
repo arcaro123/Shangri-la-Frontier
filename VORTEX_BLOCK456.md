@@ -31,3 +31,6 @@ Senyal físic a la base de les dues entrades i marcador de servei al mapa només
 
 ## Fase 5 · identitat de les galeries
 Vuit peces centrals originals, de siluetes diferents: segell d'arrels, engranatge de mina, hivernacle, cascada congelada, geoda, vitrall reial, escut de torre i arxiu submergit. Textura de píxel limitada a les formes pintades, memòria cau i render darrere dels actors. No modifica la geometria validada. Proves de dimensions, diferenciació i captures reals afegides; pendent de verificar aquesta nova iteració.
+
+## Fase 5 · materials i paisatges
+Les vuit plataformes tenen materials originals diferenciats (pissarra, metall, arrels, gel, mosaic cristal·lí, cornisa, maçoneria i maó submergit), amb una vora de col·lisió uniforme. Els fons llunyans incorporen siluetes arquitectòniques i naturals específiques de cada bioma. Es conserva la resolució i la geometria. Afegida una làmina dels materials reals i proves de transparència, lectura de les vores i render de tots els nivells. Pendent de CI.

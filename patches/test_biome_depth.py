@@ -19,6 +19,16 @@ for theme in sorted(biome_depth.THEME_KEYS):
     assert biome_living.prop(theme,False,0,0).get_bounding_rect().width>0
     assert biome_living.prop(theme,True,0,0).get_bounding_rect().height>0
     assert biome_living.trap_plate(theme,"SpikeTrap").get_bounding_rect().width>0
+# Materials must be independently painted, not merely palette swaps.
+surfaces=[biome_depth.platform(t,0) for t in sorted(biome_depth.THEME_KEYS)]
+assert len({pygame.image.tobytes(im,"RGBA") for im in surfaces})==8
+for im in surfaces:
+    assert all(im.get_at((x,0)).a==255 for x in range(32))
+    assert all(im.get_at((x,y)).a==0 for y in range(12,32) for x in range(32))
+sheet=pygame.Surface((384,32*8));sheet.fill((18,24,32))
+for j,t in enumerate(sorted(biome_depth.THEME_KEYS)):
+    for i in range(12):sheet.blit(biome_depth.platform(t,i%4),(i*32,j*32))
+pygame.image.save(sheet,str(out/"platform-materials.png"))
 for n in range(len(LEVELS)):
     g.seed=1804;g.load_level(n);g.mode="play"
     r=g.room

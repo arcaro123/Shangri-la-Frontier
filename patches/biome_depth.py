@@ -56,16 +56,73 @@ def terrain(room,tx,ty,theme,v):
     return trim(theme,mask,v) if mask else None
 @lru_cache(maxsize=128)
 def platform(theme,v):
+    """Eight distinct materials, readable continuous one-way ledge.
+    The top pixel is the real collision height; no pixels below y=11.
+    """
+    import random
     p=THEMES[theme];s=pygame.Surface((TILE,TILE),pygame.SRCALPHA)
     base=color(p["wall"],.83);hi=color(p["hi"],.87);dark=color(base,.55)
-    pygame.draw.rect(s,dark,(0,2,32,10))
-    pygame.draw.rect(s,base,(0,0,32,7))
-    pygame.draw.line(s,hi,(0,1),(31,1),2)
-    for x in (4+v,21+v):
-        if theme in ("mines","fortalesa","tron","cripta"):
-            pygame.draw.rect(s,color(hi,.62),(x,5,3,3))
-        else:pygame.draw.line(s,color(hi,.65),(x,4),(x+4,6),1)
+    accent=color(p["accent"],.67)
+    rng=random.Random(sum(map(ord,theme))*73+v*173)
+    def line(c,a,b,width=1):pygame.draw.line(s,c,a,b,width)
+    def rect(c,x,y,w,h):pygame.draw.rect(s,c,(x,y,w,h))
+    rect(dark,0,2,32,10)
+    rect(base,0,0,32,7)
+    if theme=="coves":
+        # Chipped slate with irregular moss pockets.
+        pygame.draw.polygon(s,color(base,.77),[(0,5),(7,6),(10,9),(16,7),(23,11),(31,8),(31,5)])
+        for x in (4+v%3,15,25):line(color(hi,.60),(x,3),(x+3,6))
+        for x in (1,9,10,19,29):rect(accent,x,1,2,2)
+    elif theme=="mines":
+        # Riveted iron rails, alternating diagonal timber joints.
+        rect(color(base,.65),0,3,32,3)
+        for x in (5,23):
+            rect(dark,x-1,4,4,4);rect(hi,x,4,2,2)
+        for x in (0,16):
+            line(color(base,1.14),(x,8),(x+3,11),2)
+        line(color(accent,.72),(0,7),(31,7))
+    elif theme=="panta":
+        # Woven root bridge, no dangling collision silhouette.
+        for x in range(-4,32,8):
+            line(dark,(x,3),(x+8,11),3)
+            line(color(base,1.10),(x,3),(x+8,11))
+        for x in (3,12,24):
+            rect(accent,x,1,3,2);rect(color(hi,.78),x+1,3,2,1)
+    elif theme=="gel":
+        # A continuous frosted upper rim and small transparent ice facets.
+        pygame.draw.polygon(s,color(base,.76),[(0,5),(7,11),(12,5),(20,10),(25,5),(31,9),(31,3),(0,3)])
+        for x in (6,16,27):
+            line(color(hi,.66),(x,2),(x-2,8));line(accent,(x,5),(x+3,8))
+    elif theme=="cristall":
+        # Irregular violet crystal mosaic bonded to a dark sill.
+        for x in range(0,32,8):
+            pygame.draw.polygon(s,color(base,1.14),[(x,5),(x+4,2),(x+7,5),(x+5,9),(x+2,9)])
+            line(accent,(x+4,2),(x+2,8))
+            line(dark,(x+7,4),(x+5,9))
+    elif theme=="tron":
+        # Carved cornice with oxidised gold inlay and royal lozenges.
+        line(accent,(0,3),(31,3));line(dark,(0,7),(31,7))
+        for x in (8,24):
+            pygame.draw.polygon(s,hi,[(x,5),(x+3,7),(x,10),(x-3,7)])
+            rect(dark,x,7,1,1)
+    elif theme=="fortalesa":
+        # Heavy castellated masonry with inset metal straps.
+        for x in (3,17):
+            rect(color(base,.65),x,2,5,9);rect(color(hi,.64),x,2,1,8)
+            rect(hi,x+2,4,2,2)
+        line(dark,(0,8),(31,8))
+    else:
+        # Weathered underwater brick, turquoise mineral seams.
+        for x in (7,20):
+            line(dark,(x,3),(x,10));rect(accent,x+1,4,2,3)
+        for x in (2,14,26):line(color(base,1.17),(x,8),(x+3,10))
+    for _ in range(24):
+        x=rng.randrange(32);y=rng.randrange(2,11);c=s.get_at((x,y))
+        if c.a:s.set_at((x,y),(*color(c[:3],rng.choice((.91,1.08))),c.a))
+    # Uniform lit edge: the same visual collision line for every material.
+    line(hi,(0,0),(31,0),2)
     return s
+
 def chamber(g,cam):
     # Real chamber profiles already verify the roof and floor exist. Add
     # layered local motifs to them so they follow the generated geometry.

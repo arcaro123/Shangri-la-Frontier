@@ -74,6 +74,53 @@ def make(theme):
                 for k in range(3):d.rectangle((xx-w//2+k*w//3,y-h-7,xx-w//2+k*w//3+w//5,y-h),fill=col)
                 for wy in range(y-h+17,y-14,29):
                     if rng.random()<.7:arch(d,xx,wy+13,11,18,edge,edge,dark,True)
+    # Secondary distant silhouettes give each biome its own horizon.
+    # Painted in the far atlas, below the brightness of collision tiles.
+    for j in range(3):
+        x=145+j*290+rng.randint(-22,22);y=H-12
+        c=mix(sky,stone,.35);e=mix(c,hi,.22);sh=mix(dark,c,.32)
+        if theme=="mines":
+            # Distant gantries with suspended cages and cross-bracing.
+            for xx in (x-42,x+42):
+                line(d,[(xx,y),(xx,67)],c,9)
+                line(d,[(xx,y),(xx,67)],e)
+            line(d,[(x-53,67),(x+53,67)],c,8)
+            line(d,[(x-39,71),(x+40,126),(x-39,176)],c,5)
+            d.rectangle((x+15,105,x+35,148),fill=sh,outline=e)
+            for xx in range(x+19,x+35,5):line(d,[(xx,109),(xx,145)],e)
+        elif theme=="panta":
+            # Root bridges arch over distant pools; broad organic forms.
+            pts=[(x-66,y),(x-49,136),(x-28,109),(x,101),(x+29,109),(x+55,136),(x+74,y)]
+            line(d,pts,c,14);line(d,pts,e,2)
+            for xx in (x-35,x+14,x+49):
+                fungus(d,xx,y,rng.randint(35,64),rng.randint(13,22),c,e)
+        elif theme=="gel":
+            for k in range(5):
+                crystal(d,x-45+k*22,y,rng.randint(95,168),rng.randint(12,21),c,e,rng.randint(-15,15))
+        elif theme=="cristall":
+            for k in range(5):
+                crystal(d,x-48+k*24,y,rng.randint(54,130),rng.randint(13,25),c,e,rng.randint(-24,24))
+            for k in range(12):
+                xx=x+rng.randint(-65,65);yy=y-rng.randint(80,165)
+                d.point((xx,yy),fill=e)
+        elif theme=="tron":
+            arch(d,x,y,100,174,c,e,sh,True)
+            for xx in (x-27,x,x+27):
+                arch(d,xx,y-22,19,83,e,c,sh,True)
+        elif theme=="fortalesa":
+            for xx in (x-43,x+43):
+                d.rectangle((xx-17,69,xx+17,y),fill=c)
+                for k in range(3):d.rectangle((xx-17+k*13,59,xx-9+k*13,69),fill=c)
+                for yy in (88,124,160):d.rectangle((xx-3,yy,xx+3,yy+17),fill=sh)
+            line(d,[(x-26,123),(x+26,123)],c,12)
+        elif theme=="cripta":
+            arch(d,x,y,94,142,c,e,sh)
+            arch(d,x,y,52,109,e,c,sh)
+            for k in range(3):line(d,[(x-34,y-12-k*16),(x+34,y-12-k*16)],c,4)
+        else:
+            pts=[(x-75,y),(x-62,139),(x-44,101),(x-18,77),(x+8,72),(x+40,95),(x+57,143),(x+75,y)]
+            poly(d,pts,c);poly(d,[(x-47,y),(x-37,145),(x-15,113),(x+10,107),(x+37,139),(x+45,y)],sh)
+            line(d,pts[1:-1],e,2)
     # Texture only in distant atmosphere; low contrast, stable at all camera positions.
     for _ in range(13500):
         x=rng.randrange(W);y=rng.randrange(H);c=far.getpixel((x,y));f=rng.choice((.88,.94,1.07,1.13))
