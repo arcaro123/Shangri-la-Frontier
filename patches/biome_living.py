@@ -118,10 +118,17 @@ def anchored(g,cam):
     x0=max(1,int(cx//TILE)-2);x1=min(r.w-1,int((cx+cw)//TILE)+3)
     y0=max(1,int(cy//TILE)-2);y1=min(r.h-1,int((cy+ch)//TILE)+3)
     low=getattr(g,"_perf_level",0)>=2;lit=0
-    for ty in range(y0,y1):
-        for tx in range(x0,x1):
-            h=hash2(tx,ty)
-            if h%13!=0 or (low and h%2):continue
+    # Cache deterministic candidate coordinates per tile-aligned viewport.
+    # This avoids rehashing hundreds of visible cells every render.
+    key_view=(x0,x1,y0,y1,low)
+    if getattr(g,"_living_view",None)!=key_view or getattr(g,"_living_view_room",None) is not r:
+        g._living_view_room=r;g._living_view=key_view
+        g._living_candidates=[]
+        for ty in range(y0,y1):
+            for tx in range(x0,x1):
+                h=hash2(tx,ty)
+                if h%13==0 and not (low and h%2):g._living_candidates.append((tx,ty,h))
+    for tx,ty,h in g._living_candidates:
             key=(tx,ty)
             if key not in cache:
                 result=None

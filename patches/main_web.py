@@ -51,7 +51,8 @@ async def main():
                         hub=getattr(game,"in_hub",False)
                         gate=next((o["x"] for o in getattr(game,"hub_objs",()) if o.get("kind")=="play"),-1) if hub else -1
                         platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level,
-                            game.mode,getattr(game,"level_no",-1),bool(hub),float(getattr(player,"cx",0)),float(gate))
+                            game.mode,getattr(game,"level_no",-1),bool(hub),float(getattr(player,"cx",0)),float(gate),
+                            *getattr(game,"_vortex_stage_ms",(0.,0.)))
                     except Exception:pass
             await asyncio.sleep(0)
         else:

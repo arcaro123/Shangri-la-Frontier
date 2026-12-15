@@ -65,3 +65,7 @@ Base: dc85cdd, publicació anterior verificada.
 - El comparador corregit 8107954 ha superat les proves ràpides 49532451274. La compilació global encara en curs abans d'aquesta iteració.
 
 - Correcció de la regressió detectada a 49532451193: el mapa d'expedició s'integra a Diari i guia, conserva els cinc botons originals de pausa i les sis opcions preexistents del submenú, més el mapa i Tornar. Prova explícita del nou ordre i de l'espai disponible. La versió V18/V19 ja està publicada (49532115510).
+## Optimització addicional · rendiment de navegació
+- Baseline Chromium anterior (49533539236): mediana 42,73 FPS i 22,79 ms CPU en moviment al primer bioma, nivell adaptatiu 2. Menú 60 FPS.
+- Revelació: intervals enters equivalents a l'el·lipse original, cerca de zeros nativa de bytearray; 100 casos de comparació exacta i secrets dinàmics. Mini-mapa: capa estàtica cachejada per revisió/posició, marcadors actius originals. Decoració: candidats cachejats per viewport, efectes ordinaris fora de pantalla omesos.
+- Qualitat 2: camp de llum suau a 1/4 de resolució, no es modifica el món, HUD ni senyals; vinyeta al món abans d'escalar (només sense zoom d'impacte). Diagnòstic separat del cost de simulació i dibuix durant el benchmark Chromium. Pendent validació i comparació; no s'afirma una millora de FPS fins al resultat.
