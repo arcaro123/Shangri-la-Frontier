@@ -67,8 +67,8 @@ def install(Game):
     old_items,old_do=Game.menu_items,Game.do_menu
     def items(g):
         rows=old_items(g)
-        if g.mode=="pause" and not getattr(g,"in_hub",True) and getattr(g,"room",None) is not None and not getattr(g,"_n4_snapshot",None) and not getattr(g,"_pause_archive",False):
-            return rows[:2]+[("Mapa de l’expedició","vortex_route_map")]+rows[2:]
+        if g.mode=="pause" and not getattr(g,"in_hub",True) and getattr(g,"room",None) is not None and not getattr(g,"_n4_snapshot",None) and getattr(g,"_pause_archive",False):
+            return rows[:-1]+[("Mapa de l’expedició","vortex_route_map")]+rows[-1:]
         return rows
     def action(g,act):
         if act=="vortex_route_map":return open_map(g)

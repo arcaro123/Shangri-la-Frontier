@@ -28,7 +28,7 @@ try:
         start=time.perf_counter()
         page.goto(url,wait_until="domcontentloaded",timeout=60000)
         # Some pygbag bootstraps require a user gesture.
-        page.locator("body").click(position={"x":640,"y":400},timeout=10000)
+        page.locator("body").click(position={"x":12,"y":12},timeout=10000)
         try:
             page.wait_for_function("""() => {
             const c=document.querySelector('canvas#canvas,canvas.emscripten');
