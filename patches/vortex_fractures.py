@@ -134,7 +134,7 @@ def install(Game):
     old_items,old_do=Game.menu_items,Game.do_menu
     def items(g):
         rows=old_items(g)
-        if g.in_hub and g.mode=="pause" and not getattr(g,"_pause_archive",False):
+        if g.mode=="pause" and getattr(g,"in_hub",False) and not getattr(g,"_pause_archive",False):
             return rows[:2]+[("Fractures del Vòrtex","vortex_fractures")]+rows[2:]
         return rows
     def action(g,act):
