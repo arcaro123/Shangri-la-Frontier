@@ -88,15 +88,24 @@ def apply(g,cam,theme,lights):
     base=tuple(max(0,min(255,round(v))) for v in g.amb_cur)
     low=q==2 or getattr(g,"_web_low_detail",False)
     if low:
+        # Keep the whole dynamic light list, but at the lowest tier use
+        # quarter-resolution for the soft lighting field only.
+        scale=.25 if q==2 and not getattr(g,"_n9_reference",False) else .5
+        size=(max(1,round(w*scale)),max(1,round(h*scale)))
         small=getattr(g,"_small_lightmap",None)
-        if small is None:small=g._small_lightmap=pygame.Surface((w//2,h//2),0,lm)
-        dest=small;scale=.5
+        if small is None or small.get_size()!=size:
+            small=g._small_lightmap=pygame.Surface(size,0,lm)
+        dest=small
     else:dest=lm;scale=1.
     dest.fill(base)
     # Preserve every existing dynamic combat light, without casting new
     # shadows over hostile projectiles, guardians or combat telegraphs.
     for x,y,col,rad,st in lights:
-        SPR.glow(dest,x*scale,y*scale,col,rad*1.15*scale,min(1.,st*1.8))
+        # Very small lights below the quantization threshold retain at
+        # least a four-pixel soft glow on the reduced map.
+        scaled_radius=rad*1.15*scale
+        if scale==.25:scaled_radius=max(4,scaled_radius)
+        SPR.glow(dest,x*scale,y*scale,col,scaled_radius,min(1.,st*1.8))
     # Stable nearest visible sources, budget independent of level size.
     sources=getattr(g,"_n9_sources",())
     cx,cy=cam

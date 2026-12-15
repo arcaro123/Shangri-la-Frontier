@@ -173,3 +173,58 @@ edit("game",'''            scaled=getattr(self,"_scaled_world",None)
             real.blit(scaled,(0,0))''',
      '''            from .performance import present_world
             present_world(self,real)''')
+
+# Smooth exploration: exact ellipse spans and bytearray scans, cached static
+# minimap layer, low-tier decorative vignette, and off-screen effect culling.
+shutil.copyfile(Path(__file__).with_name("vortex_fast.py"),root/"vortex_fast.py")
+edit("game",'''        for y in range(max(0, ty - R), min(lv.h, ty + R + 1)):
+            row = self.reveal[y]
+            for x in range(max(0, tx - R * 2), min(lv.w, tx + R * 2 + 1)):
+                if row[x] or lv.secret_hidden(x, y):
+                    continue
+                if ((x - tx) / 2.0) ** 2 + (y - ty) ** 2 > R * R:
+                    continue
+                row[x] = 1
+                self.paint_map_cell(x, y)''',
+     '''        from . import vortex_fast
+        vortex_fast.reveal(self,R,tx,ty)''')
+edit("game",'''        if self.punch > 0.002:
+            z = 1.0 + self.punch''',
+     '''        from . import vortex_fast
+        vignette_done=vortex_fast.vignette(self,SPR.load("vignette.png"),real)
+        if self.punch > 0.002:
+            z = 1.0 + self.punch''')
+edit("game",'        real.blit(SPR.load("vignette.png"), (0, 0))',
+     '        if not vignette_done:real.blit(SPR.load("vignette.png"), (0, 0))')
+edit("game",'''        for im in self.impacts:
+            if len(im)>5 and im[5]=="giant_fire":''',
+     '''        from . import vortex_fast
+        for im in self.impacts:
+            if not vortex_fast.visible_impact(im,cam,VW,VH):continue
+            if len(im)>5 and im[5]=="giant_fire":''')
+# Cache the minimap background alone (full map retains native path). Exact
+# visible markers and lift state continue to be handled by native code.
+edit("cartography",'''    for x in range(px+12,px+pw,24):pygame.draw.line(s,(22,29,40),(x,py+2),(x,py+ph-2))
+    for y in range(py+12,py+ph,24):pygame.draw.line(s,(22,29,40),(px+2,y),(px+pw-2,y))
+    s.blit(img,(ox,oy))''',
+     '''    if mini:
+        from . import vortex_fast
+        s.blit(vortex_fast.minimap_backdrop(g,atlas,slot,key,rect,w,h,img),(px,py))
+    else:
+        for x in range(px+12,px+pw,24):pygame.draw.line(s,(22,29,40),(x,py+2),(x,py+ph-2))
+        for y in range(py+12,py+ph,24):pygame.draw.line(s,(22,29,40),(px+2,y),(px+pw-2,y))
+        s.blit(img,(ox,oy))''')
+# Frame diagnostics: measure actual simulation and draw separately. Retain
+# native step/flip exactly once, including all input handling.
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+a="        self.real_t += dt\n        self.update(dt)"
+assert s.count(a)==1
+s=s.replace(a,"        from time import perf_counter\n        _tick_start=perf_counter()\n"+a+"\n        _tick_update=perf_counter()")
+a="        self.draw()\n        if getattr(self,\"_show_perf\",False):"
+assert s.count(a)==1
+s=s.replace(a,"        _tick_draw=perf_counter()\n"+a)
+a="        pygame.display.flip()\n\n    def update(self, dt):"
+assert s.count(a)==1
+s=s.replace(a,"        pygame.display.flip()\n        self._vortex_stage_ms=((_tick_update-_tick_start)*1000,(perf_counter()-_tick_draw)*1000)\n\n    def update(self, dt):")
+ast.parse(s);p.write_text(s,encoding="utf-8")

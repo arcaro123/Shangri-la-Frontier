@@ -113,8 +113,9 @@
   window.shangriAudio={available:()=>!!AudioContext,play,stop,gain,
     cacheStats:()=>({entries:buffers.size,decodedBytes,budget:maxDecodedBytes})};
   // Local runtime telemetry only, no network requests or player data.
-  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate){
+  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate,updateMs,drawMs){
     this.latest={fps:Number(fps),cpu:Number(cpu),p95:Number(p95),quality:Number(quality),
-      mode:String(mode),level:Number(level),hub:Boolean(hub),x:Number(x),gate:Number(gate),sequence:++this.sequence};
+      mode:String(mode),level:Number(level),hub:Boolean(hub),x:Number(x),gate:Number(gate),
+      updateMs:Number(updateMs),drawMs:Number(drawMs),sequence:++this.sequence};
   }};
 })();

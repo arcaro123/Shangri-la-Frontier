@@ -78,6 +78,54 @@ assert not present_world(dummy,other)
 assert pygame.image.tobytes(other,"RGB")==pygame.image.tobytes(old,"RGB")
 assert g.screen.get_size()==(960,540)
 print("V23 present: byte-equivalent direct scale; original format-converting fallback.")
+# Exact reveal behavior against the original ellipse, including clipped
+# boundaries, hidden cells, prior discovery and a secret opening later.
+from deepcells import vortex_fast as VF
+import random
+rng=random.Random(631)
+class Room:
+    w,h=180,80
+    hidden={(50,40),(51,40),(52,40)}
+    def secret_hidden(self,x,y):return (x,y) in self.hidden
+room=Room()
+def fixture():
+    x=SimpleNamespace(room=room,reveal=[bytearray(room.w) for _ in range(room.h)],painted=[])
+    x.paint_map_cell=lambda tx,ty:x.painted.append((tx,ty))
+    return x
+old,new=fixture(),fixture()
+for i in range(100):
+    radius=rng.choice((14,17,20,23))
+    tx,ty=rng.randrange(room.w),rng.randrange(room.h)
+    if i==50:room.hidden.clear()
+    for y in range(max(0,ty-radius),min(room.h,ty+radius+1)):
+        for x in range(max(0,tx-radius*2),min(room.w,tx+radius*2+1)):
+            if old.reveal[y][x] or room.secret_hidden(x,y):continue
+            if ((x-tx)/2.)**2+(y-ty)**2>radius*radius:continue
+            old.reveal[y][x]=1;old.paint_map_cell(x,y)
+    VF.reveal(new,radius,tx,ty)
+    assert old.reveal==new.reveal and old.painted==new.painted
+assert VF.visible_impact([0,0,0,0,0],(0,0),640,360)
+assert not VF.visible_impact([-500,0,0,0,0],(0,0),640,360)
+assert VF.visible_impact([-500,0,0,0,0,"giant_fire"],(0,0),640,360)
+# Compare cached minimap pixels against the old separate primitives.
+from deepcells import cartography as C
+atlas=pygame.Surface((44,26),pygame.SRCALPHA)
+atlas.fill((67,100,115,255),(3,4,30,18))
+img=pygame.transform.scale(atlas,(188,96))
+rect=(12,16,220,112);px,py,pw,ph=rect
+a=pygame.Surface((250,145));a.fill((71,83,97));b=a.copy()
+pygame.draw.rect(a,C.INK,rect,border_radius=7)
+clip=a.get_clip();a.set_clip(rect)
+for x in range(px+12,px+pw,24):pygame.draw.line(a,(22,29,40),(x,py+2),(x,py+ph-2))
+for y in range(py+12,py+ph,24):pygame.draw.line(a,(22,29,40),(px+2,y),(px+pw-2,y))
+a.blit(img,(px+(pw-188)//2,py+(ph-96)//2));a.set_clip(clip)
+holder=SimpleNamespace()
+layer=VF.minimap_backdrop(holder,atlas,"mini",(0,),rect,188,96,img)
+assert VF.minimap_backdrop(holder,atlas,"mini",(0,),rect,188,96,img) is layer
+b.blit(layer,(px,py))
+assert pygame.image.tobytes(a,"RGB")==pygame.image.tobytes(b,"RGB")
+assert VF.minimap_backdrop(holder,atlas,"mini",(1,),rect,188,96,img) is not layer
+print("Exploration: 100 clipped/secret reveal cases exactly equivalent; identical minimap pixels; off-screen impact culling.")
 # Ensure a frame still accepts input and updates/draws without losing the world.
 g.step(1/60)
 assert g.running
