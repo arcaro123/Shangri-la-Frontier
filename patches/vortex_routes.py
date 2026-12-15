@@ -74,6 +74,10 @@ def enter(g,n):
         elif kind=="health":
             g.player.max_hp+=amount
             g.player.hp=min(g.player.max_hp,g.player.hp+amount)
+    if not visited:
+        from . import vortex_encounters as VE
+        extra=VE.consume(g,"route")
+        g.player.cells+=extra
     g.load_level(n)
     if amount and not visited:g.show_msg("Ruta escollida · "+description(n),4)
     return True
