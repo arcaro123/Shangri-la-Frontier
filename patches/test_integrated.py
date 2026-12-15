@@ -57,6 +57,29 @@ for cls in classes:
     signatures.add(tuple(positions))
     assert B.zones(b,target,3,1)
 assert len(signatures)==len(classes)
+# Native pick() must respect special ownership, including chained pulses.
+for cls in classes:
+    b=cls(450,400,(1,1));b.arena=(0,900);b.g=g;b.awake=True
+    b.hp=b.max_hp*.2;b.script=None
+    for warning,rest,chain in ((.6,0.,0),(0.,1.2,0),(0.,0.,1)):
+        b._special=dict(phase=b.phase(),warning=warning,rest=rest,chain=chain)
+        assert B.special_busy(b)
+        b.pick();assert b.script is None
+    b._special=dict(phase=b.phase(),warning=0.,rest=0.,chain=0)
+    assert not B.special_busy(b)
+    b.pick();assert b.script is not None,cls.__name__
+# Render special, chain and recovery indicators using real boss instances.
+for cls in classes:
+    b=cls(450,400,(1,1));b.arena=(0,900);b.g=g;b.awake=True
+    b.hp=b.max_hp*.2;b.script=None
+    for name,warning,rest,chain in (("prepare",.6,0.,0),("chain",0.,0.,1),("recover",0.,1.2,0)):
+        b._special=dict(phase=b.phase(),warning=warning,rest=rest,chain=chain,pulse=1.)
+        assert B.combat_status(b)
+        s=pygame.Surface((480,240));s.fill((22,28,40))
+        b.draw(s,(b.cx-240,b.y-80))
+        pygame.image.save(s,str(out/(cls.__name__+"-"+name+".png")))
+    b.dead=True
+    assert B.combat_status(b) is None
 landmarks={pygame.image.tostring(BI.landmark(theme,0),"RGBA") for theme in BI.THEME_KEYS}
 assert len(landmarks)==8
 from deepcells import sound

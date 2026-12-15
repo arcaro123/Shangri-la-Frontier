@@ -168,7 +168,11 @@ def draw(g):
     if counts["valor"] and counts["arcana"]:synergies.append("Equip mixt +3%")
     if counts["guarda"] and counts["flux"]:synergies.append("Guarda +2")
     if counts["flux"] and counts["ritme"]:synergies.append("Habilitats −3%")
-    r.text(" · ".join(synergies) if synergies else "Combina disciplines per activar sinergies.",480,441,17,(170,191,203),align="center")
+    from . import interface_theme as UI
+    from .bestiary import font
+    label=" · ".join(synergies) if synergies else "Combina disciplines per activar sinergies."
+    for j,row in enumerate(UI.wrapped(label,font(15),860,2)):
+        r.text(row,480,429+j*17,15,(170,191,203),align="center")
     data=codex(g);n=len(data["levels"])
     next_unlock=next((NAMES[k]+" a "+str(v)+" biomes" for k,v in UNLOCKS.items() if n<v),"Llegat complet" if n==8 else "Fragment als 8 biomes")
     r.text("Llegat permanent "+str(n)+"/8 · "+next_unlock,480,469,18,(225,203,151),align="center")

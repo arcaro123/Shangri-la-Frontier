@@ -72,6 +72,12 @@ def zones(b,p,phase,chain=0):
     while sum(2*w for _,_,w in out)>.62*span:out.pop()
     return out
 
+def special_busy(b):
+    """Normal actions must not overlap a prepared arena pattern or its recovery."""
+    st=getattr(b,"_special",None)
+    return bool(st and st["phase"]==b.phase() and
+                (st["warning"]>0 or st["rest"]>0 or st["chain"]>0))
+
 def install_patterns():
     from . import boss_patterns as P
     def tick(g,dt):
@@ -85,6 +91,8 @@ def install_patterns():
             state.update(phase=phase,cool=2.6,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
             g.boss_title=(b.title+" · Fase "+str(phase),2.)
         if phase==1:return
+        # A chain belongs to the same special; do not allow a normal script
+        # to start between its two pulses. The normal AI still updates physics.
         if state["rest"]>0:state["rest"]=max(0.,state["rest"]-dt);return
         if state["warning"]>0:
             state["warning"]=max(0.,state["warning"]-dt)
@@ -95,13 +103,15 @@ def install_patterns():
             if any(abs(p.cx-x)<w and y-92<p.cy<y+4 and g.room.line_clear(x,y-32,p.cx,p.cy) for x,y,w in state["zones"]):
                 p.hurt((10+phase*2)/12,b.cx,g,source=name)
             state["zones"]=[];state["pulse"]=0.
+            # Native recovery pose follows the arena pulse.
+            b.idle_t=max(b.idle_t,.65)
             if phase==3 and state["chain"]==0 and kind in ("cross","pillars","echo","duel","orbit"):
                 state["chain"]=1;state["cool"]=.65
             else:
                 state["chain"]=0;state["rest"]=1.5;state["cool"]=5.5
             return
         state["cool"]-=dt
-        if state["cool"]>0 or b.script is not None:return
+        if state["cool"]>0 or b.script is not None or b.tele>0 or b.swing>0:return
         state["zones"]=zones(b,p,phase,state["chain"])
         if not state["zones"]:
             state["chain"]=0;state["cool"]=2.;return
@@ -130,6 +140,40 @@ def install_patterns():
             pygame.draw.rect(s,c,(x-w,y-97,max(1,round(2*w*state["warning"]/state["pulse"])),2))
     P.tick=tick;P.draw=draw
 
+def combat_status(b):
+    """Readable state derived from the native simulation, not an extra timer."""
+    if b.dead or not b.awake:return None
+    state=getattr(b,"_special",None)
+    if state and state["phase"]==b.phase():
+        if state["warning"]>0:
+            label=PROFILES[type(b).__name__][0]
+            return label,max(0.,min(1.,state["warning"]/max(.01,state["pulse"]))),spec(b)[2]
+        if state["chain"]>0:return "Segona pulsació",None,spec(b)[2]
+        if state["rest"]>0:return "Recuperació",min(1.,state["rest"]/1.5),(143,207,168)
+    if b.tele>0:
+        total=max(b.tele,getattr(b,"_identity_tell_max",0.))
+        return "Preparació",min(1.,b.tele/total),spec(b)[2]
+    if b.script is None and b.last is not None and b.idle_t>0:
+        return "Recuperació",None,(143,207,168)
+    return None
+
+def draw_status(b,s,cam):
+    value=combat_status(b)
+    if not value:return
+    from .bestiary import font
+    label,progress,c=value
+    x=round(b.cx-cam[0]);y=round(b.y-cam[1]-36)
+    if not s.get_rect().collidepoint(x,y):return
+    f=font(15)
+    im=f.render(label,True,c)
+    w=max(90,im.get_width()+16)
+    x=max(w//2+2,min(s.get_width()-w//2-2,x))
+    pygame.draw.rect(s,(19,24,32),(x-w//2,y,w,22),border_radius=3)
+    pygame.draw.rect(s,c,(x-w//2,y,w,22),1,border_radius=3)
+    s.blit(im,(x-im.get_width()//2,y+2))
+    if progress is not None:
+        pygame.draw.rect(s,c,(x-w//2+3,y+18,max(1,round((w-6)*progress)),2))
+
 def install(Game):
     install_patterns()
     original_start=B.Boss.start
@@ -143,6 +187,16 @@ def install(Game):
         b.last=select(b,options)
         b.start(b.last())
     M.Mini.pick=pick
+    # Keep regular movement/physics, but reserve the next attack decision
+    # until the special telegraph, follow-up and visible recovery are over.
+    for cls in (B.KnightBoss,M.CapitaBoss,M.GolemBoss,M.SpiderQueen,M.GhostBoss,M.BlackKnight,M.ArchMage):
+        old_pick=cls.pick
+        def gated_pick(b,_old=old_pick):
+            if special_busy(b):
+                b.idle_t=max(b.idle_t,.08)
+                return
+            return _old(b)
+        cls.pick=gated_pick
     # Keep the existing attack families, encourage ground/air alternation.
     def dragon_pick(b):
         ph=b.phase()
@@ -184,12 +238,6 @@ def install(Game):
         old=cls.draw
         def draw(b,s,cam,_old=old):
             _old(b,s,cam)
-            if b.dead or not b.awake or b.tele<=0:return
-            color=spec(b)[2];x=round(b.cx-cam[0]);y=round(b.y-cam[1]-18)
-            if not s.get_rect().collidepoint(x,y):return
-            total=max(b.tele,getattr(b,"_identity_tell_max",0.))
-            b._identity_tell_max=total
-            pygame.draw.rect(s,(24,24,31),(x-22,y,44,5))
-            pygame.draw.rect(s,color,(x-21,y+1,max(1,round(42*b.tele/max(.01,total))),3))
-            pygame.draw.polygon(s,color,[(x,y-8),(x+4,y-4),(x,y),(x-4,y-4)],1)
+            if b.tele>0:b._identity_tell_max=max(b.tele,getattr(b,"_identity_tell_max",0.))
+            draw_status(b,s,cam)
         cls.draw=draw

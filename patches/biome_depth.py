@@ -123,12 +123,28 @@ def platform(theme,v):
     line(hi,(0,0),(31,0),2)
     return s
 
+def visible_wall_details(room,cx,cy,vw,vh):
+    # Index immutable generated wall anchors once per room, in 256px buckets.
+    # Preserve the original paint order, including overlapping silhouettes.
+    source=getattr(room,"_wall_details",())
+    cache=getattr(room,"_vortex_wall_index",None)
+    if cache is None or cache[0] is not source or cache[1]!=len(source):
+        bins={}
+        for i,detail in enumerate(source):bins.setdefault(int(detail[0]//256),[]).append((i,detail))
+        cache=room._vortex_wall_index=(source,len(source),bins)
+    found=[]
+    for b in range(int((cx-70)//256),int((cx+vw+70)//256)+1):
+        found.extend(cache[2].get(b,()))
+    for _,detail in sorted(found,key=lambda item:item[0]):
+        wx,roof,floor,theme,kind=detail
+        if theme in THEME_KEYS and cx-70<=wx<=cx+vw+70 and floor>=cy and roof<=cy+vh:
+            yield detail
+
 def chamber(g,cam):
     # Real chamber profiles already verify the roof and floor exist. Add
     # layered local motifs to them so they follow the generated geometry.
     r=g.room;s=g.screen;cx,cy=cam;vw,vh=s.get_size()
-    for wx,roof,floor,theme,kind in getattr(r,"_wall_details",()):
-        if theme not in THEME_KEYS or wx<cx-70 or wx>cx+vw+70 or floor<cy or roof>cy+vh:continue
+    for wx,roof,floor,theme,kind in visible_wall_details(r,cx,cy,vw,vh):
         x=round(wx-cx);y0=round(roof-cy);y1=round(floor-cy);h=y1-y0
         if h<100:continue
         p=THEMES[theme];base=color(p["wall"],.43);edge=color(p["hi"],.42)

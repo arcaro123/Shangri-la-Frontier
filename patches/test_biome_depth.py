@@ -33,6 +33,24 @@ for n in range(len(LEVELS)):
     g.seed=1804;g.load_level(n);g.mode="play"
     r=g.room
     before=hashlib.sha256(str(r.grid).encode()).hexdigest()
+    # Check exact equivalence with the original full scan, including room
+    # edges and spawn coordinates. No changes to prop placement.
+    for wx in range(0,r.w*32,71):
+        for wy in range(0,r.h*32,97):
+            # M8 wraps blocked() with extra scenery exclusions. Compare
+            # both paths with exactly the same wrapper, not just its base.
+            from deepcells import environment_finish as EF
+            def reference(game,x,y):
+                return (any(abs(x-l["x"])<70 and l["high"]-80<=y<=l["low"]+32 for l in r.lifts)
+                        or any(abs(x-px)<42 and abs(y-py)<66 for _,px,py,_ in r.spawns))
+            expected=EF.blocked(g,wx,wy,reference)
+            assert biome_living.blocked(g,wx,wy)==expected,(n,wx,wy)
+    # Compare the culling index against the original full scan at multiple
+    # camera positions, including negative edges and vertically offset rooms.
+    for cx in range(-60,r.w*32,617):
+        for cy in range(0,r.h*32,401):
+            expected=[q for q in getattr(r,"_wall_details",()) if q[3] in biome_depth.THEME_KEYS and cx-70<=q[0]<=cx+1030 and q[2]>=cy and q[1]<=cy+540]
+            assert list(biome_depth.visible_wall_details(r,cx,cy,960,540))==expected
     g.fade=0.;g.room_title_t=0.;g.shake=0.;g.punch=0.
     # Choose a genuine chamber in this level, rather than a synthetic screen.
     # Real level start; keep its player and camera position intact.
