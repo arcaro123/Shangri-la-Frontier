@@ -248,9 +248,9 @@ new=first+"\n    def present_frame(self):\n        from time import perf_counter
 s="".join(lines[:fn.lineno-1])+new+"".join(lines[fn.end_lineno:])
 ast.parse(s);p.write_text(s,encoding="utf-8")
 # Time-normalize two cosmetic status particles without changing status damage.
-edit("entities","        self._stun_guard = max(0., getattr(self, \"_stun_guard\", 0.) - dt)",
-     "        _cosmetic_dt=dt\n        self._stun_guard = max(0., getattr(self, \"_stun_guard\", 0.) - dt)")
-edit("entities","            if random.random() < 0.15:\n                g.burst(self.cx, self.cy, (170, 230, 255)",
-     "            if random.random() < 1-.85**(_cosmetic_dt*60):\n                g.burst(self.cx, self.cy, (170, 230, 255)")
+# The enemy and boss both have _stun_guard; the unique particle branch
+# identifies the enemy update, never patches the boss method accidentally.
+edit("entities","        if self.slow > 0:\n            self.slow -= dt\n            dt *= 0.45\n            if random.random() < 0.15:",
+     "        _cosmetic_dt=dt\n        if self.slow > 0:\n            self.slow -= dt\n            dt *= 0.45\n            if random.random() < 1-.85**(_cosmetic_dt*60):")
 edit("entities","            if random.random() < 0.1:\n                g.burst(self.cx, self.cy, (120, 230, 90)",
      "            if random.random() < 1-.9**(_cosmetic_dt*60):\n                g.burst(self.cx, self.cy, (120, 230, 90)")
