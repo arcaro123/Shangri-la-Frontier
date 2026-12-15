@@ -1,7 +1,7 @@
 name: VORTEX · Proves ràpides de moviment i animació
 on:
   push:
-    branches: [vortex-fase-1]
+    branches: [vortex-fase-1, vortex-jugabilitat-v2]
   workflow_dispatch:
 permissions:
   contents: read

@@ -198,4 +198,52 @@ print("VORTEX gallery coverage across 128 generated maps:",counts)
 assert sum(counts)>=32,counts
 assert climbed==2*sum(c>0 for c in counts),climbed
 print('Native two-way shaft traversals:',climbed)
+# V2: route graph and the actual sanctuary door transition, including save.
+from deepcells import vortex_routes as VR
+from deepcells.levels import NEXT,LEVELS
+from types import SimpleNamespace
+import random
+for hz in (30,60,120,144):
+    pacer=VR.FramePacer(0.)
+    rng=random.Random(hz);ticks=[]
+    for i in range(1,10*hz+1):
+        now=i/hz+rng.uniform(-.0008,.0008)
+        elapsed=pacer.tick(now)
+        if elapsed is not None:ticks.append(elapsed)
+    expected=min(hz,60)*10
+    assert abs(len(ticks)-expected)<=8,(hz,len(ticks),expected)
+    assert min(ticks)>=.010
+pacer=VR.FramePacer(0.)
+assert pacer.tick(.016) and pacer.tick(2.)
+assert pacer.tick(2.001) is None
+# Every possible path reaches the last level without revisiting a biome.
+routes=[]
+def walk(path):
+    if LEVELS[path[-1]]["final"]:
+        routes.append(path);return
+    state=SimpleNamespace(expedition_state={VR.KEY:path},bosses=set())
+    opts=VR.options(state,path[-1])
+    assert opts and all(n not in path for n in opts)
+    for n in opts:walk(path+[n])
+walk([0])
+assert len(routes)>=8 and all(5==p[-1] for p in routes)
+# Legacy late-stage checkpoint: a completed opposite guardian cannot loop.
+legacy=SimpleNamespace(expedition_state={},bosses={"b6_0"})
+assert VR.options(legacy,7)==[5]
+g.reset_progress(7321);g.load_level(0);g.mode="play"
+assert VR.history(g)==[0]
+g.load_sanctuary(0)
+assert {o["target"] for o in g.hub_objs if o["kind"]=="route"}=={1,2}
+door=next(o for o in g.hub_objs if o["kind"]=="route" and o["target"]==2)
+g.player.x=door["x"]-g.player.w/2;g.player.y=door["y"]-g.player.h
+g.update_camera(0,snap=True);g.fade=0.;g.iris=None
+g.interact(0);g.draw()
+pygame.image.save(g.screen,str(out/"route-choice.png"))
+hp=g.player.max_hp
+assert VR.enter(g,2)
+assert g.level_no==2 and VR.history(g)==[0,2] and g.player.max_hp==hp+6
+assert not VR.enter(g,2)
+assert g.load_save() and VR.history(g)==[0,2] and g.player.max_hp==hp+6
+print("V2 routes:",len(routes),"acyclic complete routes; native refuge and save/reload; browser pacing 30/60/120/144 Hz")
+
 pygame.quit()
