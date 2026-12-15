@@ -14,3 +14,7 @@ edit("entities","        WM.prepare(self.atk,self,g)","        WM.prepare(self.a
 p=root/"game.py"
 s=p.read_text(encoding="utf-8")+"\nfrom . import vortex_attunements as _vortex_attunements\n_vortex_attunements.install()\n"
 ast.parse(s);p.write_text(s,encoding="utf-8")
+
+# Reuse the existing map service icon; the new marker obeys fog of war.
+edit("cartography","    out.append(('player',g.player.cx/TILE,g.player.cy/TILE))",
+     "    from . import vortex_attunements as VA\n    altar=VA.gallery_object(g)\n    if altar and not VA.claimed(g,altar):add('service',altar['x'],altar['y']-24)\n    out.append(('player',g.player.cx/TILE,g.player.cy/TILE))")

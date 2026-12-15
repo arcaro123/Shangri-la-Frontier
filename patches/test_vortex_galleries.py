@@ -15,7 +15,7 @@ out=Path("vortex-block456-preview");out.mkdir(exist_ok=True)
 counts=[0]*8
 climbed=0
 from deepcells.weapons import WEAPONS
-from deepcells import vortex_attunements as VA, expedition_features as EF
+from deepcells import vortex_attunements as VA, expedition_features as EF, cartography
 # Verify all weapon choices refer to the real catalogue, not guessed IDs.
 invalid={w for pair in V.WEAPONS for w in pair if w not in WEAPONS}
 assert not invalid,invalid
@@ -97,6 +97,14 @@ for n in range(8):
     break
 g.seed=seed;g.expedition_state={};g.load_level(n);g.mode="play"
 o=VA.gallery_object(g);assert o in g.expedition_objects
+# Map marker is visible only after discovering the gallery; claimed altars
+# no longer advertise a reward.
+marker=("service",o["x"]/TILE,(o["y"]-24)/TILE)
+tx,ty=int(o["x"]//TILE),int((o["y"]-24)//TILE)
+g.reveal[ty][tx]=0
+assert marker not in cartography.markers(g)
+g.reveal[ty][tx]=1
+assert marker in cartography.markers(g)
 # Open both gallery chests through the real one-use reward handler.
 chests=[c for c in g.chests if c.extra.get("vortex_gallery")]
 assert len(chests)==2
@@ -114,6 +122,7 @@ g.draw();pygame.image.save(g.screen,str(out/"attunement-menu.png"))
 choice=VA.PAIRS[n][0]
 assert EF.event_resolve(g,0) and VA.ranks(g)[choice]==1
 assert not EF.event_resolve(g,0) and VA.ranks(g)[choice]==1
+assert marker not in cartography.markers(g)
 p.start_attack(0,g.inp,g)
 if choice=="valor":assert p.atk["w"]["dmg"]>before
 # Cross-check all synergy paths with copied weapon dictionaries.

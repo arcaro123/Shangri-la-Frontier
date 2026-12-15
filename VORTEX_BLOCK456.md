@@ -25,3 +25,6 @@ Proves de generació, preservació de les aparicions, i captures reals per a rev
 
 ## Correcció de recorreguts
 Es verifica el terra real de cada entrada, inclosos els fossats afegits després de generar els perfils. Es preserven cofres, portes i trampes preexistents. Mostra de 128 mapes, prova horitzontal del controlador i obertura/persistència dels cofres natius. Pendent de superar les proves.
+
+## Accessibilitat i orientació
+Senyal físic a la base de les dues entrades i marcador de servei al mapa només quan el jugador ha descobert l'altar; desapareix en reclamar-lo. S'eliminen només les decoracions amb suport perdut en la nova geometria. La validació específica inclou el comportament del marcador.

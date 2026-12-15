@@ -83,6 +83,14 @@ def extend(room,seed):
     room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid,center=center,landings=tuple(landings))
     room._vortex_base_changes=changes
     room._vortex_base_spawn_count=old_spawns
+    # Remove only old decoration that lost its backing when a shaft was cut.
+    # Other existing assets, including those outside the new area, are untouched.
+    from .map_geometry import supported
+    left,right=lo*TILE,(hi+1)*TILE
+    top,bottom=roof*TILE,max(fs)*TILE
+    room.decor=[prop for prop in room.decor
+        if not (left-192<=prop[1]<=right+192 and top-192<=prop[2]<=bottom+192)
+        or supported(room,*prop[:4])]
     return room
 
 def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c)
@@ -184,8 +192,16 @@ def draw(g,cam):
             if VA.claimed(g,o):
                 im=im.copy();im.set_alpha(115)
             s.blit(im,(x-24,y-64))
-    # A small luminous mark at each entrance; artwork is behind terrain.
-    for shaft in info["shafts"]:
-        x=(shaft[2]+.5)*TILE
-        if abs(x-g.player.cx)<180 and abs(floor-g.player.cy)<320:
-            g.world_labels.append((x,floor-20,NAMES[g.room.id],THEMES[info["theme"]]["accent"]))
+    # A physical sign at each lower landing points towards the optional
+    # upper route. Keep it behind actors and out of the platform silhouette.
+    for tx,levels in info["landings"]:
+        wx=(tx+.5)*TILE;wy=levels[-1]*TILE
+        x=round(wx-cx);y=round(wy-cy)
+        if -40<x<s.get_width()+40 and -20<y<s.get_height()+70:
+            c=THEMES[info["theme"]]["accent"]
+            pygame.draw.rect(s,(36,32,31),(x-20,y-63,40,28),border_radius=3)
+            pygame.draw.rect(s,shade(c,.65),(x-20,y-63,40,28),1,border_radius=3)
+            pygame.draw.lines(s,c,False,[(x-9,y-47),(x,y-56),(x+9,y-47)],2)
+            pygame.draw.line(s,c,(x,y-56),(x,y-40),2)
+        if abs(wx-g.player.cx)<125 and abs(wy-g.player.cy)<120:
+            g.world_labels.append((wx,wy-78,NAMES[g.room.id],THEMES[info["theme"]]["accent"]))
