@@ -128,8 +128,10 @@ def skill_update(fn):
     def use(p,i,g):
         old=p.stats.get('sk%d'%i,0)
         result=fn(p,i,g)
-        if p.stats.get('sk%d'%i,0)>old and p.throw_t>0:
-            p._vortex_throw_duration=p.throw_t
+        if p.stats.get('sk%d'%i,0)>old:
+            if p.throw_t>0:p._vortex_throw_duration=p.throw_t
+            from . import vortex_attunements
+            vortex_attunements.after_skill(p,i,g)
         return result
     return use
 

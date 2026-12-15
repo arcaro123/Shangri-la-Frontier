@@ -11,6 +11,8 @@ edit("levels","    exploration.extend(room)\\n    return room".replace("\\n","\n
 edit("game","        biome_depth.chamber(self,cam)","        biome_depth.chamber(self,cam)\n        from . import vortex_galleries\n        vortex_galleries.draw(self,cam)")
 
 edit("entities","        WM.prepare(self.atk,self,g)","        WM.prepare(self.atk,self,g)\n        from . import vortex_attunements\n        vortex_attunements.apply_attack(self.atk,self,g)")
+edit("entities","            WM.after_melee(g,a,hits)",
+     "            WM.after_melee(g,a,hits)\n            from . import vortex_attunements\n            vortex_attunements.after_melee(g,a,hits)")
 p=root/"game.py"
 s=p.read_text(encoding="utf-8")+"\nfrom . import vortex_attunements as _vortex_attunements\n_vortex_attunements.install()\n"
 ast.parse(s);p.write_text(s,encoding="utf-8")
