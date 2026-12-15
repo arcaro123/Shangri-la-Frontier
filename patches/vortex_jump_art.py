@@ -77,7 +77,35 @@ def bake_idle(path):
         atlas.paste(frame,(128*i,0))
     atlas.save(path)
 
+def bake_wordmark(path):
+    """Replace the original raster brand, retaining its ornamental border.
+    title_art.png is independent and remains byte-for-byte unchanged."""
+    from PIL import ImageFont
+    path=Path(path)
+    im=Image.open(path).convert("RGBA")
+    assert im.size==(880,124),im.size
+    border_top=im.crop((0,0,880,30)).tobytes()
+    border_bottom=im.crop((0,96,880,124)).tobytes()
+    # The obsolete lettering occupies the central strip only.
+    im.paste((0,0,0,0),(0,30,880,96))
+    font=ImageFont.truetype("DejaVuSerif-Bold.ttf",77)
+    d=ImageDraw.Draw(im)
+    label="VORTEX"
+    box=d.textbbox((0,0),label,font=font,stroke_width=0)
+    x=round((880-(box[2]-box[0]))/2-box[0])
+    y=round((120-(box[3]-box[1]))/2-box[1])
+    d.text((x,y+4),label,font=font,fill=(32,22,32,255),stroke_width=5,stroke_fill=(32,22,32,255))
+    d.text((x,y),label,font=font,fill=(249,226,176,255),stroke_width=3,stroke_fill=(109,74,60,255))
+    d.text((x,y),label,font=font,fill=(249,226,176,255),stroke_width=1,stroke_fill=(185,141,93,255))
+    assert im.crop((0,0,880,30)).tobytes()==border_top
+    assert im.crop((0,96,880,124)).tobytes()==border_bottom
+    assert im.crop((0,30,180,96)).getbbox() is None
+    assert im.crop((700,30,880,96)).getbbox() is None
+    im.save(path)
+    print("VORTEX: replaced legacy raster wordmark, preserved original ornaments and background.")
+
 if __name__=='__main__':
     root=Path(sys.argv[1])/'assets/pixel'
     bake(root/'player_jump.png')
     bake_idle(root/'player_idle.png')
+    bake_wordmark(root.parent/'ui/wordmark.png')
