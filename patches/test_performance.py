@@ -23,6 +23,13 @@ assert m.level==2
 for _ in range(480):m.record(1/60,.006)
 assert m.level==0
 m.record(3.,.1);assert m.level==0
+# A brief single stall is not a quality change, but a sustained run of
+# expensive late frames triggers an earlier decorative-only downgrade.
+responsive=FrameMonitor();responsive.record(.07,.04);assert responsive.level==0
+for _ in range(12):responsive.record(.033,.023)
+assert responsive.level>=1
+for _ in range(600):responsive.record(1/60,.006)
+assert responsive.level==0
 
 # Stress the actual glow function with a representative moving-light workload.
 SPR._web_low_detail=False

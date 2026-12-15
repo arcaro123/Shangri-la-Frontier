@@ -44,23 +44,27 @@ class FrameMonitor:
         self.level=0
         self.bad=0.
         self.good=0.
+        self.late=0.
     def record(self,elapsed,cost):
         if elapsed<=0:return
         # Ignore tab suspension when choosing graphical quality.
         if elapsed>.25:
-            self.bad=self.good=0.
+            self.bad=self.good=self.late=0.
             return
         self.samples.append((elapsed,cost))
         self.interval=.93*self.interval+.07*elapsed
         self.cpu=.93*self.cpu+.07*cost
+        # Sustained expensive frames should lower decorative quality sooner
+        # than the former slow EMA-only threshold. A single stall is ignored.
+        self.late=max(0.,min(.6,self.late+(elapsed if cost>.018 and elapsed>.024 else -elapsed*.75)))
         if self.cpu>.017 or self.interval>.026:
             self.bad+=elapsed;self.good=0.
         elif self.cpu<.011 and self.interval<.020:
             self.good+=elapsed;self.bad=0.
         else:
             self.bad=max(0.,self.bad-elapsed);self.good=0.
-        if self.bad>.6 and self.level<2:
-            self.level+=1;self.bad=0.
+        if (self.bad>.45 or self.late>.28) and self.level<2:
+            self.level+=1;self.bad=self.late=0.
         if self.good>3.0 and self.level>0:
             self.level-=1;self.good=0.
     @property

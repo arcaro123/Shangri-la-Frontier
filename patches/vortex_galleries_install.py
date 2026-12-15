@@ -87,6 +87,10 @@ edit("ascension","    modern=VR.variation(g)",
 edit("ascension","    if modern:g.expedition_state[VR.LAYOUT_KEY]=True",
      "    if modern:g.expedition_state[VR.LAYOUT_KEY]=True\n    g.expedition_state[GEAR.KEY]=gear")
 
+# V9/V10: exact frame-scoped neighborhood queries.
+shutil.copyfile(Path(__file__).with_name("vortex_neighbors.py"),root/"vortex_neighbors.py")
+edit("game","        self._enemy_ai_active = tuple(active)\n        for e in active:",
+     "        self._enemy_ai_active = tuple(active)\n        from . import vortex_neighbors as VN\n        self._vortex_ai_max_height=max((e.h for e in active),default=0)\n        for e in VN.ordered(self,active):")
 # V7/V8 mutation and merchant services; only visible inside a real refuge.
 shutil.copyfile(Path(__file__).with_name("vortex_refuge.py"),root/"vortex_refuge.py")
 p=root/"game.py"

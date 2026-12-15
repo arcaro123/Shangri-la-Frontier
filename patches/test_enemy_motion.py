@@ -73,5 +73,36 @@ flyer.vx=0
 g._enemy_ai_active=(flyer,)
 flyer.update(1/30,g)
 assert 0<flyer.vx<170
+# V10: compare indexed results with exact live linear queries while
+# entities cross buckets, including changing state, death and movement.
+from deepcells import vortex_neighbors as VN, combat_polish as CP
+import random
+rng=random.Random(9217)
+crowd=[SimpleNamespace(cx=rng.uniform(-180,8000),cy=rng.uniform(0,700),h=64,w=38,
+                       dead=False,boss=False,flying=False,state="idle") for _ in range(240)]
+ctx=SimpleNamespace(enemies=crowd,_enemy_ai_active=tuple(crowd),_vortex_ai_max_height=64)
+checks=0
+for e in VN.ordered(ctx,crowd):
+    reference=sum(1 for o in crowd if o is not e and not o.dead and not o.boss and o.state in CP.ATTACK_STATES
+                  and abs(o.cx-e.cx)<520 and abs(o.cy-e.cy)<200)
+    assert CP.nearby_attackers(ctx,e)==reference
+    for direction in (-100,100):
+        index=ctx._vortex_ai_index
+        indexed=enemy_motion.walking_speed(e,ctx,direction)
+        ctx._vortex_ai_index=None
+        linear=enemy_motion.walking_speed(e,ctx,direction)
+        ctx._vortex_ai_index=index
+        assert indexed==linear
+    checks+=3
+    e.cx+=rng.uniform(-400,400);e.cy+=rng.uniform(-200,200)
+    e.state="attack" if rng.random()<.5 else "idle"
+    e.dead=rng.random()<.15
+assert ctx._vortex_ai_index is None
+# Quantify candidate work, not an invented FPS improvement.
+index=VN.Neighbors(tuple(crowd))
+for e in crowd:index.nearby(e.cx,e.cy,110,128)
+assert index.examined<len(crowd)**2//3,(index.examined,len(crowd)**2)
+print("V10: indexed/live equivalence",checks,"queries; candidates",index.examined,"vs",len(crowd)**2)
+
 pygame.quit()
 print("Enemy motion: acceleration, sight memory, edge protection, spacing, unchanged attack/knockback, archer retreat, group waiting and flight passed.")

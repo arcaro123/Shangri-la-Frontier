@@ -24,3 +24,8 @@ Base: dc85cdd, publicació anterior verificada.
 - V7: nou servei de mutacions als refugis, nou opcions ofensives, defensives i de mobilitat; límit de tres actives, desbloqueig per recorregut, primera configuració gratuïta i reconfiguració de 40 cel·les. Efectes sobre els hooks natius de combat i habilitats, sense estadístiques permanents ni doble activació. Es conserven a l'Ascensió.
 - V8: mercat de tres ofertes amb RNG independent i especialització per tipus disponible; compra directa a una ranura, arma anterior al terra, renovació limitada per refugi i forja de qualitat fins a èpica. Totes les transaccions es desen, es comprova el saldo i no es pot comprar dues vegades la mateixa oferta. UI nativa amb tres pestanyes i confirmació explícita. Proves de recàrrega i captures reals afegides; pendent CI.
 - V6 validada en 49508602728 i 49508602580; publicació cfb7131 iniciada.
+
+## Iteració 6 · V9/V10 i V23
+- V9: manté la precisió dels subpassos durant preparació i contacte; en recuperació completada, redueix els subpassos redundants de 120 a 60 Hz. No modifica la finestra activa ni els danys.
+- V10: índex de proximitat acotat al bucle real d'IA, actualitzat després de cada moviment i amb ordre original. Evita recórrer tots els enemics per a la separació i la coordinació de torns d'atac. Les investigacions de posicions inaccessibles expiren abans; no canvia el catàleg.
+- V23: resposta adaptativa més ràpida a una seqüència sostinguda de fotogrames cars; conserva histèresi per recuperar qualitat. Proves de comparació exacta de consultes, recompte d'elements, precisió de subpassos i adaptació afegides. Pendent CI i FPS reals.

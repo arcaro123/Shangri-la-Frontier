@@ -18,7 +18,12 @@ def walking_speed(e,g,target):
     if abs(target)<1:return target
     direction=sign(target)
     factor=1.
-    for o in getattr(g,"_enemy_ai_active",()):
+    from . import vortex_neighbors as VN
+    source=getattr(g,"_enemy_ai_active",())
+    # Enemy heights are heterogeneous; bound only the horizontal dimension.
+    # A generous vertical window includes any collision-relevant body.
+    radius=max(128.,(e.h+getattr(g,"_vortex_ai_max_height",0))*.35)
+    for o in VN.candidates(g,e,110,radius,source):
         if o is e or o.dead or o.boss or o.flying!=e.flying:continue
         if abs(o.cy-e.cy)>max(25,(e.h+o.h)*.35):continue
         ahead=(o.cx-e.cx)*direction
@@ -98,6 +103,11 @@ def navigate(e,g,dt,dx,dy,rx,ry,chase,patrol,tokens=2,dodgy=False):
             speed=0.
             if not sees and e.alert_t<=0:
                 e.dirx*=-1;e._ai_pause=.35+random.random()*.30
+            elif not sees and e.alert_t>0 and getattr(e,"last_seen",None):
+                # Stop repeatedly steering into an inaccessible remembered
+                # position. Investigate it from the current reachable side.
+                e._ai_pause=max(e._ai_pause,.28)
+                e.alert_t=max(0.,e.alert_t-dt*.75)
     wait=sees and abs(dx)<220 and g.attackers(e)>=tokens
     if wait:
         # Keep some distance while another enemy attacks. Never back off a ledge.
