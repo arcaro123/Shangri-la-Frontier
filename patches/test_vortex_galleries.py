@@ -246,4 +246,47 @@ assert not VR.enter(g,2)
 assert g.load_save() and VR.history(g)==[0,2] and g.player.max_hp==hp+6
 print("V2 routes:",len(routes),"acyclic complete routes; native refuge and save/reload; browser pacing 30/60/120/144 Hz")
 
+# V2 new generation: three seeded layout families, legacy seed intact.
+families=set();annexes=0
+for level in range(8):
+    for seed2 in range(1,7):
+        a=build_level(level,seed2,variation=1)
+        b=build_level(level,seed2,variation=1)
+        legacy=build_level(level,seed2)
+        assert a.vortex_layout_mode in (0,1,2) and legacy.vortex_layout_mode==-1
+        families.add(a.vortex_layout_mode)
+        assert a.grid==b.grid and a.spawns==b.spawns and a.portal==b.portal
+        assert a.start==b.start and a.boss_keys==legacy.boss_keys
+        reached={a.main_route[0]}
+        for _ in range(len(a.route_points)):
+            reached|={y for x,y in a.route_edges if x in reached}|{x for x,y in a.route_edges if y in reached}
+        assert set(a.route_points)<=reached
+        assert all(a.tile(int(x//TILE),int(y//TILE)) in ("#","=") for ch,x,y,_ in a.spawns if ch=="B")
+        v=getattr(a,"vortex_annex",None)
+        if v:
+            annexes+=1
+            assert a.spawns[-1][3]["vault_guard"]==v["guardian"]
+            assert a.spawns[v["guardian"]][0]=="E"
+            assert all(a.tile(x,v["floor"])=="#" and a.tile(x,v["floor"]-1)=="." for x in v["cols"])
+            if annexes==1:
+                g.reset_progress(seed2)
+                g.expedition_state[VR.LAYOUT_KEY]=True
+                g.load_level(level);g.mode="play"
+                assert g.room.grid==a.grid
+                chest=next(c for c in g.chests if c.extra.get("vortex_annex"))
+                guard=next((e for e in g.enemies if e.key==(level,v["guardian"])),None)
+                assert guard is not None
+                g.open_chest(chest);assert not chest.taken
+                guard.dead=True;g.killed.add(guard.key)
+                g.open_chest(chest);assert chest.taken
+                g.player.x=sum(v["cols"])/len(v["cols"])*TILE-g.player.w/2
+                g.player.y=v["floor"]*TILE-g.player.h
+                g.fade=0.;g.iris=None;g.update_camera(0,snap=True);g.draw()
+                pygame.image.save(g.screen,str(out/"rare-annex.png"))
+                g.save();assert g.load_save()
+                assert VR.variation(g)==1 and g.room.grid==a.grid
+                assert next(c for c in g.chests if c.extra.get("vortex_annex")).taken
+assert families=={0,1,2} and annexes>0,(families,annexes)
+print("V2 generator: 48 deterministic maps, three layout families; guarded rare annexes:",annexes)
+
 pygame.quit()

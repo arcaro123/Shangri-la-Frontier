@@ -93,6 +93,37 @@ def extend(room,seed):
         or supported(room,*prop[:4])]
     return room
 
+def rare_annex(room,seed):
+    """Rare optional treasure chamber in previously solid rock.
+    Only the versioned new campaign generator uses it.
+    """
+    info=room.vortex_gallery
+    room.vortex_annex=None
+    if not info or (seed*31+room.id*7)%5!=0:return room
+    lo,hi,roof,floor=(info[k] for k in ("lo","hi","roof","floor"))
+    for direction in ((1,-1) if seed%2 else (-1,1)):
+        edge=hi if direction>0 else lo
+        cols=tuple(edge+direction*i for i in range(1,11))
+        outer=edge+direction*11
+        if not (2<=min(cols+(outer,)) and max(cols+(outer,))<room.w-2):continue
+        if not all(room.tile(x,y)=="#" for x in cols+(outer,) for y in range(roof-1,floor+1)):continue
+        if not all(room.tile(edge,y)=="." for y in range(floor-4,floor)):continue
+        for x in cols:
+            for y in range(roof,floor):
+                room._vortex_base_changes.setdefault((x,y),room.grid[y][x])
+                room.grid[y][x]="."
+        guardian=len(room.spawns)
+        theme=info["theme"]
+        species={"coves":"spider","mines":"golem","panta":"slime","gel":"skeleton",
+                 "cristall":"knight","tron":"knight","fortalesa":"knight","cripta":"skeleton"}[theme]
+        room.spawn("E",cols[3],floor-1,dict(cls=species,size="mitja",elite=True,lvl=room.id//2))
+        room.spawn("W",cols[-3],floor-1,dict(kind="cells",n=160+40*room.id,vortex_annex=True,vault_guard=guardian))
+        room.chamber_profiles.append(("vortex_annex",cols,(floor,)*len(cols),(roof,)*len(cols),theme))
+        room.torches.append((cols[5],roof+2))
+        room.vortex_annex=dict(cols=cols,floor=floor,roof=roof,theme=theme,guardian=guardian)
+        break
+    return room
+
 def shade(c,f):return tuple(max(0,min(255,round(v*f))) for v in c)
 
 @lru_cache(maxsize=24)
@@ -316,6 +347,12 @@ def draw(g,cam):
             s.blit(im,(x-24,y-64))
     # A physical sign at each lower landing points towards the optional
     # upper route. Keep it behind actors and out of the platform silhouette.
+    annex=getattr(g.room,"vortex_annex",None)
+    if annex:
+        ac=(min(annex["cols"])+max(annex["cols"])+1)*TILE/2
+        if -160<ac-cx<s.get_width()+160:
+            s.blit(centerpiece(annex["theme"]),(round(ac-cx-152),round(floor-cy-176)))
+            g.world_labels.append((ac,floor-152,"Cambra excepcional",THEMES[annex["theme"]]["accent"]))
     for tx,levels in info["landings"]:
         wx=(tx+.5)*TILE;wy=levels[-1]*TILE
         x=round(wx-cx);y=round(wy-cy)
