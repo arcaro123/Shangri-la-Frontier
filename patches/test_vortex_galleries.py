@@ -341,4 +341,49 @@ assert GEAR.equipped(g,0)==d.vortex_gear and GEAR.equipped(g,1)==second
 assert len(g.drops)==1 and GEAR.on_drop(g.drops[0])==first
 print("V4/V5: thirty compatible affixes, distinct same-ID slots, native swap and persisted ground gear.")
 
+# V6: legendary identities and actual gameplay hook regression.
+from deepcells import vortex_legends as LEG, weapon_mastery as WM
+assert set(LEG.SPECS)==set(WEAPONS)
+g.reset_progress(72812);g.load_level(0);g.mode="play";p=g.player
+for wid in WEAPONS:
+    p.weapons=[wid,"espasa"];p.atk=None;p.combo_t=0;p.on_ground=True
+    if "ammo" in WEAPONS[wid]:p.ammo[wid]=p.ammo_max(wid)
+    item={"id":wid,"q":4,"mods":[],"legend":wid}
+    assert GEAR.clean(wid,item)==item
+    assert GEAR.clean(wid,dict(item,legend="invalid"))["q"]==3
+    g.expedition_state[GEAR.KEY]={"slots":[item,GEAR.common("espasa")]}
+    p.start_attack(0,g.inp,g)
+    assert p.atk and p.atk["w"]["vortex_legend"]==wid
+    assert "vortex_legend" not in WEAPONS[wid]
+    assert p.atk["w"]["recovery"]>=WEAPONS[wid]["recovery"]*FLOORS[FAMILIES[wid]]
+    p.atk=None
+# Real prepared attack, actual shared effect hooks, no repeated refund.
+p.weapons=["espasa","arc"];p.atk=None
+g.expedition_state[GEAR.KEY]={"slots":[{"id":"espasa","q":4,"mods":[],"legend":"espasa"},{"id":"arc","q":4,"mods":[],"legend":"arc"}]}
+p.start_attack(0,g.inp,g);a=p.atk;a["last"]=True
+p.scd[:]=[2.,3.];GEAR.contact(g,a,1)
+assert abs(p.scd[1]-2.55)<.001
+GEAR.contact(g,a,1);assert abs(p.scd[1]-2.55)<.001
+# Primary projectile metadata is separate from the copies and other casts.
+p.atk=None
+p.start_attack(1,g.inp,g)
+shot=SimpleNamespace(x=0.,y=0.,hostile=False)
+copy=SimpleNamespace(x=0.,y=0.,hostile=False)
+WM.projectiles([shot],p.atk["w"])
+assert not hasattr(copy,"_vortex_legend")
+shot.x=200.;p.roll_cd=1.
+e=SimpleNamespace(boss=False,dead=False,slow=0.,poison=0.)
+WM.shot_contact(g,shot,e);assert abs(p.roll_cd-.82)<.001
+WM.shot_contact(g,shot,e);assert abs(p.roll_cd-.82)<.001
+# Native UI and persistence of legendary identity.
+p.atk=None;g.drops=[]
+d=Drop("weapon","espasa",p.cx,p.y+p.h)
+d.vortex_gear={"id":"espasa","q":4,"mods":["power","quick"],"legend":"espasa"}
+g.drops=[d];g.open_drop_choice(d);g.draw()
+pygame.image.save(g.screen,str(out/"legendary-choice.png"))
+g.choice["t"]=1.;g.inp.pressed_set={"buy1"};g.update_choose(.02);g.inp.clear()
+g.save();assert g.load_save()
+assert GEAR.equipped(g,0)==d.vortex_gear
+print("V6: 19 legendary identities, native attack hooks, shared refunds, primary projectile isolation, menu and reload.")
+
 pygame.quit()

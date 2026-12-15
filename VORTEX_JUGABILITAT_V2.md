@@ -15,3 +15,7 @@ Base: dc85cdd, publicació anterior verificada.
 - V4: instàncies d'armes comunes, millorades, rares i èpiques amb 0–3 modificadors; probabilitats segons el tram i RNG independent. Les llegendàries (V6) encara no es generen.
 - V5: catàleg de 30 modificadors amb restriccions per tipus, condicions de vida, aire, combo i esquiva, grups incompatibles i límits de recuperació. Efectes sobre còpies de les armes, no sobre estadístiques globals. Les instàncies es conserven en equipar, deixar caure, carregar i ascendir. Menú real amb les propietats de les tres armes.
 - Proves afegides: preparació d'atac de totes les armes i modificadors compatibles, intercanvi real de dues espases amb qualitats diferents i desament/recàrrega. Pendent de CI. La primera publicació incremental ef011e6 ha estat iniciada des de la base verificada 5dfa68a.
+
+## Iteració 4 · V6
+- 19 propietats llegendàries exclusives, amb dos modificadors compatibles i probabilitat baixa als trams avançats. Les propietats s'executen sobre l'atac real, contactes, projectils originals o reflexió; comparteixen límits de recuperació, guarda i munició. Cap multiplicació d'impactes. Menú i desament d'instàncies llegendàries.
+- Cache acotada de compatibilitats dels modificadors (màxim 600 entrades), no cal reavaluar tipus durant cada selecció. Proves de les 19 identitats, efectes d'exemple, menú i recàrrega afegides. Pendent CI. La versió b4bc9cf de V1–V5 s'ha enviat a publicació després de les proves globals correctes de 62ee389.

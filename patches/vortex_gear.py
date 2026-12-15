@@ -3,7 +3,9 @@ Only copied runtime weapon dictionaries are affected. Historic saves keep
 their existing four-field ground drop rows and two weapon IDs.
 """
 import random
+from functools import lru_cache
 from .weapons import WEAPONS
+from . import vortex_legends as LEG
 KEY="vortex_gear_v2"
 NAMES=("Comuna","Millorada","Rara","Èpica","Llegendària")
 COLORS=((165,175,185),(135,204,154),(125,179,236),(192,145,232),(244,198,103))
@@ -41,6 +43,7 @@ AFFIXES={
  "range":("Eco distant","arcane","lightning","range","mul",1.12,"always","+12% d'abast del llamp"),
  "range_air":("Eco suspès","arcane","lightning","range","mul",1.18,"air","+18% d'abast del llamp en l'aire"),
 }
+@lru_cache(maxsize=600)
 def compatible(wid,k):
     w=WEAPONS[wid];scope=AFFIXES[k][2]
     return (scope=="all" or scope==w["kind"] or scope=="combo" and w["kind"]=="melee" and w["combo"]>1
@@ -50,7 +53,7 @@ def clean(wid,data):
     if not isinstance(data,dict) or data.get("id")!=wid:return common(wid)
     q=data.get("q",0)
     if type(q) is not int or not 0<=q<=4:return common(wid)
-    limit=min(q,3);mods=[];groups=set()
+    limit=2 if q==4 else min(q,3);mods=[];groups=set()
     raw=data.get("mods",[])
     if not isinstance(raw,list):raw=[]
     for k in raw:
@@ -59,9 +62,10 @@ def clean(wid,data):
         group=AFFIXES[k][1]
         if group in groups:continue
         groups.add(group);mods.append(k)
-    # A missing legendary signature is not silently promoted.
-    if q==4 and not data.get("legacy_signature"):q=3
-    return {"id":wid,"q":q,"mods":mods}
+    if q==4 and (wid not in LEG.SPECS or data.get("legend")!=wid):q=3
+    result={"id":wid,"q":q,"mods":mods}
+    if q==4:result["legend"]=wid
+    return result
 def state(g):
     data=g.expedition_state.get(KEY)
     if not isinstance(data,dict):
@@ -79,13 +83,17 @@ def roll(g,wid):
     from .levels import LEVELS
     tier=LEVELS[g.level_no]["tier"]
     # Independent RNG: loot quality never consumes level or encounter RNG.
-    weights=(58-7*tier,29,11+4*tier,2+3*tier)
-    q=rng.choices(range(4),weights=weights,k=1)[0]
+    tier=max(0,min(4,tier))
+    rare=0 if tier==0 else .7+tier*.65
+    weights=(58-7*tier-rare,29,11+4*tier,2+3*tier,rare)
+    q=rng.choices(range(5),weights=weights,k=1)[0]
     pool=[k for k in AFFIXES if compatible(wid,k)];mods=[]
-    for _ in range(q):
+    for _ in range(2 if q==4 else q):
         if not pool:break
         k=rng.choice(pool);mods.append(k);pool=[j for j in pool if AFFIXES[j][1]!=AFFIXES[k][1]]
-    return {"id":wid,"q":q,"mods":mods}
+    result={"id":wid,"q":q,"mods":mods}
+    if q==4:result["legend"]=wid
+    return result
 def drop(g,wid,x,y):
     from .entities import Drop
     d=Drop("weapon",wid,x,y)
@@ -123,11 +131,13 @@ def prepare(g,p,a):
         if field=="reach":w[field]=tuple(v*value for v in w[field])
         elif op=="mul":w[field]*=value
         elif field=="chain":w[field]=min(6,w[field]+value)
-    if active:
+    LEG.prepare(g,p,a,item)
+    if active or item["q"]==4:
         a["vortex_mods"]=tuple(active)
         from .combat_polish import balance
         balance(w,WEAPONS[a["id"]])
 def contact(g,a,hits):
+    LEG.melee(g,a,hits)
     if not hits or not a.get("vortex_mods") or g.in_hub or g.in_sanct:return
     from . import weapon_mastery as WM
     for k in a["vortex_mods"]:
@@ -168,12 +178,17 @@ def choose(g):
         r.text(str(len(item["mods"]))+" modificadors",x+w//2,y+167,16,(171,182,193),align="center")
         if not item["mods"]:r.text("Sense modificadors",x+w//2,y+218,17,(171,182,193),align="center")
         for i,k in enumerate(item["mods"]):
-            line=y+194+i*48
-            r.text(AFFIXES[k][0],x+13,line,17,c)
-            UI.wrap(r,AFFIXES[k][-1],x+13,line+19,w-26,15,(223,228,234),2)
+            line=y+194+i*(38 if item["q"]==4 else 48)
+            r.text(AFFIXES[k][0],x+13,line,16,c)
+            UI.wrap(r,AFFIXES[k][-1],x+13,line+17,w-26,14 if item["q"]==4 else 15,(223,228,234),1 if item["q"]==4 else 2)
+        if item["q"]==4:
+            title,desc=LEG.SPECS[item["id"]]
+            UI.text(r,title,x+13,y+276,17,c,w-26)
+            UI.wrap(r,desc,x+13,y+298,w-26,14,(244,219,161),3)
     r.text("1 / M1: equipar a l’esquerra   ·   2 / M2: equipar a la dreta",480,475,19,(215,221,227),align="center")
     r.text("3 / Esc: deixar l’arma al terra",480,505,18,(166,181,194),align="center")
 def install(Game):
+    LEG.install()
     from . import persistence as P
     old_run,old_restore=P.run_details,P.restore_details
     def save(g):return run_details(g,old_run(g))

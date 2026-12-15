@@ -65,6 +65,7 @@ edit("rooms","    def theme_at(self, tx, ty=None):",
 
 # V4/V5 equipment instances. Native attack, swap and drop ownership remain.
 shutil.copyfile(Path(__file__).with_name("vortex_gear.py"),root/"vortex_gear.py")
+shutil.copyfile(Path(__file__).with_name("vortex_legends.py"),root/"vortex_legends.py")
 p=root/"game.py"
 s=p.read_text(encoding="utf-8")
 assert s.count('Drop("weapon", ')==4
