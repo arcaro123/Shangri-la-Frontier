@@ -7,6 +7,7 @@ import math
 from .levels import LEVELS,NEXT
 
 KEY="vortex_route_v2"
+LAYOUT_KEY="vortex_layout_v2"
 BONUSES={1:("cells",32),2:("health",6),3:("health",8),4:("cells",40),
          6:("cells",48),7:("health",10),5:("cells",0)}
 
@@ -25,6 +26,9 @@ class FramePacer:
         if self.due<now:
             self.due+=math.ceil((now-self.due)/step)*step
         return elapsed
+
+def variation(g):
+    return int(g.expedition_state.get(LAYOUT_KEY) is True)
 
 def history(g):
     raw=g.expedition_state.get(KEY,[])

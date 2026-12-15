@@ -35,3 +35,53 @@ edit("game",'lambda t=obj["target"]: self.load_level(t)',
      'lambda t=obj["target"]: __import__("deepcells.vortex_routes",fromlist=["enter"]).enter(self,t)')
 edit("game",'self.draw_text(info[1], self.f, info[2], W // 2, H - 218, center=True)',
      'from . import vortex_routes as VR\n                    self.draw_text(info[1], self.f_small, info[2], W // 2, H - 241, center=True)\n                    self.draw_text(VR.description(obj["target"]), self.f, info[2], W // 2, H - 218, center=True)')
+
+# V2 generation is opt-in only for newly started expeditions.
+edit("game","    def new_game(self, class_id=\"espadatxi\"):\n        self.reset_progress()",
+     "    def new_game(self, class_id=\"espadatxi\"):\n        self.reset_progress()\n        from . import vortex_routes as VR\n        self.expedition_state[VR.LAYOUT_KEY]=True")
+edit("game","self.room = build_level(n, self.seed)",
+     "self.room = build_level(n, self.seed, variation=VR.variation(self))")
+edit("levels","def build_level(n, seed):","def build_level(n, seed, variation=0):")
+edit("levels","    room=build(Gen(n, seed))",
+     "    gen=Gen(n,seed)\n    gen.vortex_variation=bool(variation)\n    room=build(gen)")
+edit("levels","    return vortex_galleries.extend(room,seed)",
+     "    room=vortex_galleries.extend(room,seed)\n    if variation:vortex_galleries.rare_annex(room,seed)\n    return room")
+edit("ascension","    g.expedition_state={KEY:st}",
+     "    from . import vortex_routes as VR\n    modern=VR.variation(g)\n    g.expedition_state={KEY:st}\n    if modern:g.expedition_state[VR.LAYOUT_KEY]=True")
+edit("maze","    depth = chart.depth + layout_rng.randint(-1, 2)",
+     "    depth = chart.depth + layout_rng.randint(-1, 2)\n    mode=(gen.seed+n*7)%3 if getattr(gen,'vortex_variation',False) else -1\n    if mode>=0:\n        pitch+=(-3,2,5)[mode]\n        depth+=(0,3,-1)[mode]")
+edit("maze","        widths[k] = ax if k in bosses else (15 if k == chart.fight else 7 + (row + col + n) % 5)",
+     "        widths[k] = ax if k in bosses else (15 if k == chart.fight else 7 + (row + col + n) % 5)\n        if mode>=0 and k not in bosses and k not in (start,chart.rest,chart.fight):\n            widths[k]=max(7,widths[k]+((-1,1,2)[(mode+row+col)%3]))")
+edit("maze","    if extra:\n        edges=sorted(edges+[layout_rng.choice(extra)])",
+     "    if extra:\n        selected=layout_rng.choice(extra)\n        edges=sorted(edges+[selected])\n        if mode==2 and len(extra)>1:edges=sorted(edges+[layout_rng.choice([e for e in extra if e!=selected])])")
+edit("maze","    lv.layout_version = 5","    lv.layout_version = 5\n    lv.vortex_layout_mode=mode")
+edit("maze",'        elif k not in (start, chart.rest):\n            gallery_segments.append(seg)',
+     '        elif k not in (start, chart.rest):\n            gallery_segments.append(seg)\n            if mode>=0 and k not in vertical_nodes and k!=secret_node:\n                offset=(-3,0,3)[(mode+int(k))%3]\n                for up in (3,6) if mode==1 else (3,):\n                    yy=f-up;xx=x+offset-2\n                    if all(lv.tile(tx,y)=="." for tx in range(xx,xx+5) for y in range(yy-2,yy+1)):\n                        lv.plat(xx,yy,5)')
+edit("game","    def open_chest(self, c):\n        if c.taken: return",
+     "    def open_chest(self, c):\n        if c.taken: return\n        guard=c.extra.get('vault_guard')\n        if guard is not None and any(not e.dead and e.key==(self.level_no,guard) for e in self.enemies):\n            self.show_msg('Derrota el guardià de la cambra per obrir el cofre.',3)\n            return")
+# Common-case theme lookup avoids scanning the single immutable theme box.
+edit("rooms","    def theme_at(self, tx, ty=None):",
+     "    def theme_at(self, tx, ty=None):\n        if len(self.theme_boxes)==1:return self.theme_boxes[0][4]")
+
+# V4/V5 equipment instances. Native attack, swap and drop ownership remain.
+shutil.copyfile(Path(__file__).with_name("vortex_gear.py"),root/"vortex_gear.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+assert s.count('Drop("weapon", ')==4
+s=s.replace('Drop("weapon", ','GEAR.drop(self, ')
+s=s.replace('        lst[slot] = wid\n','        old_gear=GEAR.swap(self,slot,d) if ch["kind"]=="weapon" else None\n        lst[slot] = wid\n',1)
+a='        self.drops.append(Drop(ch["kind"], old, p.cx, p.y + p.h))'
+b='        dropped=Drop(ch["kind"], old, p.cx, p.y + p.h)\n        if old_gear is not None:dropped.vortex_gear=old_gear\n        self.drops.append(dropped)'
+assert s.count(a)==1;s=s.replace(a,b)
+a='        self.mode = "play"\n\n    def upgrade_cost'
+assert s.count(a)==1;s=s.replace(a,'        self.mode = "play"\n        self.save()\n\n    def upgrade_cost')
+s+='\nfrom . import vortex_gear as GEAR\nGEAR.install(Game)\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("entities","        vortex_attunements.apply_attack(self.atk,self,g)",
+     "        vortex_attunements.apply_attack(self.atk,self,g)\n        from . import vortex_gear\n        vortex_gear.prepare(g,self,self.atk)")
+edit("entities","            vortex_attunements.after_melee(g,a,hits)",
+     "            vortex_attunements.after_melee(g,a,hits)\n            from . import vortex_gear\n            vortex_gear.contact(g,a,hits)")
+edit("ascension","    modern=VR.variation(g)",
+     "    modern=VR.variation(g)\n    from . import vortex_gear as GEAR\n    gear=GEAR.inherit(g)")
+edit("ascension","    if modern:g.expedition_state[VR.LAYOUT_KEY]=True",
+     "    if modern:g.expedition_state[VR.LAYOUT_KEY]=True\n    g.expedition_state[GEAR.KEY]=gear")
