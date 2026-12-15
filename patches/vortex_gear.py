@@ -81,7 +81,8 @@ def roll(g,wid):
     data["serial"]=serial+1
     rng=random.Random(int(g.seed)*1099511628211+g.level_no*1000003+serial*8191+sum(map(ord,wid)))
     from .levels import LEVELS
-    tier=LEVELS[g.level_no]["tier"]
+    return generate(wid,LEVELS[g.level_no]["tier"],rng)
+def generate(wid,tier,rng):
     # Independent RNG: loot quality never consumes level or encounter RNG.
     tier=max(0,min(4,tier))
     rare=0 if tier==0 else .7+tier*.65

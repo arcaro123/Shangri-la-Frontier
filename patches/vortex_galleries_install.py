@@ -86,3 +86,19 @@ edit("ascension","    modern=VR.variation(g)",
      "    modern=VR.variation(g)\n    from . import vortex_gear as GEAR\n    gear=GEAR.inherit(g)")
 edit("ascension","    if modern:g.expedition_state[VR.LAYOUT_KEY]=True",
      "    if modern:g.expedition_state[VR.LAYOUT_KEY]=True\n    g.expedition_state[GEAR.KEY]=gear")
+
+# V7/V8 mutation and merchant services; only visible inside a real refuge.
+shutil.copyfile(Path(__file__).with_name("vortex_refuge.py"),root/"vortex_refuge.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_refuge as REFUGE\nREFUGE.install(Game)\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("entities","        vortex_gear.prepare(g,self,self.atk)",
+     "        vortex_gear.prepare(g,self,self.atk)\n        from . import vortex_refuge\n        vortex_refuge.prepare(g,self,self.atk)")
+edit("entities","            vortex_gear.contact(g,a,hits)",
+     "            vortex_gear.contact(g,a,hits)\n            from . import vortex_refuge\n            vortex_refuge.contact(g,a,hits)")
+edit("vortex_animation","            vortex_attunements.after_skill(p,i,g)",
+     "            vortex_attunements.after_skill(p,i,g)\n            from . import vortex_refuge\n            vortex_refuge.skill(p,i,g)")
+edit("ascension","    gear=GEAR.inherit(g)",
+     "    gear=GEAR.inherit(g)\n    from . import vortex_refuge as REFUGE\n    mutations=REFUGE.inherited(g)")
+edit("ascension","    g.expedition_state[GEAR.KEY]=gear",
+     "    g.expedition_state[GEAR.KEY]=gear\n    g.expedition_state[REFUGE.KEY]=mutations")

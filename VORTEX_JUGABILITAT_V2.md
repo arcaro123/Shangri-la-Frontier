@@ -19,3 +19,8 @@ Base: dc85cdd, publicació anterior verificada.
 ## Iteració 4 · V6
 - 19 propietats llegendàries exclusives, amb dos modificadors compatibles i probabilitat baixa als trams avançats. Les propietats s'executen sobre l'atac real, contactes, projectils originals o reflexió; comparteixen límits de recuperació, guarda i munició. Cap multiplicació d'impactes. Menú i desament d'instàncies llegendàries.
 - Cache acotada de compatibilitats dels modificadors (màxim 600 entrades), no cal reavaluar tipus durant cada selecció. Proves de les 19 identitats, efectes d'exemple, menú i recàrrega afegides. Pendent CI. La versió b4bc9cf de V1–V5 s'ha enviat a publicació després de les proves globals correctes de 62ee389.
+
+## Iteració 5 · V7–V8
+- V7: nou servei de mutacions als refugis, nou opcions ofensives, defensives i de mobilitat; límit de tres actives, desbloqueig per recorregut, primera configuració gratuïta i reconfiguració de 40 cel·les. Efectes sobre els hooks natius de combat i habilitats, sense estadístiques permanents ni doble activació. Es conserven a l'Ascensió.
+- V8: mercat de tres ofertes amb RNG independent i especialització per tipus disponible; compra directa a una ranura, arma anterior al terra, renovació limitada per refugi i forja de qualitat fins a èpica. Totes les transaccions es desen, es comprova el saldo i no es pot comprar dues vegades la mateixa oferta. UI nativa amb tres pestanyes i confirmació explícita. Proves de recàrrega i captures reals afegides; pendent CI.
+- V6 validada en 49508602728 i 49508602580; publicació cfb7131 iniciada.
