@@ -58,3 +58,8 @@ Base: dc85cdd, publicació anterior verificada.
 - Sis cues originals i diferenciades per transaccions, mutacions, rutes, projectes i domini. Manté l'únic canal d'efectes, amb prioritats, durades verificades i música contextual original. No s'ha redissenyat tot el catàleg d'àudio anterior.
 - Validació integral: la compilació candidata ara executa el smoke test de Chromium amb telemetria del motor real (sis mostres al menú) i cache d'àudio, captura responsive i errors de navegador. S'afegeix al conjunt existent de proves de combat, geometria, desament i rendiment natiu. Els FPS de joc al dispositiu de l'usuari i una partida sencera al navegador segueixen sense mesurar. Pendent CI i revisió visual.
 - V18/V19 verificades a 3f7993c (49531283176/49531283234); publicació 2f1ec8e iniciada.
+
+## Iteració 13 · rendiment durant el joc
+- V23: elimina una còpia del món a 960×540 en el camí habitual de presentació SDL; escalat directe a la pantalla si el format coincideix. Camí anterior reutilitzable si no coincideix. Prova píxel a píxel per ambdues variants. No altera càmera, sprites, resolució ni l'efecte d'impacte.
+- V24: la prova Chromium ara intenta una expedició nova amb els controls públics (títol, pròleg, moviment fins al portal del santuari, tria de classe, moviment/salt/atac al bioma 0). Telemetria local de lectura de mode/posició per confirmar que el motor rep els controls; vuit mostres de joc i captura real. No utilitza teletransport ni desament manipulat. Pendent de CI, no és una partida sencera ni una prova al PC de l'usuari.
+- El comparador corregit 8107954 ha superat les proves ràpides 49532451274. La compilació global encara en curs abans d'aquesta iteració.

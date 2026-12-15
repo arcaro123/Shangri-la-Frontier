@@ -46,7 +46,12 @@ async def main():
                 monitor.record(elapsed,time.perf_counter()-start)
                 if now>=next_report:
                     next_report=now+1
-                    try:platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level)
+                    try:
+                        player=getattr(game,"player",None)
+                        hub=getattr(game,"in_hub",False)
+                        gate=next((o["x"] for o in getattr(game,"hub_objs",()) if o.get("kind")=="play"),-1) if hub else -1
+                        platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level,
+                            game.mode,getattr(game,"level_no",-1),bool(hub),float(getattr(player,"cx",0)),float(gate))
                     except Exception:pass
             await asyncio.sleep(0)
         else:

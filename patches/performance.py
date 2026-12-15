@@ -82,3 +82,21 @@ def overlay(g):
     g.screen.fill((13,20,29),(12,101,244,48))
     g.draw_text("FPS %d  ·  CPU %.1f ms"%(round(m.fps),m.cpu*1000),g.f_small,(220,239,215),18,107,shadow=False)
     g.draw_text("P95 %.1f ms  ·  Qualitat %s"%(m.p95,("Alta","Adaptativa","Baixa")[m.level]),g.f_small,(212,200,163),18,128,shadow=False)
+
+def present_world(g,target):
+    """Use the actual display as scale destination when formats match.
+    Fall back to the original reusable buffer for unusual SDL formats.
+    No extra display-sized copy in the ordinary browser frame.
+    """
+    import pygame
+    src=g.world;size=target.get_size()
+    if (src.get_bitsize()==target.get_bitsize() and src.get_masks()==target.get_masks()
+            and src.get_alpha() is None and src.get_colorkey() is None):
+        pygame.transform.scale(src,size,target)
+        return True
+    buf=getattr(g,"_scaled_world",None)
+    if buf is None or buf.get_size()!=size or buf.get_masks()!=src.get_masks():
+        g._scaled_world=buf=pygame.Surface(size,0,src)
+    pygame.transform.scale(src,size,buf)
+    target.blit(buf,(0,0))
+    return False
