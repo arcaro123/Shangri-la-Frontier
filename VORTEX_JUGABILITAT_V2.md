@@ -48,3 +48,8 @@ Base: dc85cdd, publicació anterior verificada.
 ## Iteració 10 · V18/V19
 - V18: tres projectes permanents a les sales existents (hivernacle, arxiu, taller), desbloquejats per ajuda durant una expedició i restauració base; cost de dos fragments. Els serveis s'apliquen només en iniciar una nova expedició (capacitat, cartografia i arma millorada). Art original amb mobiliari addicional cachejat, via de reclutament per a viatgers coneguts, no es força el retorn dels qui han marxat.
 - V19: dues especialitzacions per cadascuna de les set classes, seleccionades al santuari i fixades en començar. Tres graus segons recorregut, efectes d'atac/contacte/habilitat, equip inicial original conservat i continuïtat en desament/Ascensió. No es creen noves classes ni nous models. Proves de menú, serveis i 14 branques afegides. Pendent CI; V13–V15 publicats.
+
+## Iteració 11 · V20/V21/V23
+- Comparador natiu amb dany base i durada del cicle, diferències respecte de l'arma trobada, modificadors i propietat llegendària. Exclou explícitament efectes condicionals i del jugador.
+- Mapa de rutes natiu accessible des de la pausa, amb recorregut visitat, possibles sortides, guardians derrotats i altars activats. No altera les destinacions ni el desament.
+- Àudio web: cache LRU amb pressupost de 24 MiB de PCM descodificat (excloses pistes actives), menys crides repetides de volum. Mesures reals de pas del motor publicades localment al navegador un cop per segon; sense enviament de dades. Pendent validar en navegador i ampliar cues musicals, V22–V24 no finalitzats.

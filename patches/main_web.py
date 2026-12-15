@@ -32,6 +32,7 @@ async def main():
     web=sys.platform=="emscripten"
     last=time.perf_counter()
     pacer=FramePacer(last)
+    next_report=last+1
     while game.running:
         if web:
             now=time.perf_counter()
@@ -43,6 +44,10 @@ async def main():
                 # Real elapsed time, capped only for severe stalls/tab suspension.
                 game.step(min(elapsed,.075))
                 monitor.record(elapsed,time.perf_counter()-start)
+                if now>=next_report:
+                    next_report=now+1
+                    try:platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level)
+                    except Exception:pass
             await asyncio.sleep(0)
         else:
             elapsed=game.clock.tick(FPS)/1000.

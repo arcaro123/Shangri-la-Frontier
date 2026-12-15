@@ -7,20 +7,35 @@
   let unlocking = false;
   let preloaded = false;
   const buffers = new Map();
+  const maxDecodedBytes=24*1024*1024;
+  let decodedBytes=0;
+  function trim(){
+    for(const [path,entry] of buffers){
+      if(decodedBytes<=maxDecodedBytes)break;
+      if(!entry.bytes || slots.some(s=>s.wanted && s.wanted.path===path))continue;
+      decodedBytes-=entry.bytes;buffers.delete(path);
+    }
+  }
   const slots = [0,1].map(() => ({token:0,source:null,gain:null,volume:1,wanted:null}));
   function context(){
     if(!ctx && AudioContext)ctx=new AudioContext();
     return ctx;
   }
   function load(path){
-    if(!buffers.has(path)){
-      const p=fetch(new URL("native-audio/"+path,document.baseURI))
-        .then(r=>{if(!r.ok)throw Error("Audio HTTP "+r.status);return r.arrayBuffer()})
-        .then(b=>context().decodeAudioData(b));
-      buffers.set(path,p);
-      p.catch(()=>{if(buffers.get(path)===p)buffers.delete(path)});
-    }
-    return buffers.get(path);
+    const cached=buffers.get(path);
+    if(cached){buffers.delete(path);buffers.set(path,cached);return cached.promise}
+    const entry={bytes:0,promise:null};
+    entry.promise=fetch(new URL("native-audio/"+path,document.baseURI))
+      .then(r=>{if(!r.ok)throw Error("Audio HTTP "+r.status);return r.arrayBuffer()})
+      .then(b=>context().decodeAudioData(b))
+      .then(buffer=>{
+        entry.bytes=buffer.length*buffer.numberOfChannels*4;
+        if(buffers.get(path)===entry){decodedBytes+=entry.bytes;trim()}
+        return buffer;
+      });
+    buffers.set(path,entry);
+    entry.promise.catch(()=>{if(buffers.get(path)===entry){decodedBytes-=entry.bytes;buffers.delete(path)}});
+    return entry.promise;
   }
   function silence(s){
     if(s.source){
@@ -32,7 +47,7 @@
   }
   function stop(slot){
     const s=slots[slot];if(!s)return;
-    ++s.token;s.wanted=null;silence(s);
+    ++s.token;s.wanted=null;silence(s);trim();
   }
   async function launch(slot,wanted){
     const s=slots[slot];const token=s.token;
@@ -69,7 +84,9 @@
   }
   function gain(slot,v){
     const s=slots[slot];if(!s)return;
-    s.volume=Math.max(0,Math.min(1,Number(v)));
+    const next=Math.max(0,Math.min(1,Number(v)));
+    if(Math.abs(s.volume-next)<.001)return;
+    s.volume=next;
     if(s.gain)s.gain.gain.setTargetAtTime(s.volume,context().currentTime,.015);
   }
   async function unlock(){
@@ -93,5 +110,10 @@
   for(const name of ["pointerdown","click","keydown","touchend"])window.addEventListener(name,unlock,true);
   window.addEventListener("pagehide",()=>{stop(0);stop(1)});
   window.addEventListener("pageshow",()=>{if(ctx)unlock()});
-  window.shangriAudio={available:()=>!!AudioContext,play,stop,gain};
+  window.shangriAudio={available:()=>!!AudioContext,play,stop,gain,
+    cacheStats:()=>({entries:buffers.size,decodedBytes,budget:maxDecodedBytes})};
+  // Local runtime telemetry only, no network requests or player data.
+  window.vortexTelemetry={latest:null,record(fps,cpu,p95,quality){
+    this.latest={fps,cpu,p95,quality};
+  }};
 })();

@@ -631,4 +631,23 @@ for c in CLASSES:
         assert GU.inheritance(g)["completed"]==4
 print("V18/V19: three project services, restored actual panels, fourteen class branches, fixed native kits and saved ranks.")
 
+# V20/V21 read-only comparison and actual map menu, no save side effects.
+from deepcells import vortex_overview as OVER
+g.reset_progress(73192);g.load_level(0);g.mode="pause"
+assert ("Mapa de l’expedició","vortex_route_map") in g.menu_items()
+path,edges,nodes,altars=OVER.map_data(g)
+assert path==[0] and nodes[0]=="current" and {n for n,s in nodes.items() if s=="next"}==set(VR.options(g,0))
+g.do_menu("vortex_route_map");assert g.mode==OVER.MODE
+g.draw();pygame.image.save(g.screen,str(out/"route-overview.png"))
+common=GEAR.common("espasa");rare={"id":"espasa","q":2,"mods":["power","tempo"]}
+before=dict(WEAPONS["espasa"]);base=OVER.stats(common);improved=OVER.stats(rare)
+assert improved[0]>base[0] and improved[1]<=base[1] and WEAPONS["espasa"]==before
+conditional={"id":"espasa","q":1,"mods":["resolve"]}
+assert OVER.stats(conditional)==base
+g.mode="play";p=g.player
+d=Drop("weapon","espasa",p.cx,p.y+p.h);d.vortex_gear=rare
+g.drops=[d];g.open_drop_choice(d);g.draw()
+pygame.image.save(g.screen,str(out/"equipment-comparison.png"))
+print("V20/V21: native read-only comparison, route graph and equipment figures without conditional stat mutation.")
+
 pygame.quit()

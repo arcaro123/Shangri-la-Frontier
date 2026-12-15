@@ -168,15 +168,22 @@ def choose(g):
     r=Native(g.screen);r.rect((0,0,960,540),(16,22,31))
     r.text("TRIA L’EQUIPAMENT",480,24,32,(225,203,151),align="center")
     r.text("Els modificadors duren tota l’expedició.",480,62,18,(175,187,198),align="center")
+    from . import vortex_overview as OVER
     items=(on_drop(g.choice["drop"]),equipped(g,0),equipped(g,1))
+    figures=[OVER.stats(item) for item in items]
     for j,item in enumerate(items):
         x=24+j*308;y=100;w=296;c=quality_color(item)
         r.rect((x,y,w,350),(25,33,45),c)
         r.text(("ARMA TROBADA","ARMA 1","ARMA 2")[j],x+w//2,y+12,17,(189,199,210),align="center")
-        g.screen.blit(SPR.weapon_icon(item["id"],64),(x+w//2-32,y+40))
-        UI.text(r,WEAPONS[item["id"]]["name"],x+w//2,y+111,21,c,w-20,"center")
-        r.text(label(item),x+w//2,y+141,20,c,align="center")
-        r.text(str(len(item["mods"]))+" modificadors",x+w//2,y+167,16,(171,182,193),align="center")
+        g.screen.blit(SPR.weapon_icon(item["id"],48),(x+w//2-24,y+31))
+        UI.text(r,WEAPONS[item["id"]]["name"],x+w//2,y+84,21,c,w-20,"center")
+        r.text(label(item),x+w//2,y+109,19,c,align="center")
+        dmg,duration=figures[j]
+        r.text("Dany base %.1f · Cicle %.2f s"%(dmg,duration),x+w//2,y+134,16,(223,228,234),align="center")
+        if j:
+            dd=figures[0][0]-dmg;dt=figures[0][1]-duration
+            r.text("Nova: %+.1f dany · %+.2f s"%(dd,dt),x+w//2,y+157,15,(171,182,193),align="center")
+        else:r.text("Sense efectes condicionals ni del jugador",x+w//2,y+157,14,(171,182,193),align="center")
         if not item["mods"]:r.text("Sense modificadors",x+w//2,y+218,17,(171,182,193),align="center")
         for i,k in enumerate(item["mods"]):
             line=y+194+i*(38 if item["q"]==4 else 48)

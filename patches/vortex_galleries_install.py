@@ -157,3 +157,9 @@ edit("ascension","    fracture=DF.rank(g)",
      "    fracture=DF.rank(g)\n    from . import vortex_guild as GUILD\n    guild=GUILD.inheritance(g)")
 edit("ascension","    g.expedition_state[DF.KEY]=fracture",
      "    g.expedition_state[DF.KEY]=fracture\n    g.expedition_state[GUILD.KEY]=guild")
+
+# V20/V21: read-only comparison and route map on the original pause menu.
+shutil.copyfile(Path(__file__).with_name("vortex_overview.py"),root/"vortex_overview.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_overview as OVERVIEW\nOVERVIEW.install(Game)\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")
