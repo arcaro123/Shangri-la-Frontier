@@ -10,3 +10,8 @@ Base: dc85cdd, publicació anterior verificada.
 - V2: tres famílies de geometria en noves expedicions (compacta, vertical i laberíntica), amplada de cambres variable, balcons unidireccionals i enllaç opcional addicional. El flag de generació es desa i es conserva a l'Ascensió; desaments anteriors no canvien de geometria.
 - V3: annex excepcional determinista a galeries amb roca disponible, cofre protegit per enemic del catàleg aprovat i recompensa de cambra. No bloqueja el recorregut principal. Proves de determinisme, connectivitat, cofre i recàrrega afegides.
 - V23: via ràpida exacta per a biomes de tema únic. Encara pendent de validació i de mesura real en navegador.
+
+## Iteració 3 · equipament
+- V4: instàncies d'armes comunes, millorades, rares i èpiques amb 0–3 modificadors; probabilitats segons el tram i RNG independent. Les llegendàries (V6) encara no es generen.
+- V5: catàleg de 30 modificadors amb restriccions per tipus, condicions de vida, aire, combo i esquiva, grups incompatibles i límits de recuperació. Efectes sobre còpies de les armes, no sobre estadístiques globals. Les instàncies es conserven en equipar, deixar caure, carregar i ascendir. Menú real amb les propietats de les tres armes.
+- Proves afegides: preparació d'atac de totes les armes i modificadors compatibles, intercanvi real de dues espases amb qualitats diferents i desament/recàrrega. Pendent de CI. La primera publicació incremental ef011e6 ha estat iniciada des de la base verificada 5dfa68a.

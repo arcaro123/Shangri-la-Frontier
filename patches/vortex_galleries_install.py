@@ -62,3 +62,26 @@ edit("game","    def open_chest(self, c):\n        if c.taken: return",
 # Common-case theme lookup avoids scanning the single immutable theme box.
 edit("rooms","    def theme_at(self, tx, ty=None):",
      "    def theme_at(self, tx, ty=None):\n        if len(self.theme_boxes)==1:return self.theme_boxes[0][4]")
+
+# V4/V5 equipment instances. Native attack, swap and drop ownership remain.
+shutil.copyfile(Path(__file__).with_name("vortex_gear.py"),root/"vortex_gear.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+assert s.count('Drop("weapon", ')==4
+s=s.replace('Drop("weapon", ','GEAR.drop(self, ')
+s=s.replace('        lst[slot] = wid\n','        old_gear=GEAR.swap(self,slot,d) if ch["kind"]=="weapon" else None\n        lst[slot] = wid\n',1)
+a='        self.drops.append(Drop(ch["kind"], old, p.cx, p.y + p.h))'
+b='        dropped=Drop(ch["kind"], old, p.cx, p.y + p.h)\n        if old_gear is not None:dropped.vortex_gear=old_gear\n        self.drops.append(dropped)'
+assert s.count(a)==1;s=s.replace(a,b)
+a='        self.mode = "play"\n\n    def upgrade_cost'
+assert s.count(a)==1;s=s.replace(a,'        self.mode = "play"\n        self.save()\n\n    def upgrade_cost')
+s+='\nfrom . import vortex_gear as GEAR\nGEAR.install(Game)\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("entities","        vortex_attunements.apply_attack(self.atk,self,g)",
+     "        vortex_attunements.apply_attack(self.atk,self,g)\n        from . import vortex_gear\n        vortex_gear.prepare(g,self,self.atk)")
+edit("entities","            vortex_attunements.after_melee(g,a,hits)",
+     "            vortex_attunements.after_melee(g,a,hits)\n            from . import vortex_gear\n            vortex_gear.contact(g,a,hits)")
+edit("ascension","    modern=VR.variation(g)",
+     "    modern=VR.variation(g)\n    from . import vortex_gear as GEAR\n    gear=GEAR.inherit(g)")
+edit("ascension","    if modern:g.expedition_state[VR.LAYOUT_KEY]=True",
+     "    if modern:g.expedition_state[VR.LAYOUT_KEY]=True\n    g.expedition_state[GEAR.KEY]=gear")

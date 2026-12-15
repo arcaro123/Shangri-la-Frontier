@@ -289,4 +289,56 @@ for level in range(8):
 assert families=={0,1,2} and annexes>0,(families,annexes)
 print("V2 generator: 48 deterministic maps, three layout families; guarded rare annexes:",annexes)
 
+# V4/V5: independent instances, real attack preparation, native item
+# selection and both equipped and ground metadata through a real checkpoint.
+from deepcells import vortex_gear as GEAR
+from deepcells.entities import Drop
+from deepcells.combat_polish import FLOORS,FAMILIES
+from unittest.mock import patch
+assert len(GEAR.AFFIXES)==30
+g.reset_progress(72812);g.load_level(0);g.mode="play"
+p=g.player
+for wid in WEAPONS:
+    p.weapons=[wid,"espasa"]
+    for k,row in GEAR.AFFIXES.items():
+        if not GEAR.compatible(wid,k):continue
+        g.expedition_state[GEAR.KEY]={"slots":[{"id":wid,"q":1,"mods":[k]},GEAR.common("espasa")]}
+        assert GEAR.equipped(g,0)["mods"]==[k]
+        original=dict(WEAPONS[wid]);p.atk=None;p.combo_t=0;p.on_ground=True
+        if "ammo" in original:p.ammo[wid]=p.ammo_max(wid)
+        p.start_attack(0,g.inp,g)
+        assert p.atk is not None
+        assert p.atk["w"]["recovery"]>=original["recovery"]*FLOORS[FAMILIES[wid]]
+        assert WEAPONS[wid]==original
+    p.atk=None
+# Distribution, no impossible affixes or conflicting groups.
+for level in range(8):
+    g.level_no=level
+    for wid in WEAPONS:
+        for _ in range(12):
+            item=GEAR.roll(g,wid)
+            assert GEAR.clean(wid,item)==item
+            assert len({GEAR.AFFIXES[k][1] for k in item["mods"]})==len(item["mods"])
+# Same weapon ID, different actual quality in each slot.
+g.reset_progress(72812);g.load_level(0);g.mode="play";p=g.player
+p.weapons=["espasa","espasa"]
+first={"id":"espasa","q":1,"mods":["power"]}
+second={"id":"espasa","q":1,"mods":["tempo"]}
+g.expedition_state[GEAR.KEY]={"slots":[first,second]}
+p.on_ground=True
+p.start_attack(0,g.inp,g);power=p.atk["w"]["dmg"];p.atk=None;p.combo_t=0
+p.start_attack(1,g.inp,g);assert power>p.atk["w"]["dmg"];p.atk=None
+d=Drop("weapon","espasa",p.cx,p.y+p.h)
+d.vortex_gear={"id":"espasa","q":3,"mods":["power","quick","reach"]}
+g.drops=[d];g.open_drop_choice(d);g.draw()
+pygame.image.save(g.screen,str(out/"gear-choice.png"))
+g.choice["t"]=1.
+g.inp.pressed_set={"buy1"};g.update_choose(.02);g.inp.clear()
+assert GEAR.equipped(g,0)==d.vortex_gear and GEAR.equipped(g,1)==second
+assert len(g.drops)==1 and GEAR.on_drop(g.drops[0])==first
+g.save();assert g.load_save()
+assert GEAR.equipped(g,0)==d.vortex_gear and GEAR.equipped(g,1)==second
+assert len(g.drops)==1 and GEAR.on_drop(g.drops[0])==first
+print("V4/V5: thirty compatible affixes, distinct same-ID slots, native swap and persisted ground gear.")
+
 pygame.quit()
