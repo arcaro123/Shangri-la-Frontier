@@ -138,3 +138,22 @@ shutil.copyfile(Path(__file__).with_name("vortex_encounters.py"),root/"vortex_en
 p=root/"game.py"
 s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_encounters as ENCOUNTERS\nENCOUNTERS.install()\n'
 ast.parse(s);p.write_text(s,encoding="utf-8")
+
+# V18/V19: original guild architecture, project services and class trees.
+shutil.copyfile(Path(__file__).with_name("vortex_guild.py"),root/"vortex_guild.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")
+a="        self.player.apply_class(CLASS_BY_ID[class_id])"
+assert s.count(a)==1;s=s.replace(a,a+"\n        GUILD.begin(self,class_id)")
+s+="\nfrom . import vortex_guild as GUILD\nGUILD.install(Game)\n"
+ast.parse(s);p.write_text(s,encoding="utf-8")
+edit("entities","        vortex_refuge.prepare(g,self,self.atk)",
+     "        vortex_refuge.prepare(g,self,self.atk)\n        from . import vortex_guild\n        vortex_guild.prepare(g,self,self.atk)")
+edit("entities","            vortex_refuge.contact(g,a,hits)",
+     "            vortex_refuge.contact(g,a,hits)\n            from . import vortex_guild\n            vortex_guild.contact(g,a,hits)")
+edit("vortex_animation","            vortex_refuge.skill(p,i,g)",
+     "            vortex_refuge.skill(p,i,g)\n            from . import vortex_guild\n            vortex_guild.skill(p,i,g)")
+edit("ascension","    fracture=DF.rank(g)",
+     "    fracture=DF.rank(g)\n    from . import vortex_guild as GUILD\n    guild=GUILD.inheritance(g)")
+edit("ascension","    g.expedition_state[DF.KEY]=fracture",
+     "    g.expedition_state[DF.KEY]=fracture\n    g.expedition_state[GUILD.KEY]=guild")

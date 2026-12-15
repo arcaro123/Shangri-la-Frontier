@@ -116,7 +116,9 @@ def resolve(g,i):
         meta["aid"].append(effect)
         if effect=="archive":g.meta["fragments"]+=1
         else:p.hp=min(p.max_hp,p.hp+p.max_hp*.1)
-    else:add(g,effect,n)
+    else:
+        add(g,effect,n)
+        if effect=="forge" and "forge" not in meta["aid"]:meta["aid"].append("forge")
     if k not in meta["discoveries"]:meta["discoveries"].append(k)
     if i==0:
         r=g.meta.setdefault("npc_memory",{}).setdefault(npc,{"visits":0,"choice":"","migrated":True})
