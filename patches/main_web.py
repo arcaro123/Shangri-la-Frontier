@@ -8,6 +8,7 @@ from deepcells.game import Game, DATA_DIR
 from deepcells.settings import FPS
 from deepcells.persistence import restore_browser_files
 from deepcells.performance import FrameMonitor
+from deepcells.vortex_routes import FramePacer
 from deepcells.release_polish import quality
 
 def loading_stage(n, label):
@@ -30,16 +31,12 @@ async def main():
     monitor=game._frame_monitor=FrameMonitor()
     web=sys.platform=="emscripten"
     last=time.perf_counter()
-    due=last
-    interval=1/60
+    pacer=FramePacer(last)
     while game.running:
         if web:
             now=time.perf_counter()
-            # Browser scheduling can arrive slightly early at 60 Hz.
-            if now>=due-.0015 and now-last>=.010:
-                elapsed=now-last
-                last=now
-                due=max(due+interval,now)
+            elapsed=pacer.tick(now)
+            if elapsed is not None:
                 game._perf_level=quality(game,monitor.level)
                 game._web_low_detail=game._perf_level>0
                 start=time.perf_counter()

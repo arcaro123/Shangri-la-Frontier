@@ -28,6 +28,33 @@ seen=map_art.revealed(g)
 assert seen.get_at((6,0)).a==255
 assert seen.get_at((9,0)).a==0
 assert seen.get_at((9,3)).a==0
+# Lazy atlas: only revealed cells invoke the material painter. Fog and
+# all visible pixels must be exactly equal to a fully rendered reference.
+class LargeRoom:
+    w,h=200,80
+    grid=[list("."*200) for _ in range(80)]
+    queries=0
+    def tile(self,x,y):return self.grid[y][x] if 0<=x<self.w and 0<=y<self.h else "#"
+    def theme_at(self,x,y):
+        self.queries+=1
+        return "coves" if x<100 else "gel"
+    def secret_hidden(self,x,y):return (x,y)==(5,5)
+lr=LargeRoom();lg=SimpleNamespace(room=lr,reveal=[bytearray(lr.w) for _ in range(lr.h)])
+for y in range(4,8):
+    for x in range(4,8):lg.reveal[y][x]=1
+lazy=map_art.revealed(lg)
+assert lr.queries==15 and lg._map_art_master is None
+ref=map_art.build(lr)
+for y in range(lr.h):
+    for x in range(lr.w):
+        rect=(x*3,y*3,3,3)
+        visible=lg.reveal[y][x] and not lr.secret_hidden(x,y)
+        tile=lazy.subsurface(rect)
+        if visible:assert pygame.image.tobytes(tile,"RGBA")==pygame.image.tobytes(ref.subsurface(rect),"RGBA")
+        else:assert not tile.get_bounding_rect().width
+lg.reveal[8][8]=1;map_art.copy_cell(lg,8,8)
+assert lazy.get_at((24,24))==ref.get_at((24,24))
+print("Lazy map: painted 15/16000 cells initially; byte-identical revealed material pixels.")
 
 out=Path("polish-preview");out.mkdir(exist_ok=True)
 map_preview=pygame.transform.scale(m,(216,144))

@@ -10,33 +10,36 @@ PALETTE={
 }
 def vary(col,n):
     return tuple(max(0,min(255,c+n)) for c in col)
+def paint_cell(canvas,room,x,y):
+    tile=room.grid[y][x]
+    xx,yy=x*UNIT,y*UNIT
+    cell=(xx,yy,UNIT,UNIT)
+    h=(x*37+y*53+x*y*7)&255
+    base=PALETTE.get(room.theme_at(x,y),(76,100,120))
+    if tile=="#":
+        if any(room.tile(x+dx,y+dy)!="#" for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))):
+            canvas.fill(vary(base,38+h%8),cell)
+            canvas.fill(vary(base,13),(xx,yy+2,UNIT,1))
+        elif h%11==0:
+            canvas.fill(vary(base,-45),cell)
+    elif tile=="=":
+        canvas.fill(vary(base,12),cell)
+        canvas.fill((190,169,116),(xx,yy,UNIT,1))
+    elif tile=="S":
+        canvas.fill((170,83,70),cell)
+        canvas.fill((231,143,109),(xx+1,yy,1,1))
+    else:
+        col=vary(base,(h%11)-5)
+        canvas.fill(col,cell)
+        # Retain the classic dotted detail, now muted rather than white.
+        canvas.fill(vary(base,-22),(xx+1,yy+1,1,1))
+        if h%13==0:canvas.fill(vary(base,16),(xx,yy,1,1))
+
 def build(room):
+    """Full atlas for explicit previews and equivalence testing only."""
     canvas=pygame.Surface((room.w*UNIT,room.h*UNIT),pygame.SRCALPHA)
-    canvas.fill((0,0,0,0))
-    for y,row in enumerate(room.grid):
-        for x,tile in enumerate(row):
-            xx,yy=x*UNIT,y*UNIT
-            cell=(xx,yy,UNIT,UNIT)
-            h=(x*37+y*53+x*y*7)&255
-            base=PALETTE.get(room.theme_at(x,y),(76,100,120))
-            if tile=="#":
-                if any(room.tile(x+dx,y+dy)!="#" for dx,dy in ((1,0),(-1,0),(0,1),(0,-1))):
-                    canvas.fill(vary(base,38+h%8),cell)
-                    canvas.fill(vary(base,13),(xx,yy+2,UNIT,1))
-                elif h%11==0:
-                    canvas.fill(vary(base,-45),cell)
-            elif tile=="=":
-                canvas.fill(vary(base,12),cell)
-                canvas.fill((190,169,116),(xx,yy,UNIT,1))
-            elif tile=="S":
-                canvas.fill((170,83,70),cell)
-                canvas.fill((231,143,109),(xx+1,yy,1,1))
-            else:
-                col=vary(base,(h%11)-5)
-                canvas.fill(col,cell)
-                # Retain the classic dotted detail, now muted rather than white.
-                canvas.fill(vary(base,-22),(xx+1,yy+1,1,1))
-                if h%13==0:canvas.fill(vary(base,16),(xx,yy,1,1))
+    for y in range(room.h):
+        for x in range(room.w):paint_cell(canvas,room,x,y)
     return canvas
 
 def copy_cell(g,x,y):
@@ -45,7 +48,7 @@ def copy_cell(g,x,y):
     rect=(x*UNIT,y*UNIT,UNIT,UNIT)
     g._map_art_seen.fill((0,0,0,0),rect)
     if g.reveal[y][x] and not g.room.secret_hidden(x,y):
-        g._map_art_seen.blit(g._map_art_master,rect[:2],rect)
+        paint_cell(g._map_art_seen,g.room,x,y)
 
 def revealed(g):
     if getattr(g,"_map_art_room",None) is not g.room or getattr(g,"_map_art_reveal",None) is not g.reveal:
@@ -53,9 +56,8 @@ def revealed(g):
         g._map_art_reveal=g.reveal
         g._map_art_revision=0
         g._map_view_cache={}
-        g._map_art_master=build(g.room)
-        g._map_art_seen=pygame.Surface(g._map_art_master.get_size(),pygame.SRCALPHA)
-        g._map_art_seen.fill((0,0,0,0))
+        g._map_art_master=None
+        g._map_art_seen=pygame.Surface((g.room.w*UNIT,g.room.h*UNIT),pygame.SRCALPHA)
         for y,row in enumerate(g.reveal):
             for x,v in enumerate(row):
                 if v:copy_cell(g,x,y)

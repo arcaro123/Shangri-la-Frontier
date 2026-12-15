@@ -1,7 +1,7 @@
 name: VORTEX · Fase 1 sense desplegar
 on:
   push:
-    branches: [vortex-fase-1]
+    branches: [vortex-fase-1, vortex-jugabilitat-v2]
   workflow_dispatch:
 permissions:
   contents: read

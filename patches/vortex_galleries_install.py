@@ -20,3 +20,18 @@ ast.parse(s);p.write_text(s,encoding="utf-8")
 # Reuse the existing map service icon; the new marker obeys fog of war.
 edit("cartography","    out.append(('player',g.player.cx/TILE,g.player.cy/TILE))",
      "    from . import vortex_attunements as VA\n    altar=VA.gallery_object(g)\n    if altar and not VA.claimed(g,altar):add('service',altar['x'],altar['y']-24)\n    out.append(('player',g.player.cx/TILE,g.player.cy/TILE))")
+
+# V2 routes and browser pacing. Keep the existing native sanctuary geometry.
+shutil.copyfile(Path(__file__).with_name("vortex_routes.py"),root/"vortex_routes.py")
+edit("game","    def load_level(self, n, at=None):\\n        self.level_no = n".replace("\\n","\n"),
+     "    def load_level(self, n, at=None):\n        from . import vortex_routes as VR\n        VR.visit(self,n)\n        self.level_no = n")
+edit("game","self.room = build_sanctuary(NEXT[from_id], from_id)",
+     "self.room = build_sanctuary(VR.options(self,from_id), from_id)")
+edit("game","    def load_sanctuary(self, from_id):",
+     "    def load_sanctuary(self, from_id):")
+edit("game",'        self.room = build_sanctuary(VR.options(self,from_id), from_id)',
+     '        from . import vortex_routes as VR\n        VR.visit(self,from_id)\n        self.room = build_sanctuary(VR.options(self,from_id), from_id)')
+edit("game",'lambda t=obj["target"]: self.load_level(t)',
+     'lambda t=obj["target"]: __import__("deepcells.vortex_routes",fromlist=["enter"]).enter(self,t)')
+edit("game",'self.draw_text(info[1], self.f, info[2], W // 2, H - 218, center=True)',
+     'from . import vortex_routes as VR\n                    self.draw_text(info[1], self.f_small, info[2], W // 2, H - 241, center=True)\n                    self.draw_text(VR.description(obj["target"]), self.f, info[2], W // 2, H - 218, center=True)')
