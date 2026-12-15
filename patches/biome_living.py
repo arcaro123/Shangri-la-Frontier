@@ -87,12 +87,26 @@ def prop(theme,hanging,variant,frame):
         lines(s,tint(c,.44),[(17,0),(23,11),(21,19)])
         y=22+frame*4;pygame.draw.line(s,tint(c,.72),(21,y),(21,y+3),2)
     return s
+def spawn_buckets(room):
+    # The geometry is fixed per generated room. Spatial indexing avoids
+    # scanning the entire spawn list for every visible decorative candidate.
+    source=getattr(room,"_living_spawn_source",None)
+    if source is not room.spawns or getattr(room,"_living_spawn_count",-1)!=len(room.spawns):
+        buckets={}
+        for _,x,y,_ in room.spawns:buckets.setdefault(int(x//128),[]).append((x,y))
+        room._living_spawn_buckets=buckets
+        room._living_spawn_source=room.spawns
+        room._living_spawn_count=len(room.spawns)
+    return room._living_spawn_buckets
+
 def blocked(g,wx,wy):
     # Decorative props should not compete with lifts, chests, portals or trap tells.
     for l in getattr(g.room,"lifts",()):
         if abs(wx-l["x"])<70 and l["high"]-80<=wy<=l["low"]+32:return True
-    for _,x,y,_ in getattr(g.room,"spawns",()):
-        if abs(wx-x)<42 and abs(wy-y)<66:return True
+    buckets=spawn_buckets(g.room)
+    for bucket in range(int((wx-42)//128),int((wx+42)//128)+1):
+        for x,y in buckets.get(bucket,()):
+            if abs(wx-x)<42 and abs(wy-y)<66:return True
     return False
 def anchored(g,cam):
     r=g.room;s=g.screen;cw,ch=s.get_size();cx,cy=cam;t=g.real_t

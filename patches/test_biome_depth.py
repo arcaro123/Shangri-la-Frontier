@@ -33,6 +33,13 @@ for n in range(len(LEVELS)):
     g.seed=1804;g.load_level(n);g.mode="play"
     r=g.room
     before=hashlib.sha256(str(r.grid).encode()).hexdigest()
+    # Check exact equivalence with the original full scan, including room
+    # edges and spawn coordinates. No changes to prop placement.
+    for wx in range(0,r.w*32,71):
+        for wy in range(0,r.h*32,97):
+            expected=any(abs(wx-l["x"])<70 and l["high"]-80<=wy<=l["low"]+32 for l in r.lifts)
+            expected=expected or any(abs(wx-x)<42 and abs(wy-y)<66 for _,x,y,_ in r.spawns)
+            assert biome_living.blocked(g,wx,wy)==expected
     g.fade=0.;g.room_title_t=0.;g.shake=0.;g.punch=0.
     # Choose a genuine chamber in this level, rather than a synthetic screen.
     # Real level start; keep its player and camera position intact.

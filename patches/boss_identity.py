@@ -72,6 +72,12 @@ def zones(b,p,phase,chain=0):
     while sum(2*w for _,_,w in out)>.62*span:out.pop()
     return out
 
+def special_busy(b):
+    """Normal actions must not overlap a prepared arena pattern or its recovery."""
+    st=getattr(b,"_special",None)
+    return bool(st and st["phase"]==b.phase() and
+                (st["warning"]>0 or st["rest"]>0 or st["chain"]>0))
+
 def install_patterns():
     from . import boss_patterns as P
     def tick(g,dt):
@@ -85,6 +91,8 @@ def install_patterns():
             state.update(phase=phase,cool=2.6,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
             g.boss_title=(b.title+" · Fase "+str(phase),2.)
         if phase==1:return
+        # A chain belongs to the same special; do not allow a normal script
+        # to start between its two pulses. The normal AI still updates physics.
         if state["rest"]>0:state["rest"]=max(0.,state["rest"]-dt);return
         if state["warning"]>0:
             state["warning"]=max(0.,state["warning"]-dt)
@@ -95,13 +103,15 @@ def install_patterns():
             if any(abs(p.cx-x)<w and y-92<p.cy<y+4 and g.room.line_clear(x,y-32,p.cx,p.cy) for x,y,w in state["zones"]):
                 p.hurt((10+phase*2)/12,b.cx,g,source=name)
             state["zones"]=[];state["pulse"]=0.
+            # Native recovery pose follows the arena pulse.
+            b.idle_t=max(b.idle_t,.65)
             if phase==3 and state["chain"]==0 and kind in ("cross","pillars","echo","duel","orbit"):
                 state["chain"]=1;state["cool"]=.65
             else:
                 state["chain"]=0;state["rest"]=1.5;state["cool"]=5.5
             return
         state["cool"]-=dt
-        if state["cool"]>0 or b.script is not None:return
+        if state["cool"]>0 or b.script is not None or b.tele>0 or b.swing>0:return
         state["zones"]=zones(b,p,phase,state["chain"])
         if not state["zones"]:
             state["chain"]=0;state["cool"]=2.;return
@@ -143,6 +153,16 @@ def install(Game):
         b.last=select(b,options)
         b.start(b.last())
     M.Mini.pick=pick
+    # Keep regular movement/physics, but reserve the next attack decision
+    # until the special telegraph, follow-up and visible recovery are over.
+    for cls in (B.KnightBoss,M.CapitaBoss,M.GolemBoss,M.SpiderQueen,M.GhostBoss,M.BlackKnight,M.ArchMage):
+        old_pick=cls.pick
+        def gated_pick(b,_old=old_pick):
+            if special_busy(b):
+                b.idle_t=max(b.idle_t,.08)
+                return
+            return _old(b)
+        cls.pick=gated_pick
     # Keep the existing attack families, encourage ground/air alternation.
     def dragon_pick(b):
         ph=b.phase()

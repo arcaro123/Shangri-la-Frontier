@@ -40,3 +40,6 @@ Base gràfica 4c038c2: proves específiques i globals superades. Afegides les di
 
 ## Publicació parcial
 La versió 4c038c2, amb les proves globals superades, s'ha incorporat a main amb el pipeline de publicació VORTEX. Les disciplines ampliades encara estan en desenvolupament: corregit un error de salt de línia a l'instal·lador detectat per CI. La publicació efectiva depèn de l'èxit del workflow de Pages.
+
+## Bloc final · primeres correccions 7–9
+Els patrons especials dels set guardians reserven la preparació, les pulsacions encadenades i la recuperació: els atacs normals no es poden iniciar simultàniament. La IA de moviment no es bloqueja. Les sinergies de la pantalla de ressonàncies tenen text ajustat a l'espai disponible. La decoració utilitza un índex espacial dels spawns per evitar escanejar tot el nivell a cada consulta, amb prova d'equivalència amb l'algorisme anterior. Pendent de CI; no és encara el bloc final complet.
