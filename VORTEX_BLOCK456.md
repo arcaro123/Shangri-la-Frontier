@@ -17,3 +17,8 @@ Proves de generació, preservació de les aparicions, i captures reals per a rev
 - Altar de galeria: tria entre Vigor, Ressonància i Cadència; rangs limitats, una elecció per galeria i sinergies d'equip mixt i combos. Els efectes es calculen en preparar cada atac i no alteren els diccionaris globals d'armes.
 - Les eleccions es desen amb l'expedició i desapareixen en començar-ne una de nova. Les ubicacions dels esdeveniments antics es calculen amb els mateixos tiles i spawns previs a la galeria.
 - Afegides proves de menú, aplicació a l'arma, recompensa única, càrrega i reinici. Pendent de validació del motor.
+
+## Fase 4 · recorreguts comprovables
+- Plataformes contínues a les dues entrades de cada galeria; distància vertical màxima de tres caselles. Permet pujar sense doble salt i baixar amb el control original.
+- Prova del controlador real a les dues entrades de cada bioma, en els dos sentits, sense teletransportar el personatge entre plataformes.
+- Les proves dels esdeveniments contextuals continuen exigint les ubicacions originals i ara comproven l'altar de galeria separadament.

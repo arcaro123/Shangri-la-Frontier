@@ -7,6 +7,7 @@ from pathlib import Path
 from deepcells.game import Game
 from deepcells import expedition_features as EF, encounter_context as C
 from deepcells.levels import build_level
+from deepcells import vortex_attunements as VA
 
 for level in range(8):
     for seed in range(20):
@@ -22,7 +23,10 @@ g.expedition_state={}
 for level in range(8):
     g.load_level(level);g.mode="play"
     ambient=[o for o in EF.objects(g) if o["effect"]!="event"]
-    events=[o for o in EF.objects(g) if o["effect"]=="event"]
+    events=[o for o in EF.objects(g) if o["effect"]=="event" and o["kind"]!=VA.KIND]
+    altars=[o for o in EF.objects(g) if o["kind"]==VA.KIND]
+    expected=VA.gallery_object(g)
+    assert altars==([expected] if expected else [])
     assert len(events)<=2
     assert len({o["kind"] for o in events})==len(events)
     assert all(o in EF.candidates(g.room) or (o["x"],o["y"]) in EF.candidates(g.room) for o in events)

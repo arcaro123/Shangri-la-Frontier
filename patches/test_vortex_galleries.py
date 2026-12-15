@@ -13,6 +13,7 @@ pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
 g=Game();pygame.display.set_mode=old
 out=Path("vortex-block456-preview");out.mkdir(exist_ok=True)
 counts=[0]*8
+climbed=0
 from deepcells.weapons import WEAPONS
 from deepcells import vortex_attunements as VA, expedition_features as EF
 # Verify all weapon choices refer to the real catalogue, not guessed IDs.
@@ -35,6 +36,11 @@ for n in range(8):
         assert len(info["shafts"])==2 and all(r.tile(x,floor)=="=" for shaft in info["shafts"] for x in shaft)
         assert all(r.tile(x,floor)=="#" for x in range(lo+6,hi-5))
         assert all(r.tile(x,roof)=="." for x in range(lo,hi+1))
+        for tx,levels in info["landings"]:
+            assert levels[0]==floor and max(b-a for a,b in zip(levels,levels[1:]))<=3
+            assert all(r.tile(tx,y)=="=" for y in levels[:-1])
+            assert r.tile(tx,levels[-1])=="#"
+            assert all(r.tile(tx,y)!="#" for y in range(roof,levels[-1]))
         for y,row in enumerate(oldroom.grid):
             for x,ch in enumerate(row):
                 if ch!="#" and ch!=r.grid[y][x]:
@@ -44,6 +50,33 @@ for n in range(8):
             g.player.x=(lo+hi)*TILE/2-g.player.w/2;g.player.y=floor*TILE-g.player.h
             g.fade=0.;g.iris=None;g.room_title_t=0.;g.update_camera(0,snap=True);g.draw()
             pygame.image.save(g.screen,str(out/f"gallery-{n}.png"))
+            # Exercise BOTH shafts with actual Player.update, no teleport
+            # between landings, no unlocked movement, no mock collision.
+            from deepcells.entities import Player
+            from types import SimpleNamespace
+            p0=g.player
+            for tx,levels in g.room.vortex_gallery["landings"]:
+                p=Player();g.player=p;p.abilities["djump"]=False
+                p.x=(tx+.5)*TILE-p.w/2;p.y=levels[-1]*TILE-p.h
+                p.on_ground=True;p.last_safe=(p.x,p.y)
+                keys=set();pressed=set()
+                inp=SimpleNamespace(axis=lambda:0,held=lambda k:k in keys,pressed=lambda k:k in pressed)
+                while p.y+p.h>floor*TILE+.1:
+                    start=p.y+p.h
+                    keys.add("jump");pressed.add("jump")
+                    p.update(1/120,inp,g);pressed.clear()
+                    for tick in range(180):
+                        p.update(1/120,inp,g)
+                        if p.on_ground:break
+                    assert p.on_ground and p.y+p.h<start-1,(n,seed,tx,start,p.y+p.h,levels)
+                assert abs(p.y+p.h-floor*TILE)<.1
+                keys.clear();keys.add("down")
+                for tick in range(240):
+                    p.update(1/120,inp,g)
+                    if abs(p.y+p.h-levels[-1]*TILE)<.1 and p.on_ground:break
+                assert p.on_ground and abs(p.y+p.h-levels[-1]*TILE)<.1,(n,seed,tx,p.y+p.h,levels)
+                climbed+=1
+            g.player=p0
 # Real choice menu, actual weapon preparation, repeat/reload protection.
 for n in range(8):
     for seed in range(1,9):
@@ -78,4 +111,6 @@ g.reset_progress(seed)
 assert not any(VA.ranks(g).values())
 print("VORTEX gallery coverage across 64 generated maps:",counts)
 assert sum(counts)>=16,counts
+assert climbed==2*sum(c>0 for c in counts),climbed
+print('Native two-way shaft traversals:',climbed)
 pygame.quit()

@@ -53,17 +53,21 @@ def extend(room,seed):
         changes.setdefault((x,y),room.grid[y][x]);room.grid[y][x]=ch
     for x in range(lo,hi+1):
         for y in range(roof,floor):put(x,y,".")
+    landings=[]
     for shaft in shafts:
         for x in shaft:
             j=x-lo
             for y in range(floor,cs[j]):put(x,y,".")
-        # Alternating 3-tile ledges, at most 3 tiles vertically apart.
-        bottom=min(fs[x-lo] for x in shaft)
-        for k,y in enumerate(range(bottom-3,floor,-3)):
-            start=shaft[0] if k%2==0 else shaft[2]
-            for x in range(start,start+3):
-                if room.tile(x,y)==".":put(x,y,"=")
-        for x in shaft:put(x,floor,"=")
+        # Continuous one-way ledges at most three tiles apart. A player can
+        # climb on the centre line with ordinary jumps and descend by holding
+        # the existing down control, without any unlock or double jump.
+        bottom=fs[shaft[2]-lo]
+        levels=tuple(sorted(set((floor,bottom)+tuple(range(bottom-3,floor,-3)))))
+        for y in levels[:-1]:
+            for x in shaft:
+                if room.tile(x,y) in (".","="):put(x,y,"=")
+                elif y==floor:put(x,y,"=")
+        landings.append((shaft[2],levels))
     room.chamber_profiles.append(("vortex_gallery",tuple(range(lo,hi+1)),(floor,)*24,(roof,)*24,theme))
     center=(lo+hi)//2
     # Appending preserves every historic spawn slot. Existing chest handler
@@ -72,7 +76,7 @@ def extend(room,seed):
     room.spawn("W",center-2,floor-1,dict(kind="weapon",id=wid,vortex_gallery=True))
     room.spawn("W",center+2,floor-1,dict(kind="cells",n=80+20*n,vortex_gallery=True))
     room.torches.extend(((lo+7,roof+2),(hi-7,roof+2)))
-    room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid,center=center)
+    room.vortex_gallery=dict(lo=lo,hi=hi,roof=roof,floor=floor,theme=theme,shafts=shafts,weapon=wid,center=center,landings=tuple(landings))
     room._vortex_base_changes=changes
     room._vortex_base_spawn_count=old_spawns
     return room
