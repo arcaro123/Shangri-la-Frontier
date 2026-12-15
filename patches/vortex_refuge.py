@@ -149,7 +149,9 @@ def buy(g,index,slot):
     if not refuge(g) or type(index) is not int or not 0<=index<3 or slot not in (0,1):return False,"Compra no disponible."
     offer=stock(g)[index]
     if offer.get("sold"):return False,"Article venut."
-    if g.player.cells<offer["price"]:return False,"No tens prou cel·les."
+    from . import vortex_encounters as VE
+    price=max(1,offer["price"]-VE.benefit(g,"trade"))
+    if g.player.cells<price:return False,"No tens prou cel·les."
     from .entities import Drop
     p=g.player;item=GEAR.clean(offer["item"]["id"],offer["item"])
     old_id=p.weapons[slot]
@@ -157,7 +159,7 @@ def buy(g,index,slot):
     rows[slot]=item
     # Commit the whole transaction before native save; the prior weapon drops
     # at the player's feet exactly as in the regular swap.
-    p.cells-=offer["price"];offer["sold"]=True
+    p.cells-=price;VE.consume(g,"trade");offer["sold"]=True
     p.weapons[slot]=item["id"];p.cur=slot;p.ammo_of(item["id"]);p.atk=None
     GEAR.state(g)["slots"]=rows
     d=Drop("weapon",old_id,p.cx,p.y+p.h);d.vortex_gear=old
@@ -165,7 +167,8 @@ def buy(g,index,slot):
     return True,"Compra completada. L’arma anterior és a terra."
 def forge_cost(g,slot):
     item=GEAR.equipped(g,slot)
-    return 75+45*item["q"] if item["q"]<3 else None
+    from . import vortex_encounters as VE
+    return max(1,75+45*item["q"]-VE.benefit(g,"forge")) if item["q"]<3 else None
 def forge(g,slot):
     if not refuge(g) or slot not in (0,1):return False,"Millora no disponible."
     cost=forge_cost(g,slot)
@@ -181,6 +184,8 @@ def forge(g,slot):
     item["q"]+=1;item["mods"].append(rng.choice(pool))
     rows=[GEAR.equipped(g,i) for i in range(2)];rows[slot]=item
     GEAR.state(g)["slots"]=rows;local(g)["forge_serial"]=serial+1
+    from . import vortex_encounters as VE
+    VE.consume(g,"forge")
     g.player.cells-=cost;g.save()
     return True,"Qualitat millorada."
 def open_menu(g):
@@ -268,7 +273,7 @@ def draw(g):
             if item["q"]==4:
                 from . import vortex_legends as LEG
                 UI.wrap(r,LEG.SPECS[item["id"]][1],box.x+10,box.y+196,box.w-20,14,c,2)
-            r.text("VENUT" if o.get("sold") else str(o["price"])+" cel·les",box.centerx,box.bottom-29,20,MUTED if o.get("sold") else GOLD,align="center")
+            r.text("VENUT" if o.get("sold") else str(max(1,o["price"]-__import__("deepcells.vortex_encounters",fromlist=["benefit"]).benefit(g,"trade")))+" cel·les",box.centerx,box.bottom-29,20,MUTED if o.get("sold") else GOLD,align="center")
         for i in range(2):
             box=pygame.Rect(28+i*190,422,180,42);r.rect(box,(55,50,37) if i==g._refuge_slot else (26,35,46),GOLD if i==g._refuge_slot else (81,94,105))
             r.text("Equipar a "+str(i+1),box.centerx,box.y+10,18,PAPER,align="center")

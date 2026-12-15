@@ -549,4 +549,46 @@ DF.finish(g,"win");assert DF.unlocked(g.meta)>=1
 before=g.meta["fragments"];DF.finish(g,"win");assert g.meta["fragments"]==before
 print("V13–V15: six cumulative ranks, native boss telegraph and safe gaps, persistent selection, perfect fight reward and guarded progression.")
 
+# V16/V17: modern-only events, actual location/choice hooks, persistent
+# decisions, meaningful route/merchant consequences and one-time delivery.
+from deepcells import vortex_encounters as VE, encounter_context as EC
+assert len(VE.SPECS)+len(EF.EVENTS)==20
+g.reset_progress(73192);g.expedition_state[VR.LAYOUT_KEY]=True;g.load_level(1);g.mode="play"
+spots=EF.candidates(g.room);assert spots
+sx,sy=spots[len(spots)//2]
+g.enemies=[];g.amb_active=None;g.room.active_doors=set()
+p=g.player;p.x=sx-p.w/2;p.y=sy-p.h;p.cells=1000
+g.room_title_t=0.;g.fade=0.;g.iris=None
+o=dict(key="v2:caravan:0",kind="v2:caravan",name=VE.SPECS["caravan"][0],effect="event",prop="crate",x=sx,y=sy)
+g.expedition_objects=[o]
+assert VE.valid(g,o)
+EF.activate(g,o);assert g.mode=="expedition_event"
+g.draw();pygame.image.save(g.screen,str(out/"event-caravan.png"))
+EF.event_resolve(g,0);assert EF.status(g,o)["done"] and VE.benefit(g,"trade")==15
+assert p.cells==980
+EF.event_resolve(g,0);assert p.cells==980
+g.load_sanctuary(1);g.mode="pause"
+price=RF.stock(g)[0]["price"];before=g.player.cells
+assert RF.buy(g,0,0)[0] and g.player.cells==before-price+15
+assert VE.benefit(g,"trade")==0
+VE.add(g,"delivery",26);before=g.player.cells
+EF.refuge_reward(g);assert g.player.cells==before+26
+EF.refuge_reward(g);assert g.player.cells==before+26
+g.save();assert g.load_save()
+assert "caravan" in VE.permanent(g.meta)["discoveries"]
+# Natural schedules remain reproducible and never add another encounter site.
+natural=0
+for level in range(1,8):
+    for seed in range(1,5):
+        g.reset_progress(seed);g.expedition_state[VR.LAYOUT_KEY]=True
+        g.load_level(level);g.mode="play"
+        events=[o for o in EF.objects(g) if VE.kind(o)]
+        assert len(events)<=1
+        if events:
+            natural+=1
+            old=[dict(o) for o in events];EF.prepare(g)
+            assert [o for o in EF.objects(g) if VE.kind(o)]==old
+assert natural>0
+print("V16/V17: 20 ordinary encounters, stable modern schedules, native transaction, persistent choice and one-time refuge delivery.")
+
 pygame.quit()

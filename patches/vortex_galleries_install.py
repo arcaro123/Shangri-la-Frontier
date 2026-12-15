@@ -132,3 +132,9 @@ edit("ascension","    mutations=REFUGE.inherited(g)",
      "    mutations=REFUGE.inherited(g)\n    from . import vortex_fractures as DF\n    fracture=DF.rank(g)")
 edit("ascension","    g.expedition_state[REFUGE.KEY]=mutations",
      "    g.expedition_state[REFUGE.KEY]=mutations\n    g.expedition_state[DF.KEY]=fracture")
+
+# V16/V17: additional contextual events; preserve old twelve-entry catalogue.
+shutil.copyfile(Path(__file__).with_name("vortex_encounters.py"),root/"vortex_encounters.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_encounters as ENCOUNTERS\nENCOUNTERS.install()\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")

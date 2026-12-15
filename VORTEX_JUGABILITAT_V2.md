@@ -40,3 +40,7 @@ Base: dc85cdd, publicació anterior verificada.
 - V14: sis Fractures acumulatives, seleccionades al menú de la base i fixades per expedició; la 1 accelera recuperació dels enemics, la 2 limita reposició de flascons, la 3 afegeix variants, la 4 incrementa cicles ambientals, la 5 amplia patrons dels guardians. Progressió independent del trial antic i conservada a l'Ascensió.
 - V15: recompenses de fragments una sola vegada per domini perfecte de guardià (cap pèrdua de vida durant el combat), cofre excepcional descobert i primer grau superat. No es concedeixen en entrenament ni fora de les condicions nadiues. Proves de menú, batalla, desament i recompenses afegides; pendent CI.
 - V9–V12 verificats a afda959 (49520982221/49520982196); publicació 2efd637 iniciada.
+
+## Iteració 9 · V16/V17
+- V16: vuit trobades contextuals addicionals (20 ordinàries en total), només en noves expedicions modernes, substitució determinista d'una trobada existent, sense nova geometria ni augment de densitat. Reutilitzen escenaris pixel originals. Preferències de bioma, memòria recent i persistència de posició.
+- V17: decisions amb efectes en confiança dels habitants, descomptes de mercat/forja, cel·les a la pròxima ruta, entregues, jardí i arxiu. Costos i beneficis de consum únic. No s'han alterat les destinacions disponibles ni creat noves sales del santuari en aquesta iteració. Proves de transaccions, ubicacions i recàrrega afegides; pendent CI. V13–V15 verificats a 289c6b6 (publicació 0a974f2 en curs).
