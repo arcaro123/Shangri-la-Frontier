@@ -386,4 +386,56 @@ g.save();assert g.load_save()
 assert GEAR.equipped(g,0)==d.vortex_gear
 print("V6: 19 legendary identities, native attack hooks, shared refunds, primary projectile isolation, menu and reload.")
 
+# V7/V8: actual refuge menu, three-slot cap, transactional offers and upgrade,
+# reload and RNG isolation. Do not mutate permanent progression.
+from deepcells import vortex_refuge as RF
+g.reset_progress(73192);g.load_level(0);g.mode="play"
+assert not RF.open_menu(g)
+g.load_sanctuary(0);g.mode="pause";g.player.cells=2500
+assert ("Mercat i mutacions","vortex_refuge") in g.menu_items()
+g.do_menu("vortex_refuge");assert g.mode==RF.MODE
+assert not RF.confirm(g,["duel","wind","guard","focus"])[0]
+assert not RF.confirm(g,["echo"])[0]
+g._refuge_draft=["duel","wind","guard"]
+assert RF.confirm(g,g._refuge_draft)[0]
+assert g.player.cells==2500 and set(RF.selected(g))=={"duel","wind","guard"}
+assert RF.confirm(g,["duel","wind","focus"])[0] and g.player.cells==2460
+g._refuge_draft=list(RF.selected(g));g.draw()
+pygame.image.save(g.screen,str(out/"mutations-refuge.png"))
+rng=random.getstate()
+offers=RF.stock(g);assert random.getstate()==rng
+assert len(offers)==3 and RF.stock(g)==offers
+g._refuge_tab=1;g.draw()
+pygame.image.save(g.screen,str(out/"merchant-refuge.png"))
+before=g.player.cells;price=offers[0]["price"];item=GEAR.clean(offers[0]["item"]["id"],offers[0]["item"])
+assert RF.buy(g,0,0)[0] and g.player.cells==before-price
+assert GEAR.equipped(g,0)==item
+assert not RF.buy(g,0,1)[0] and g.player.cells==before-price
+assert RF.renew(g)[0] and not RF.renew(g)[0]
+p=g.player
+# A known common slot always has a real compatible forge improvement.
+rows=[GEAR.equipped(g,0),GEAR.common(p.weapons[1])]
+GEAR.state(g)["slots"]=rows
+before=p.cells;cost=RF.forge_cost(g,1)
+assert RF.forge(g,1)[0] and p.cells==before-cost
+assert GEAR.equipped(g,1)["q"]==1 and len(GEAR.equipped(g,1)["mods"])==1
+g._refuge_tab=2;g.draw()
+pygame.image.save(g.screen,str(out/"forge-refuge.png"))
+before=p.cells;snapshot=RF.stock(g);mutations=RF.selected(g);item=GEAR.equipped(g,1)
+g.save();assert g.load_save()
+assert g.in_sanct and g.player.cells==before
+assert RF.stock(g)==snapshot and RF.selected(g)==mutations
+assert not RF.renew(g)[0] and GEAR.equipped(g,1)==item
+# New attack snapshots the confirmed mutation set. Real hit-hook effects
+# have a per-attack guard and do not duplicate on a repeated callback.
+g.load_level(1);g.mode="play";p=g.player
+p.weapons=["espasa","arc"];GEAR.state(g)["slots"]=[GEAR.common(w) for w in p.weapons]
+p.atk=None;p.on_ground=False;p.roll_cd=1.
+p.start_attack(0,g.inp,g);a=p.atk
+assert a and a["_refuge_mutations"]==mutations
+RF.contact(g,a,1);assert abs(p.roll_cd-.9)<.001
+RF.contact(g,a,1);assert abs(p.roll_cd-.9)<.001
+assert not RF.buy(g,0,0)[0]
+print("V7/V8: limited mutations, independent deterministic stock, no double purchase, native equip/forge and checkpoint reload.")
+
 pygame.quit()
