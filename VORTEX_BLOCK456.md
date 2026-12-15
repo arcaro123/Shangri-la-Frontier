@@ -28,3 +28,6 @@ Es verifica el terra real de cada entrada, inclosos els fossats afegits després
 
 ## Accessibilitat i orientació
 Senyal físic a la base de les dues entrades i marcador de servei al mapa només quan el jugador ha descobert l'altar; desapareix en reclamar-lo. S'eliminen només les decoracions amb suport perdut en la nova geometria. La validació específica inclou el comportament del marcador.
+
+## Fase 5 · identitat de les galeries
+Vuit peces centrals originals, de siluetes diferents: segell d'arrels, engranatge de mina, hivernacle, cascada congelada, geoda, vitrall reial, escut de torre i arxiu submergit. Textura de píxel limitada a les formes pintades, memòria cau i render darrere dels actors. No modifica la geometria validada. Proves de dimensions, diferenciació i captures reals afegides; pendent de verificar aquesta nova iteració.

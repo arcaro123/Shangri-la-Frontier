@@ -17,6 +17,13 @@ climbed=0
 from deepcells.weapons import WEAPONS
 from deepcells import vortex_attunements as VA, expedition_features as EF, cartography
 # Verify all weapon choices refer to the real catalogue, not guessed IDs.
+# Distinct original landmarks, not a single recoloured silhouette.
+themes=("coves","mines","panta","gel","cristall","tron","fortalesa","cripta")
+landmarks=[V.centerpiece(t) for t in themes]
+assert all(im.get_size()==(304,176) and im.get_bounding_rect().w>140 for im in landmarks)
+assert len({pygame.mask.from_surface(im).get_bounding_rects().__repr__() for im in landmarks})>1
+assert len({pygame.image.tobytes(im,"RGBA") for im in landmarks})==8
+for t,im in zip(themes,landmarks):pygame.image.save(im,str(out/f"landmark-{t}.png"))
 invalid={w for pair in V.WEAPONS for w in pair if w not in WEAPONS}
 assert not invalid,invalid
 for n in range(8):
