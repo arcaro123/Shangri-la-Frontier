@@ -1,4 +1,4 @@
-name: Compila i publica Shangri-La Frontier
+name: Compila i publica VORTEX
 on:
   push:
     branches: [main]
@@ -79,6 +79,7 @@ jobs:
           python patches/approved_enemy_roster_install.py game
           python patches/vortex_phase1_install.py game
           python patches/vortex_animation_install.py game
+          python patches/vortex_galleries_install.py game
           python patches/test_archer_pose_timing.py
           python -m py_compile game/deepcells/enemy_motion.py game/deepcells/entities.py game/deepcells/pixel_enemies.py
           node patches/test_browser_pointer.cjs
@@ -96,6 +97,7 @@ jobs:
         run: |
           python patches/boss_motion_bake.py game
           python patches/player_attack_bake.py game
+          python patches/vortex_jump_art.py game
           python patches/biome_depth_bake.py game
           python patches/ascension_bake.py game
       - name: Redissenya els objectes i les armes del joc
@@ -495,6 +497,37 @@ jobs:
           path: game/prologue-preview
       - name: Neteja les captures de prova
         run: rm -rf game/prologue-preview
+      - name: Prova el buffer de salt i captura el menú VORTEX
+        run: |
+          cp patches/test_vortex_motion.py game/test_vortex_motion.py
+          cd game
+          python test_vortex_motion.py
+          rm test_vortex_motion.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vortex-phase1-preview
+          path: game/vortex-preview
+      - name: Neteja captures VORTEX
+        run: rm -rf game/vortex-preview
+      - name: Prova les animacions del bloc VORTEX 1–3
+        run: |
+          cp patches/test_vortex_animation.py game/test_vortex_animation.py
+          cd game
+          python test_vortex_animation.py
+          cp ../patches/test_vortex_galleries.py .
+          python test_vortex_galleries.py
+          rm test_vortex_galleries.py
+          rm test_vortex_animation.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vortex-block-1-3-preview
+          path: |
+            game/vortex-block-preview
+            game/vortex-block456-preview
+      - name: Neteja captures del bloc
+        run: rm -rf game/vortex-block-preview game/vortex-block456-preview
       - name: Exclou els desaments i les dades de prova
         run: |
           rm -f game/meta.json game/settings.json game/savegame_arquitectura.json
@@ -512,7 +545,7 @@ jobs:
           import re
           path = Path('game/build/web/index.html')
           text = path.read_text(encoding='utf-8')
-          text = re.sub(r'<title>.*?</title>', '<title>Shangri-La Frontier</title>', text, count=1, flags=re.I|re.S)
+          text = re.sub(r'<title>.*?</title>', '<title>VORTEX</title>', text, count=1, flags=re.I|re.S)
           path.write_text(text, encoding='utf-8')
           PY
       - name: Adapta el joc a pantalla completa

@@ -37,3 +37,6 @@ Les vuit plataformes tenen materials originals diferenciats (pissarra, metall, a
 
 ## Fase 6 · llegat i noves disciplines
 Base gràfica 4c038c2: proves específiques i globals superades. Afegides les disciplines Bastió (guarda per combo final amb contacte, compartint la recàrrega de mestratge) i Flux (recàrrega de les habilitats després d'un ús confirmat). Es desbloquegen permanentment després de descobrir altars en 2 i 4 biomes diferents. Llegat complet als 8 biomes: 1 fragment únic. Les ofertes queden fixades per expedició/bioma; els rangs tornen a zero en reiniciar. El menú mostra rangs, sinergies actives i progrés permanent. Proves de desbloqueig, idempotència, ofertes, límits i desament afegides. La prova d'habilitat usa el wrapper real amb callback controlat, no una partida completa. Pendent de CI.
+
+## Publicació parcial
+La versió 4c038c2, amb les proves globals superades, s'ha incorporat a main amb el pipeline de publicació VORTEX. Les disciplines ampliades encara estan en desenvolupament: corregit un error de salt de línia a l'instal·lador detectat per CI. La publicació efectiva depèn de l'èxit del workflow de Pages.
