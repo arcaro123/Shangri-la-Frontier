@@ -140,6 +140,40 @@ def install_patterns():
             pygame.draw.rect(s,c,(x-w,y-97,max(1,round(2*w*state["warning"]/state["pulse"])),2))
     P.tick=tick;P.draw=draw
 
+def combat_status(b):
+    """Readable state derived from the native simulation, not an extra timer."""
+    if b.dead or not b.awake:return None
+    state=getattr(b,"_special",None)
+    if state and state["phase"]==b.phase():
+        if state["warning"]>0:
+            label=PROFILES[type(b).__name__][0]
+            return label,max(0.,min(1.,state["warning"]/max(.01,state["pulse"]))),spec(b)[2]
+        if state["chain"]>0:return "Segona pulsació",None,spec(b)[2]
+        if state["rest"]>0:return "Recuperació",min(1.,state["rest"]/1.5),(143,207,168)
+    if b.tele>0:
+        total=max(b.tele,getattr(b,"_identity_tell_max",0.))
+        return "Preparació",min(1.,b.tele/total),spec(b)[2]
+    if b.script is None and b.last is not None and b.idle_t>0:
+        return "Recuperació",None,(143,207,168)
+    return None
+
+def draw_status(b,s,cam):
+    value=combat_status(b)
+    if not value:return
+    from .bestiary import font
+    label,progress,c=value
+    x=round(b.cx-cam[0]);y=round(b.y-cam[1]-36)
+    if not s.get_rect().collidepoint(x,y):return
+    f=font(15)
+    im=f.render(label,True,c)
+    w=max(90,im.get_width()+16)
+    x=max(w//2+2,min(s.get_width()-w//2-2,x))
+    pygame.draw.rect(s,(19,24,32),(x-w//2,y,w,22),border_radius=3)
+    pygame.draw.rect(s,c,(x-w//2,y,w,22),1,border_radius=3)
+    s.blit(im,(x-im.get_width()//2,y+2))
+    if progress is not None:
+        pygame.draw.rect(s,c,(x-w//2+3,y+18,max(1,round((w-6)*progress)),2))
+
 def install(Game):
     install_patterns()
     original_start=B.Boss.start
@@ -204,12 +238,6 @@ def install(Game):
         old=cls.draw
         def draw(b,s,cam,_old=old):
             _old(b,s,cam)
-            if b.dead or not b.awake or b.tele<=0:return
-            color=spec(b)[2];x=round(b.cx-cam[0]);y=round(b.y-cam[1]-18)
-            if not s.get_rect().collidepoint(x,y):return
-            total=max(b.tele,getattr(b,"_identity_tell_max",0.))
-            b._identity_tell_max=total
-            pygame.draw.rect(s,(24,24,31),(x-22,y,44,5))
-            pygame.draw.rect(s,color,(x-21,y+1,max(1,round(42*b.tele/max(.01,total))),3))
-            pygame.draw.polygon(s,color,[(x,y-8),(x+4,y-4),(x,y),(x-4,y-4)],1)
+            if b.tele>0:b._identity_tell_max=max(b.tele,getattr(b,"_identity_tell_max",0.))
+            draw_status(b,s,cam)
         cls.draw=draw

@@ -44,6 +44,15 @@ g.mode="pause";C.open_menu(g)
 for i,(key,*_) in enumerate(C.roster()):
     g._n4_select=i;g.draw()
 shot("desafiaments")
+g.load_level(0);g.mode="pause"
+from deepcells import vortex_attunements as VA
+g.expedition_state[VA.KEY]={"a":"valor","b":"ritme","c":"guarda"}
+box=U.expedition_summary(g)
+assert box is not None
+assert all(not box.colliderect(pygame.Rect(r)) for r in g.menu_rects(len(g.menu_items())))
+shot("pausa-ressonancies")
+g.expedition_state[VA.KEY]={}
+assert U.expedition_summary(g) is None
 g.mode="dead";g.dead_t=2.;shot("resultats")
 assert U.panel.cache_info().currsize<=40
 pygame.quit()

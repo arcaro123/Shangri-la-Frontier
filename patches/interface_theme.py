@@ -73,6 +73,33 @@ def tab_bar(g):
         text(r,label,x+108,496,18,PAPER if selected else MUTED,197,"center")
     text(r,"A / D o clic · Canviar pestanya     Esc · Tornar",W//2,521,16,MUTED,W-48,"center")
 
+def expedition_summary(g):
+    """Read-only pause card; never change menu item rectangles or bindings."""
+    if g.in_hub or g.in_sanct or getattr(g,"_n4_snapshot",None) is not None:return None
+    from . import vortex_attunements as VA
+    ranks=VA.ranks(g)
+    active=[(k,n) for k,n in ranks.items() if n]
+    if not active:return None
+    rects=g.menu_rects(len(g.menu_items()))
+    left=min((r[0] for r in rects),default=W//2)
+    width=min(250,left-28)
+    if width<152:return None
+    return pygame.Rect(14,150,width,64+34*len(active))
+
+def draw_expedition_summary(g):
+    from . import vortex_attunements as VA
+    box=expedition_summary(g)
+    if box is None:return
+    r=B.Native(g.screen)
+    r.rect(box,(23,31,42),EDGE)
+    text(r,"RESSONÀNCIES",box.centerx,box.y+13,18,GOLD,box.w-16,"center")
+    for j,(k,n) in enumerate((pair for pair in VA.ranks(g).items() if pair[1])):
+        y=box.y+44+j*34
+        text(r,VA.NAMES[k],box.x+10,y,17,VA.COLORS[k],box.w-68)
+        for i in range(VA.CAP):
+            pygame.draw.rect(g.screen,VA.COLORS[k] if i<n else (62,67,77),(box.right-53+i*14,y+3,10,10))
+    text(r,"Només aquesta expedició",box.centerx,box.bottom-20,14,MUTED,box.w-14,"center")
+
 def install(Game):
     A.panel=panel
     original_rect=B.Native.rect
@@ -101,6 +128,7 @@ def install(Game):
         text(r,heading,W//2,59,48,PAPER,W-100,"center")
         text(r,"Consulta el teu progrés" if heading!="PAUSA" else "Expedició en pausa",W//2,107,20,MUTED,W-100,"center")
         g.draw_menu()
+        draw_expedition_summary(g)
     def options(g):
         r=B.Native(g.screen);text(r,"OPCIONS",W//2,54,48,PAPER,W-100,"center")
         text(r,"So · pantalla · preferències",W//2,102,20,MUTED,W-100,"center")
