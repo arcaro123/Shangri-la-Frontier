@@ -36,7 +36,8 @@ def plan(g):
         candidates=sorted((e for e in g.enemies if eligible(g,e)),key=lambda e:e.key[1])
         groups={}
         for e in candidates:groups.setdefault(type(e).__name__,[]).append(e.key[1])
-        count=min(len(groups),1+tier//2) if g.level_no else 0
+        from . import vortex_fractures as DF
+        count=min(len(groups),1+tier//2+int(DF.rank(g)>=3)) if g.level_no else 0
         rows=[]
         for i in range(count):
             species=rng.choice(sorted(groups))

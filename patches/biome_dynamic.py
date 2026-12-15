@@ -38,13 +38,15 @@ def generate(g):
         for tx in range(3,r.w-3):
             if (tx+3*ty)%3 or r.tile(tx,ty)!="#" or r.tile(tx,ty-1)!=".":continue
             if eligible(g,tx,ty):candidates.append((tx,ty,r.theme_at(tx,ty)))
+    from . import vortex_fractures as DF
     rng.shuffle(candidates);out=[]
+    limit=3 if DF.rank(g)>=4 else 2
     for tx,ty,theme in candidates:
         x=tx*TILE+TILE//2;y=ty*TILE
         if any(abs(x-o["x"])<330 and abs(y-o["y"])<220 for o in out):continue
         out.append(dict(x=x,y=y,theme=theme,phase="dormant",t=0.,delay=1.5+rng.random()*2,
                         key=f"{g.seed}:{g.level_no}:{tx}:{ty}",claimed=False))
-        if len(out)==2:break
+        if len(out)==limit:break
     return out
 def sites(g):
     if getattr(g,"_dynamic_room",None) is not g.room:
@@ -90,6 +92,8 @@ def tick(g,dt):
         if o["t"]<=0:
             nxt={"warning":("active",active),"active":("open",open_time),"open":("rest",9.),"rest":("warning",warn)}[phase]
             o["phase"],o["t"]=nxt
+            from . import vortex_fractures as DF
+            if phase=="warning" and DF.rank(g)>=4:o["t"]*=1.25
             if close(p,o,250):
                 if nxt[0]=="open" and not o["claimed"]:g.show_msg(name+" · reserva accessible!",2.)
                 elif nxt[0]=="warning":g.show_msg(name+" · canvi imminent",1.8)

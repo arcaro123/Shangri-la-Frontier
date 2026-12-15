@@ -483,4 +483,70 @@ for level in range(1,8):
 assert plans>0 and len(kinds)>=3 and rare_tested,(plans,kinds,rare_tested)
 print("V11/V12: actual variant plans",plans,"palettes",sorted(kinds),"rare guardian verified.")
 
+# V13–V15: actual hub selection, locked ranks, checkpoint compatibility,
+# native boss start/defeat, permanent idempotent rewards and safe pulse gaps.
+from deepcells import vortex_fractures as DF, boss_identity as BI, boss_patterns as BP
+from deepcells.bosses import DragonBoss,KingBoss
+from deepcells import biome_dynamic as BD
+g.meta["longquest"]={}
+g.reset_progress(73192);g.load_hub();g.mode="pause"
+assert ("Fractures del Vòrtex","vortex_fractures") in g.menu_items()
+g.do_menu("vortex_fractures");assert g.mode==DF.MODE
+assert not DF.choose(g,5)
+g.draw();pygame.image.save(g.screen,str(out/"fractures-locked.png"))
+# Advance the permanent record as a prior legitimate completion would.
+DF.record(g.meta)["unlocked"]=5
+assert DF.choose(g,5)
+g.draw();pygame.image.save(g.screen,str(out/"fractures-unlocked.png"))
+g.new_game("espadatxi")
+assert DF.rank(g)==5 and g.trial==0
+assert g.player.flasks==max(1,g.player.max_flasks-1)
+assert all(getattr(e,"_vortex_fracture_speed",0)==.08 for e in g.enemies if not e.boss)
+assert g.load_save() and DF.rank(g)==5
+for level in range(8):
+    g.load_level(level);g.mode="play"
+    assert len(BD.generate(g))<=3
+    for b in [e for e in g.enemies if e.boss]:
+        if type(b).__name__ not in BI.PROFILES:continue
+        for phase in (1,2,3):
+            for cycle in (0,1):
+                for chain in (0,1):
+                    lo,hi=b.arena[0]+48,b.arena[1]-48
+                    zones=BI.zones(b,g.player,phase,chain,cycle)
+                    if zones:
+                        edges=sorted((x-w,x+w) for x,_,w in zones)
+                        gaps=[edges[0][0]-lo]+[a[0]-z[1] for z,a in zip(edges,edges[1:])]+[hi-edges[-1][1]]
+                        assert max(gaps)>=64
+g.load_level(1);g.mode="play"
+b=next(e for e in g.enemies if isinstance(e,DragonBoss))
+b.awake=True;b.g=g;b.hp=b.max_hp*.45;b.script=None;b.tele=b.swing=0.
+g.start_boss(b)
+p=g.player;p.x=b.cx-100-p.w/2;p.y=b.floor_px-p.h
+b._special=dict(phase=b.phase(),cool=0.,warning=0.,zones=[],chain=0,rest=0.,pulse=0.)
+BP.tick(g,.016);assert b._special["warning"]>0
+b.pick();assert b.script is None
+g.fade=0.;g.iris=None;g.update_camera(0,snap=True);g.draw()
+pygame.image.save(g.screen,str(out/"fracture-dragon.png"))
+# Hurt during the native fight invalidates the perfect achievement even
+# if the player subsequently heals. No reward from a duplicate callback.
+p.invuln=0.;p.roll_t=0.;p.shield=0.;p.hp=p.max_hp
+p.hurt(.2,b.cx,g,knock=False,source="test")
+assert b._vortex_mastery_hit
+p.hp=p.max_hp;b.dead=True;g.on_boss_dead(b)
+assert "guardian:DragonBoss" not in DF.record(g.meta).get("mastery",[])
+g.reset_progress(73192);g.load_level(1);g.mode="play"
+b=next(e for e in g.enemies if isinstance(e,DragonBoss));b.awake=True;b.g=g
+g.start_boss(b);assert not b._vortex_mastery_hit
+b.dead=True;g.on_boss_dead(b)
+assert "guardian:DragonBoss" in DF.record(g.meta)["mastery"]
+before=g.meta["fragments"];assert not DF.award(g,"guardian:DragonBoss",2) and g.meta["fragments"]==before
+# Unlock exactly the next rank only at the actual final exit.
+DF.record(g.meta)["unlocked"]=0
+g.expedition_state[DF.KEY]=0
+DF.finish(g,"win");assert DF.record(g.meta)["unlocked"]==0
+g.load_level(5);g.mode="win";g.bosses.update(g.room.boss_keys);g.bosses.add("boss2")
+DF.finish(g,"win");assert DF.unlocked(g.meta)>=1
+before=g.meta["fragments"];DF.finish(g,"win");assert g.meta["fragments"]==before
+print("V13–V15: six cumulative ranks, native boss telegraph and safe gaps, persistent selection, perfect fight reward and guarded progression.")
+
 pygame.quit()
