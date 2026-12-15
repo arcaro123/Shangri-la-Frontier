@@ -106,3 +106,9 @@ edit("ascension","    gear=GEAR.inherit(g)",
      "    gear=GEAR.inherit(g)\n    from . import vortex_refuge as REFUGE\n    mutations=REFUGE.inherited(g)")
 edit("ascension","    g.expedition_state[GEAR.KEY]=gear",
      "    g.expedition_state[GEAR.KEY]=gear\n    g.expedition_state[REFUGE.KEY]=mutations")
+
+# V11/V12: new-run variants and an optional rare guard; reuse approved art.
+shutil.copyfile(Path(__file__).with_name("vortex_variants.py"),root/"vortex_variants.py")
+p=root/"game.py"
+s=p.read_text(encoding="utf-8")+'\nfrom . import vortex_variants as VARIANTS\nVARIANTS.install()\n'
+ast.parse(s);p.write_text(s,encoding="utf-8")

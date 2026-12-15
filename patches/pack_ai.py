@@ -6,12 +6,15 @@ import math
 from copy import copy
 from .settings import TILE,GRAVITY,MAX_FALL
 LOCO=frozenset(("idle","chase","return","drift"))
-GOBLINS=frozenset(("Walker","Archer","Charger"))
+GOBLINS=frozenset(("Walker","Archer","Charger","Skeleton","Minotaur"))
 def sign(x):return 1 if x>=0 else -1
 def feet(e):return e.y+e.h
-def allies(g,e):
-    return [o for o in getattr(g,"_enemy_ai_active",getattr(g,"enemies",()))
-            if o is not e and not o.dead and not o.boss and type(o).__name__ in GOBLINS]
+def allies(g,e,rx=420,ry=130):
+    from . import vortex_neighbors as VN
+    source=getattr(g,"_enemy_ai_active",getattr(g,"enemies",()))
+    return [o for o in VN.candidates(g,e,rx,ry,source)
+            if o is not e and not o.dead and not o.boss and type(o).__name__ in GOBLINS
+            and abs(o.cx-e.cx)<=rx and abs(o.cy-e.cy)<=ry]
 def visible(e,g):
     p=g.player
     return (not getattr(p,"dead",False) and getattr(e,"blind",0)<=0
@@ -163,7 +166,7 @@ def social(e,g,dt,sees):
         if target is not None and not target.dead:
             if abs(target.cx-e.cx)<85 and abs(target.cy-e.cy)<65 and g.room.line_clear(e.cx,e.cy,target.cx,target.cy):
                 recruited=0
-                for ally in sorted(allies(g,e),key=lambda o:abs(o.cx-e.cx)):
+                for ally in sorted(allies(g,e,150,75),key=lambda o:abs(o.cx-e.cx)):
                     if recruited>=2:break
                     if ally.state not in LOCO or getattr(ally,"_tactic",None) or abs(ally.cx-e.cx)>150 or abs(ally.cy-e.cy)>75:continue
                     if not g.room.line_clear(e.cx,e.cy,ally.cx,ally.cy):continue

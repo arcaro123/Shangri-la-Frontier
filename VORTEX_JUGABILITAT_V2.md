@@ -29,3 +29,8 @@ Base: dc85cdd, publicació anterior verificada.
 - V9: manté la precisió dels subpassos durant preparació i contacte; en recuperació completada, redueix els subpassos redundants de 120 a 60 Hz. No modifica la finestra activa ni els danys.
 - V10: índex de proximitat acotat al bucle real d'IA, actualitzat després de cada moviment i amb ordre original. Evita recórrer tots els enemics per a la separació i la coordinació de torns d'atac. Les investigacions de posicions inaccessibles expiren abans; no canvia el catàleg.
 - V23: resposta adaptativa més ràpida a una seqüència sostinguda de fotogrames cars; conserva histèresi per recuperar qualitat. Proves de comparació exacta de consultes, recompte d'elements, precisió de subpassos i adaptació afegides. Pendent CI i FPS reals.
+
+## Iteració 7 · V11/V12
+- V11: noves expedicions modernes amb fins a tres variants deterministes per nivell segons bioma, només del catàleg aprovat i amb les paletes animades d'Ascensió ja existents. Exclou la introducció, bancs, arenes i esdeveniments. Es preserven claus, dimensions i geometria. Els esquelets i minotaures aprovats recuperen els comportaments socials que abans només tenien les espècies retirades. Consultes socials acotades.
+- V12: custodi excepcional de l'annex amb finestra de guarda de 1,4 s i obertura de 3,6 s, senyal visible, recompensa extra de cel·les i cofre natiu protegit. No modifica la ruta obligatòria. Proves de plans, recàrrega i efecte real afegides. Les variants modernes inicials no s'apliquen a desaments de geometria antiga.
+- V9/V10: primera compilació bloquejada per l'ancoratge de pressupost de persecució; corregit a 02a8774. V7/V8 verificades (49517278932/49517278970) i publicació f271553 iniciada.
