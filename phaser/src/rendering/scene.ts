@@ -13,18 +13,23 @@ export class CombatScene extends Phaser.Scene{
   private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
   private weaponKey='';private hudText='';
+  private torches:Phaser.GameObjects.Sprite[]=[];
+  private bossStatus!:Phaser.GameObjects.Text;
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
   preload(){this.load.image('arena',base+'arena.png');
+    this.load.spritesheet('torch',base+'torch.png',{frameWidth:20,frameHeight:this.f.torchHeight});
     for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field'])this.load.image(name,base+name+'.png');
     if(!this.bench)ArenaAudio.preload(this,this.f.audio);for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128});for(const [id,art] of Object.entries(this.f.weaponArt)){this.load.image('weapon_'+id,base+'weapon_'+id+'.png');if(art.drawn!==undefined)this.load.image('weapon_'+id+'_drawn',base+'weapon_'+id+'_drawn.png')}}
   create(){
     this.arena=new Arena(this.f);
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
     this.add.image(0,0,'arena').setOrigin(0);
+    this.torches=this.f.torches.map(t=>this.add.sprite(t.x,t.y,'torch',0).setOrigin(0));
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
+    this.bossStatus=this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'10px',color:'#e4c193',backgroundColor:'#131820',padding:{x:8,y:4}}).setOrigin(.5,0).setVisible(false);
     this.lighting=new ArenaLighting(this,this.f);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
@@ -89,13 +94,23 @@ export class CombatScene extends Phaser.Scene{
         .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245)}
       this.weapon.setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
     }
+    for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==frame)s.setFrame(frame)}
     this.effects.clear();
     for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined),...pos,e.face,!e.dead||e.age<.8);
       if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
-      this.effects.fillStyle(0x19202a).fillRect(pos[0]-e.w/2,e.y-8,e.w,3).fillStyle(0xc26c56).fillRect(pos[0]-e.w/2,e.y-8,e.w*Math.max(0,e.hp/e.maxHp),3);
-      if(e.state==='windup')this.effects.lineStyle(1,0xe3bc76).strokeRect(pos[0]-5,e.y-20,10,9);
+      if(!e.spec.boss){
+        const cat=e.spec.category??'normal';
+        if(e.hp<e.maxHp||cat==='gran'){
+          const bw=Math.max(32,e.w),bh=cat==='gran'?6:4,bx=pos[0]-bw/2,by=e.y-10;
+          const colors:Record<string,number>={normal:0xdc4646,gran:0xe86e3c,dist:0xf0af3c,volador:0xe664af};
+          this.effects.fillStyle(0x18080c).fillRect(bx-1,by-1,bw+2,bh+2).fillStyle(colors[cat]??colors.normal).fillRect(bx,by,bw*Math.max(0,e.hp/e.maxHp),bh);
+        }
+        if(e.state==='windup'&&Math.floor(e.time*16)%2===0)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,e.y-38,4,12).fillRect(pos[0]-2,e.y-23,4,4);
+      }
     }
     const ogre=this.arena.ogre;
+    const status=!ogre.e.dead?(ogre.tele>0?'Preparació':!ogre.script&&ogre.history.length&&ogre.idle>0?'Recuperació':''):'';
+    this.bossStatus.setVisible(!!status&&ogre.e.y>=36);if(status){if(this.bossStatus.text!==status)this.bossStatus.setText(status);this.bossStatus.setColor(status==='Preparació'?'#e4c193':'#8fcfa8').setPosition(Math.max(45,Math.min(this.f.width-45,ogre.e.cx)),ogre.e.y-36)}
     if(!ogre.e.dead&&ogre.special.warning>0){
       for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
     }
