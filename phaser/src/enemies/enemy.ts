@@ -5,17 +5,17 @@ import {Player} from '../player/player';
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
-  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
-  constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=this.x;this.homeY=this.y;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
+  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
+  constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=spec.home?spec.home[0]-this.w/2:this.x;this.homeY=spec.home?spec.home[1]-this.h/2:this.y;this.ground=spec.ground??false;this.stepUp=spec.stepUp??true;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   get dead(){return this.state==='dead'}
   hurtbox(){return this.state==='bones'?{x:this.x-4,y:this.y+this.h-16,w:this.w+8,h:16}:this}
   hit(dmg:number,face:number,kb:number){
     if(this.dead)return false;
-    if(this.state==='bones'){this.hp=0;this.enter('dead',.8);return true}
+    if(this.state==='bones'){this.enter('dead',.8);return true}
     const value=dmg*this.vulnerability;
     if(this.spec.sheet==='skeleton'&&!this.revived&&this.hp-value<=0){this.revived=true;this.hp=1;this.enter('bones',3.5);this.vx=0;return true}
-    this.hp=Math.max(0,this.hp-value);this.flash=.12;
+    this.hp-=value;this.flash=.12;
     if(this.hp<=0){this.enter('dead',.8);this.vx=0;return true}
     if(!this.spec.boss&&!this.armor&&this.stunGuard<=0){this.stunGuard=.48;this.stun=.12;if(this.state==='windup'||this.state==='attack'&&!this.flying)this.enter('idle',0);this.vx=face*kb;this.vy=this.flying?0:-100}
     return true
