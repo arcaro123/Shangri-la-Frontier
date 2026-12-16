@@ -27,3 +27,8 @@ Referència validada anterior: Actions 49795306220, 14 tests; 8/8 contactes, 92/
 
 ## Seguiment visual
 Actions 49806937556: compilació correcta, 21 tests superats, 74 primitives ambientals comparades i firstDivergence={} durant els 600 ticks. Captures sincronitzades 90/180 revisades: les poses, HUD i avisos no són encara equivalents, i faltaven números d'impacte. S'han incorporat etiquetes de combat de 0,8 s amb desplaçament de 40 px/s, pool de 32, panell de preparació/recuperació del guardià i indicador de preparació dels enemics. Nova CI pendent. No es declara paritat gràfica ni rendiment suficient; F2 continua en curs. FPS totals del benchmark SwiftShader 38,85/24,44 (Pygame/Phaser).
+
+## Seguiment seqüencial
+- F2.1: tancada per a la sala comparativa, no per a tota la campanya.
+- F2.2: en curs. Punts d'agafada de les armes i cicles originals de cursa, frenada, gir, salt, aterratge i parpelleig incorporats. El mòdul independent player-motion.ts ha compilat localment amb TypeScript strict i ha superat sis assercions de Node. La integració i els tests de GitHub encara requereixen comprovació. No s'inicia F2.3 fins a revisar la compilació i les captures.
+- F2.3: fidelitat sonora pendent. F2.4: rendiment pendent. F2.5: validació final pendent. Les fases F3–F11 no han començat.
