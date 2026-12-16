@@ -23,6 +23,14 @@ export class Arena{
       const box=strikeBox(p,a);
       let landed=false;
       for(const e of this.enemies)if(!e.dead&&this.tiles.clear(p.cx,p.cy,e.cx,e.cy)&&contact(a,box,e.spec.id,e.hurtbox())){this.hit(e,damage,a.face,w.kb);landed=true}
+      // Native hit_targets also intercepts hostile bullets/arrows during a
+      // melee contact window. Waves are intentionally excluded.
+      for(const s of this.shots){
+        if(!s.active||!s.hostile||!['arrow','bullet'].includes(s.kind)||!overlap(box,{x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h}))continue;
+        if(w.tags.includes('parry')){s.hostile=false;s.vx*=-1.4;s.vy*=-1.4;s.dmg*=3;s.life=2}
+        else s.active=false;
+        this.impact(s.x,s.y);
+      }
       if(landed&&p.vy>0&&!p.ground)p.vy=Math.min(p.vy,40);
     }else if(!a.fired&&a.t>=w.startup){a.fired=true;if(w.ammo)p.ammo[w.id]--;this.shot(p.cx+a.face*26,p.cy-6,a.face*(w.speed??780),0,damage,w.kb,false)}
   }
