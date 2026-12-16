@@ -22,7 +22,7 @@ def jsonval(x):
     if x is None or isinstance(x,(str,int,float,bool)):return x
     return repr(x)
 def actor(e,name,art_height):
-    return dict(id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height,cool=getattr(e,"cool",0.),armor=getattr(e,"armor",False),vulnerability=getattr(e,"vuln_mult",1.),contact=getattr(e,"contact",0.),initialTime=getattr(e,"t",0.),patrolDir=getattr(e,"dirx",1),ground=e.on_ground,stepUp=getattr(e,"step_up",False),home=[getattr(e,"home",(e.cx,e.cy))[0]-ox,getattr(e,"home",(e.cx,e.cy))[1]-oy])
+    return dict(id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),category=getattr(e,'cat','normal'),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height,cool=getattr(e,"cool",0.),armor=getattr(e,"armor",False),vulnerability=getattr(e,"vuln_mult",1.),contact=getattr(e,"contact",0.),initialTime=getattr(e,"t",0.),patrolDir=getattr(e,"dirx",1),ground=e.on_ground,stepUp=getattr(e,"step_up",False),home=[getattr(e,"home",(e.cx,e.cy))[0]-ox,getattr(e,"home",(e.cx,e.cy))[1]-oy])
 actors=[]
 for e in g.enemies:
     name=PX.SPECIES[type(e).__name__];a=actor(e,name,e.h)
@@ -34,7 +34,20 @@ for e in g.enemies:
 # with the actors hidden for this one export only. The native benchmark
 # draws its full dynamic world each frame (explicit comparability gap).
 enemy_list=g.enemies;boss=g.boss;draw=p.draw;screen=g.screen
-original_apply=g.apply_lighting;original_glow=SPR.glow
+original_apply=g.apply_lighting;original_glow=SPR.glow;original_strip=SPR.strip
+# Preserve the original four torch cells separately; exclude only their
+# baked sprites from the backdrop, not their static environmental light.
+torch_cells=original_strip('torch.png',20)
+assert len(torch_cells)>=4
+th=torch_cells[0].get_height()
+torch_sheet=pygame.Surface((80,th),pygame.SRCALPHA)
+for i in range(4):torch_sheet.blit(torch_cells[i],(i*20,0))
+pygame.image.save(torch_sheet,str(out/'torch.png'))
+blank_torches=[pygame.Surface(c.get_size(),pygame.SRCALPHA) for c in torch_cells]
+def capture_strip(name,frame_w):
+    if name=='torch.png' and frame_w==20:return blank_torches
+    return original_strip(name,frame_w)
+torches=[dict(x=tx*TILE+6-ox,y=ty*TILE-oy,phase=tx%4) for tx,ty in g.room.torches if -40<tx*TILE+6-ox<660 and -50<ty*TILE-oy<380]
 # Export the original unmultiplied background and low-detail static
 # illumination separately. Suppress only the moving player's glow so
 # it can be drawn dynamically in the new renderer, never baked twice.
@@ -49,11 +62,11 @@ def capture_lighting(cam,theme):
         pygame.image.save(g._small_lightmap,str(out/"static-light.png"))
     finally:g.boss=None
 g.enemies=[];g.boss=None;p.draw=lambda *a,**kw:None
-g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.set_light_target(g.world)
+g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;SPR.set_light_target(g.world)
 try:g.draw_world(cam)
 finally:
     g.screen=screen;g.enemies=enemy_list;g.boss=boss;p.draw=draw
-    g.apply_lighting=original_apply;SPR.glow=original_glow
+    g.apply_lighting=original_apply;SPR.glow=original_glow;SPR.strip=original_strip
 # Original SPR.glow quantization and color math, exported as immutable
 # reusable masks. The low detail native field has scale 1/4.
 light=g._small_lightmap.get_size()
@@ -67,7 +80,7 @@ glow_mask("player-field",96,160*1.15*.25,min(1.,.55*1.8),(84,76,58))
 # Representative native weapon flash, separate from the authored sprites.
 glow_mask("impact-direct",80,40,.9,(225,225,240))
 glow_mask("impact-field",32,40*1.15*.25,1.,(225,225,240))
-art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png")}
+art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png","torch.png")}
 for name in sorted({"player",*(a["sheet"] for a in actors)}):
     for role in PX.INDEX[name]:
         source=SPR.ASSETS/"pixel"/f"{name}_{role}.png"
@@ -120,7 +133,7 @@ for name in ("combat","coves"):
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
     music[name]=rel
 audio=dict(events=audio_events,music=music,musicGain=SND.MUSIC_GAIN)
-fixture=dict(lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+fixture=dict(torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
