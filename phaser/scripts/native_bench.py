@@ -3,11 +3,13 @@ import asyncio, time, sys, json, math
 import pygame
 import platform
 from arena_reference import configure,tick,SCRIPT,REV
+from deepcells import full_enemy_animation as FA, enemy_animation_upgrade as AU
 from deepcells.vortex_routes import FramePacer
 async def main():
     g,cam=configure()
     contacts=0;gross_damage=0;trace=[]
     actors=list(g.enemies);initial=sum(e.hp for e in actors)
+    guardian=next(e for e in actors if e.boss)
     def watch_hit(e):
         original=e.hit
         def hit(*a,**kw):
@@ -41,6 +43,13 @@ async def main():
         if first_dash is None and g.player.stats["rolls"]>0:first_dash=i
         trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,shownHp=g.player.shown_hp,damageSource=getattr(g,'last_damage',None),enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage,actors=[dict(kind=type(e).__name__,x=e.x-cam[0],y=e.y-cam[1],vx=e.vx,vy=e.vy,state=str(getattr(e,'state','')),hp=e.hp) for e in actors]))
         g.draw();pygame.display.flip();c=time.perf_counter()
+        # Sample the original renderer's selector after drawing, not a
+        # reimplementation. Keep these diagnostics outside the measured draw.
+        if guardian.dead:trace[-1]['bossPose']=None
+        else:
+            role,index=FA.boss_pose(guardian,FA.BOSS_SHEETS[type(guardian).__name__])
+            trace[-1]['bossPose']=dict(sheet='ogre_'+role,index=index,face=guardian.face)
+            trace[-1]['bossVisual']=dict(time=guardian.t,tele=guardian.tele,swing=guardian.swing,actionAge=guardian.t-getattr(guardian,'_full_action_at',-100.),stateAge=guardian.t-AU.track(guardian)[1])
         frames.append(elapsed*1000);sim.append((b-a)*1000);draw.append((c-b)*1000);i+=1
         if i%15==0:platform.window.vortexNative.progress(i)
         if capture_tick and i==capture_tick:
