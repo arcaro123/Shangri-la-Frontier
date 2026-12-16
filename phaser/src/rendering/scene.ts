@@ -4,6 +4,7 @@ import {Arena} from '../world/arena';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
 import {playerPose,enemyPose,enemyFacing,Pose} from '../animations/poses';
+import {airParticles} from './ambient';
 import {ArenaLighting} from './lighting';
 import {ArenaAudio} from '../audio/mixer';
 const base=import.meta.env.BASE_URL+'fixture/';
@@ -16,9 +17,10 @@ export class CombatScene extends Phaser.Scene{
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
   private shadows:Phaser.GameObjects.Ellipse[]=[];
+  private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
-  preload(){this.load.image('arena',base+'arena.png');
+  preload(){this.load.image('arena',base+'arena.png');this.load.image('vignette',base+'vignette.png');
     this.load.spritesheet('torch',base+'torch.png',{frameWidth:20,frameHeight:this.f.torchHeight});
     for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field'])this.load.image(name,base+name+'.png');
     if(!this.bench)ArenaAudio.preload(this,this.f.audio);for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128});for(const [id,art] of Object.entries(this.f.weaponArt)){this.load.image('weapon_'+id,base+'weapon_'+id+'.png');if(art.drawn!==undefined)this.load.image('weapon_'+id+'_drawn',base+'weapon_'+id+'_drawn.png')}}
@@ -32,10 +34,14 @@ export class CombatScene extends Phaser.Scene{
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
     this.bossStatus=this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'10px',color:'#e4c193',backgroundColor:'#131820',padding:{x:8,y:4}}).setOrigin(.5,0).setVisible(false);
+    this.air=this.add.graphics().setDepth(5);
     this.lighting=new ArenaLighting(this,this.f);
+    this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
+    this.add.image(0,0,'vignette').setOrigin(0).setDepth(8);
+    this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}});
+    this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}}).setDepth(10);
     const map:Record<string,Action>={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{this.audio.unlock();if(ev.code==='KeyR'){location.reload();return}
       if(!this.bench&&!this.arena.p.attack){if(ev.code==='Digit1')this.arena.p.kit[0]='espasa';if(ev.code==='Digit2')this.arena.p.kit[0]='llanca';if(ev.code==='Digit3')this.arena.p.kit[0]='arc'}
@@ -123,6 +129,13 @@ export class CombatScene extends Phaser.Scene{
     }
     for(const s of this.arena.sparks)if(s.active)this.effects.fillStyle(0xe9b276,Math.min(1,s.life/.15)).fillRect(s.x,s.y,2,2);
     if(p.invuln>0)this.effects.lineStyle(1,0xe0c27c).strokeEllipse(p.cx,p.y+p.h,30,6);
+    this.air.clear();
+    for(const a of airParticles(this.f,this.f.initialTime+this.arena.ticks/60)){
+      if(a.shape==='dot')this.air.fillStyle(a.color).fillRect(a.x,a.y,a.size,a.size);
+      else {this.air.lineStyle(1,a.color);if(a.shape==='snow')this.air.lineBetween(a.x,a.y,a.x+1,a.y+2);
+      else if(a.shape==='ember')this.air.lineBetween(a.x,a.y,a.x,a.y-2);
+      else this.air.lineBetween(a.x-2,a.y,a.x+2,a.y).lineBetween(a.x,a.y-2,a.x,a.y+2)}
+    }
     this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1);
     this.audio.update(Math.min(.25,this.frameDt/1000),!this.arena.ogre.e.dead,this.arena.cues.splice(0));
     const hudText='VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici';
