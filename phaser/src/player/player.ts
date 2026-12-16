@@ -15,7 +15,7 @@ export class Player implements Body{
     const oldVisual=this.visual.before(this,dt);
     this.time+=dt;
     for(const k of ['invuln','stun','rollCd','coyote','jumpBuffer','dashBuffer','attackBuffer','comboT','lunge'] as const)this[k]=Math.max(0,this[k]-dt);
-    if(this.hp<=0)return;
+    if(this.hp<=0){this.visual.ageGhosts(dt);return}
     const f=this.fixture,c=f.classInfo,h=inp.held,p=inp.pressed,dir=Number(h.has('right'))-Number(h.has('left'));
     if(this.ground){this.coyote=.11;this.airJump=1;this.airRoll=true}
     if(p.has('jump'))this.jumpBuffer=.15;
@@ -23,7 +23,7 @@ export class Player implements Body{
     if(this.dashBuffer>0&&this.rollCd<=0&&this.roll<=0&&this.stun<=0&&(this.ground||this.airRoll)){
       this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.lunge=0;this.jumpBuffer=0;this.roll=.34;this.rollCd=.55*(c.roll_cd??1);this.face=dir||this.face;this.invuln=Math.max(this.invuln,.36);if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}this.rolls++;
     }
-    if(this.roll>0){this.roll=Math.max(0,this.roll-dt);this.vx=this.face*(this.ground?330:360);this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3))}
+    if(this.roll>0){this.roll=Math.max(0,this.roll-dt);this.vx=this.face*(this.ground?330:360);this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3));this.visual.recordRoll(this.cx,this.y+this.h,this.face,this.roll)}
     else{
       const speed=250*c.speed*(this.attack&&this.ground?this.attack.weapon.move:1);
       if(this.stun<=0){this.vx=approach(this.vx,dir*speed,(this.ground?(dir?3800:4400):2600)*dt);if(dir&&!this.attack)this.face=dir}
@@ -48,5 +48,6 @@ export class Player implements Body{
     const vyBefore=this.vy;
     tiles.move(this,dt,h.has('down'));
     this.visual.after(this,oldVisual,dt,vyBefore);
+    this.visual.ageGhosts(dt);
   }
 }
