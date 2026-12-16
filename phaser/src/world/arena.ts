@@ -6,15 +6,18 @@ import {Attack,contact,strikeBox,activeContact,attackDamage} from '../combat/att
 import {OgreController} from '../bosses/ogre';
 import type {Box} from '../core/types';
 export interface Shot{x:number;y:number;vx:number;vy:number;dmg:number;kb:number;life:number;hostile:boolean;active:boolean;w:number;h:number;kind:string}
+export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export class Arena{
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];readonly ogre:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:{box:()=>Box;life:number;dmg:number}[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
+  readonly labels:CombatLabel[]=[];
   readonly shots:Shot[]=Array.from({length:64},()=>({x:0,y:0,vx:0,vy:0,dmg:0,kb:0,life:0,hostile:false,active:false,w:16,h:8,kind:'arrow'}));
   readonly sparks:Spark[]=Array.from({length:128},()=>({x:0,y:0,vx:0,vy:0,life:0,active:false}));
   constructor(readonly f:Fixture){this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player);this.enemies=f.actors.map(x=>new Enemy(x));const boss=this.enemies.find(e=>e.spec.boss);if(!boss)throw Error('Missing native arena guardian');this.ogre=new OgreController(boss,f,{hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
   shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean,w=16,h=8,life=1.2,kind='arrow'){const s=this.shots.find(x=>!x.active);if(!s)return;Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,life,active:true,w,h,kind});if(!hostile)this.shotsFired++}
   impact(x:number,y:number){if(this.lights.length<8)this.lights.push({x,y,life:.18});for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
-  hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){if(e.hp<before){this.contacts++;this.damageDealt+=before-e.hp;}this.cues.push(e.dead?'die':e.armor?'hit_armor':'hit');this.impact(e.cx,e.cy)}}
+  label(x:number,y:number,text:string,color:string){if(this.labels.length>=32)this.labels.shift();this.labels.push({x,y,text,color,life:.8})}
+  hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){if(e.hp<before){this.contacts++;this.damageDealt+=before-e.hp;const amount=dmg*e.vulnerability;this.label(e.cx,e.y-4,String(Math.trunc(amount)),amount>=20?'#ffeca0':'#ffffff');}this.cues.push(e.dead?'die':e.armor?'hit_armor':'hit');this.impact(e.cx,e.cy)}}
   attack(a:Attack,prev:number){
     const p=this.p,w=a.weapon,damage=attackDamage(a,this.f.classInfo.dmg,this.f.classInfo.combo);
     if(prev<w.startup&&a.t>=w.startup)this.cues.push(w.kind==='ranged'?'shoot':w.style==='thrust'?'thrust':'slash');
@@ -55,7 +58,8 @@ export class Arena{
       }}
     for(let i=this.hazards.length-1;i>=0;i--){const h=this.hazards[i];h.life-=dt;if(h.life<=0){this.hazards.splice(i,1);continue}const box=h.box();if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2)}
     for(const e of this.enemies){if(e.dead||e.stun>0)continue;const dmg=e.spec.boss&&e.state==='charge'?e.spec.dmg:e.flying&&e.state==='attack'?(e.spec.contact??0):0;if(dmg&&overlap(e.hurtbox(),this.p.hurtbox())&&this.tiles.clear(e.cx,e.cy,this.p.cx,this.p.cy))this.p.damage(dmg,e.cx)}
-    if(this.p.hp<hp)this.cues.push(this.p.hp<=0?'die':'hurt');
+    if(this.p.hp<hp){this.cues.push(this.p.hp<=0?'die':'hurt');this.label(this.p.cx,this.p.y-6,'-'+Math.trunc((hp-this.p.hp)*this.f.unit),'#ff5a5a')}
+    for(let i=this.labels.length-1;i>=0;i--){const label=this.labels[i];label.life-=dt;label.y-=40*dt;if(label.life<=0)this.labels.splice(i,1)}
     for(let i=this.lights.length-1;i>=0;i--){this.lights[i].life-=dt;if(this.lights[i].life<=0)this.lights.splice(i,1)}
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
   }
