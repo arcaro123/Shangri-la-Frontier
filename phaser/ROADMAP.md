@@ -24,3 +24,6 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 4. [ ] Tancar F2 només amb evidències de benefici suficient i comparabilitat. Després començar F3.
 
 Referència validada anterior: Actions 49795306220, 14 tests; 8/8 contactes, 92/92 dany, 68,8/68,8 vida final. FPS estables (després del primer segon de simulació) 39,51/29,74; PSS final 747,64/387,56 MiB (Pygame/Phaser). SwiftShader per programari; no prova de GPU física. F2 NOT_APPROVED.
+
+## Seguiment visual
+Actions 49806937556: compilació correcta, 21 tests superats, 74 primitives ambientals comparades i firstDivergence={} durant els 600 ticks. Captures sincronitzades 90/180 revisades: les poses, HUD i avisos no són encara equivalents, i faltaven números d'impacte. S'han incorporat etiquetes de combat de 0,8 s amb desplaçament de 40 px/s, pool de 32, panell de preparació/recuperació del guardià i indicador de preparació dels enemics. Nova CI pendent. No es declara paritat gràfica ni rendiment suficient; F2 continua en curs. FPS totals del benchmark SwiftShader 38,85/24,44 (Pygame/Phaser).
