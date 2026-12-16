@@ -36,3 +36,20 @@ describe('Native guardian pose selector',()=>{
    expect([pose.sheet,pose.index]).toEqual(['ogre_'+role,index]);
  });
 });
+
+describe('Native guardian exact cell boundaries from run 49830491289',()=>{
+ const samples=[
+  {state:'land_attack',time:2.897645703590488,entered:2.7476457035904884,age:.15,index:9,sheet:'ogre_special'},
+  {state:'land_attack',time:3.0476457035904874,entered:2.7476457035904884,age:.3,index:10,sheet:'ogre_special'},
+  {state:'land_attack',time:3.197645703590487,entered:2.7476457035904884,age:.44999999999999996,index:11,sheet:'ogre_special'},
+  {state:'charge',time:5.714312370257145,entered:4.914312370257148,age:.8000000000000008,index:12,sheet:'ogre_attack'},
+ ] as const;
+ for(const [i,s] of samples.entries())it('replays observed mismatch '+i,()=>{
+  const a=new Arena(f),o=a.ogre,e=o.e;
+  e.time=s.entered;e.enter(s.state,0);e.time=s.time;e.age=s.age;
+  o.time=s.time-(e.spec.initialTime??0);
+  o.tele=0;o.swing=0;o.action=s.state==='charge'?'charge':'slam';
+  const p=enemyPose(f,e,o);
+  expect([p.sheet,p.index]).toEqual([s.sheet,s.index]);
+ });
+});
