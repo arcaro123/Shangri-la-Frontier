@@ -7,13 +7,15 @@ import {playerPose,enemyPose,Pose} from '../animations/poses';
 const base=import.meta.env.BASE_URL+'fixture/';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
-  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   constructor(readonly f:Fixture){super('combat')}
-  preload(){this.load.image('arena',base+'arena.png');for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128})}
+  preload(){this.load.image('arena',base+'arena.png');for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128});for(const [id,art] of Object.entries(this.f.weaponArt)){this.load.image('weapon_'+id,base+'weapon_'+id+'.png');if(art.drawn!==undefined)this.load.image('weapon_'+id+'_drawn',base+'weapon_'+id+'_drawn.png')}}
   create(){
     this.arena=new Arena(this.f);
+    this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
     this.add.image(0,0,'arena').setOrigin(0);
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
+    this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
     this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}});
     const map:Record<string,Action>={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
@@ -29,7 +31,7 @@ export class CombatScene extends Phaser.Scene{
       if(this.bench&&this.arena.ticks>=this.f.script.length){
         this.finished=true;
         const p=this.arena.p;
-        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false};
+        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
@@ -49,7 +51,18 @@ export class CombatScene extends Phaser.Scene{
     const alpha=this.clock.advance(this.frameDt,()=>{if(!this.bench||this.arena.ticks<this.f.script.length)this.arena.step(DT,this.inputForTick())});
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
-    this.drawActor(this.sprites[0],playerPose(this.f,p),...xy(p),p.face);
+    const pose=playerPose(this.f,p),pos=xy(p);
+    this.drawActor(this.sprites[0],pose,...pos,p.face);
+    // Original weapon texture and measured native grip. The attachment is
+    // approximate for generic poses; authored sword frames contain the blade.
+    const id=p.attack?.weapon.id??p.kit[p.lastSlot],art=this.f.weaponArt[id];
+    const embedded=pose.sheet==='player_atac_espasa'||(pose.sheet==='player_atac_llanca'&&pose.index===7);
+    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&!embedded);
+    if(this.weapon.visible){
+      const drawn=art.drawn!==undefined&&p.attack!==null&&p.attack.t<p.attack.weapon.startup+.03;
+      this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
+        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245).setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
+    }
     this.effects.clear();
     for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e),...pos,e.face,!e.dead||e.age<.8);
       if(e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;

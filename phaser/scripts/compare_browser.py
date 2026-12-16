@@ -1,6 +1,6 @@
 """Same Chromium process, resolution, script and isolated contexts.
 Record observations; do not automatically approve a non-parity prototype."""
-import functools,json,threading,statistics,sys
+import functools,json,threading,statistics,sys,psutil,time
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
@@ -13,13 +13,26 @@ def serve(root):
     servers.append(s);threading.Thread(target=s.serve_forever,daemon=True).start()
     return f"http://127.0.0.1:{s.server_port}/"
 native=serve("game/build/web");phaser=serve("phaser/dist")
-result={"gate":"NOT_APPROVED","reasons":["Prototype AI, collision and dynamic rendering do not yet have semantic/visual parity","JS heap alone is not total WASM/GPU memory; physical input latency not measured"],"runs":{}}
+result={"gate":"NOT_APPROVED","reasons":["Prototype AI, collision and dynamic rendering do not yet have semantic/visual parity","Process PSS and JS heap measured; dedicated GPU VRAM and physical input-to-photon latency not measured"],"runs":{}}
 try:
     with sync_playwright() as pw:
-        browser=pw.chromium.launch(headless=True,args=["--autoplay-policy=no-user-gesture-required","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        launch_args=["--autoplay-policy=no-user-gesture-required","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]
         for name,url,ready,tick,report in [
             ("pygame",native,"window.vortexNative && window.vortexNative.isReady","window.vortexNative.tick","window.vortexNative.result"),
             ("phaser",phaser+"?bench=1","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report")]:
+            before={p.pid for p in psutil.Process().children(recursive=True)}
+            browser=pw.chromium.launch(headless=True,args=launch_args)
+            def process_memory():
+                # Linux PSS includes proportional shared pages and is more
+                # meaningful than JS heap alone. Entire newly launched
+                # Chromium process tree, not GPU VRAM or platform hardware.
+                total=0;rss=0;count=0
+                for p in psutil.Process().children(recursive=True):
+                    if p.pid in before:continue
+                    try:
+                        mem=p.memory_full_info();total+=getattr(mem,"pss",0);rss+=mem.rss;count+=1
+                    except (psutil.NoSuchProcess,psutil.AccessDenied):pass
+                return dict(pssMiB=round(total/1048576,2),rssMiB=round(rss/1048576,2),processes=count)
             context=browser.new_context(viewport={"width":1280,"height":800},device_scale_factor=1)
             page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             cdp=context.new_cdp_session(page)
@@ -29,10 +42,15 @@ try:
             if name=="pygame":page.locator("body").click(position={"x":12,"y":12})
             try:
                 page.wait_for_function(ready,timeout=180000)
+                memory=[process_memory()]
                 page.wait_for_function(f"()=>({tick})>=90",timeout=120000)
                 page.locator("canvas").first.screenshot(path=str(out/(name+"-combat.png")))
+                for at in (300,540):
+                    page.wait_for_function(f"()=>({tick})>={at}",timeout=120000)
+                    memory.append(process_memory())
                 page.wait_for_function(report,timeout=180000)
-                r=page.evaluate(report);r["js_heap"]=cdp.send("Runtime.getHeapUsage");r["errors"]=errors
+                r=page.evaluate(report);r["js_heap"]=cdp.send("Runtime.getHeapUsage");r["process_memory"]=memory;r["errors"]=errors
+                r["canvas_pixels"]=page.locator("canvas").first.evaluate("(c)=>[c.width,c.height]")
                 assert r["ticks"]==600,r
                 result["runs"][name]=r
                 print(name,json.dumps(r),flush=True)
@@ -40,9 +58,11 @@ try:
             except Exception:
                 page.screenshot(path=str(out/(name+"-failure.png")))
                 raise
-            finally:context.close()
-        browser.close()
+            finally:
+                context.close();browser.close()
     if any(r["contacts"]==0 for r in result["runs"].values()):result["reasons"].append("No contact in one of the runs")
+    if any(r["liveTicks"]<540 for r in result["runs"].values()):result["reasons"].append("Insufficient live combat ticks (player defeated before 90% of the scenario)")
+    if any(r["canvas_pixels"]!=[960,540] for r in result["runs"].values()):result["reasons"].append("Different render dimensions")
     # Explicitly no automatic go-ahead even if FPS is numerically higher.
 finally:
     (out/"comparison.json").write_text(json.dumps(result,indent=2))

@@ -6,7 +6,7 @@ import {Attack,contact,strikeBox} from '../combat/attack';
 export interface Shot{x:number;y:number;vx:number;vy:number;dmg:number;kb:number;life:number;hostile:boolean;active:boolean}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export class Arena{
-  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;
+  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
   readonly shots:Shot[]=Array.from({length:64},()=>({x:0,y:0,vx:0,vy:0,dmg:0,kb:0,life:0,hostile:false,active:false}));
   readonly sparks:Spark[]=Array.from({length:128},()=>({x:0,y:0,vx:0,vy:0,life:0,active:false}));
   constructor(readonly f:Fixture){this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player);this.enemies=f.actors.map(x=>new Enemy(x))}
@@ -22,7 +22,13 @@ export class Arena{
     }else if(!a.fired&&a.t>=w.startup){a.fired=true;if(w.ammo)p.ammo[w.id]--;this.shot(p.cx+a.face*26,p.cy-6,a.face*(w.speed??780),0,damage,w.kb,false)}
   }
   step(dt:number,inp:Input){
+    const tick=this.ticks;
+    if(this.p.hp>0)this.liveTicks++;
+    if(this.firstAttackInput===null&&inp.held.has('attack'))this.firstAttackInput=tick;
     this.ticks++;this.p.step(dt,inp,this.tiles,(a,t)=>this.attack(a,t));
+    if(this.firstAttackTick===null&&this.p.attacks>0)this.firstAttackTick=tick;
+    if(this.firstJumpTick===null&&this.p.jumps>0)this.firstJumpTick=tick;
+    if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
     for(const e of this.enemies)e.step(dt,this.p,this.f,this.tiles,enemy=>this.shot(enemy.cx,enemy.cy,enemy.face*560,0,enemy.spec.dmg,0,true),this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2);
     for(const s of this.shots){if(!s.active)continue;s.life-=dt;if(s.life<=0){s.active=false;continue}const count=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*dt/8));
       for(let i=0;i<count&&s.active;i++){s.x+=s.vx*dt/count;s.y+=s.vy*dt/count;if(this.tiles.solid(s.x,s.y)){s.active=false;break}

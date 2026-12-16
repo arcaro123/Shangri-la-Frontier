@@ -5,7 +5,7 @@ export class Player implements Body{
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;
   hp:number;maxHp:number;face=1;invuln=0;stun=0;roll=0;rollCd=0;airRoll=true;airJump=1;coyote=.11;jumpBuffer=0;dashBuffer=0;attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
   attack:Attack|null=null;time=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;kit:[string,string];ammo:Record<string,number>={};
-  constructor(readonly fixture:Fixture,p:ActorSpec){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=p.hp;this.maxHp=p.maxHp;this.kit=[...fixture.kit]}
+  constructor(readonly fixture:Fixture,p:ActorSpec){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=p.hp;this.maxHp=p.maxHp;this.face=p.face;this.kit=[...fixture.kit]}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   damage(n:number,from:number){if(this.invuln>0||this.roll>0||this.hp<=0)return false;this.hp=Math.max(0,this.hp-n*this.fixture.unit);this.invuln=.9;this.stun=.16;this.attack=null;this.lunge=0;this.vx=this.cx>=from?300:-300;this.vy=-260;return true}
   step(dt:number,inp:Input,tiles:Tiles,fire:(a:Attack,previous:number)=>void){
@@ -31,7 +31,7 @@ export class Player implements Body{
       }
       if(this.vy<-260&&!h.has('jump'))this.vy=-260;
     }
-    for(const id of this.kit){const w=f.weapons[id];if(w.ammo)this.ammo[id]=Math.min(w.ammo[0],(this.ammo[id]??w.ammo[0])+dt/w.ammo[1])}
+    for(const id of new Set(this.kit)){const w=f.weapons[id];if(w.ammo)this.ammo[id]=Math.min(w.ammo[0],(this.ammo[id]??w.ammo[0])+dt/w.ammo[1])}
     if(p.has('attack')||p.has('attack2')){this.attackBuffer=.28;this.bufferSlot=p.has('attack')?0:1}
     if(!this.attack&&this.stun<=0&&this.roll<=0){
       const slot=this.attackBuffer>0?this.bufferSlot:h.has('attack')?0:h.has('attack2')?1:-1;

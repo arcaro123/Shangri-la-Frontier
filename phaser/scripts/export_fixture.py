@@ -9,7 +9,7 @@ from arena_reference import configure,REV,SEED,SCRIPT
 from deepcells import sprites as SPR,pixel_enemies as PX,player_attack_art as PA,full_enemy_animation as FA
 from deepcells.settings import TILE,GRAVITY,MAX_FALL
 from deepcells.entities import UNIT
-from deepcells.weapons import WEAPONS
+from deepcells.weapons import WEAPONS,ART
 from deepcells.classes import CLASSES,CLASS_BY_ID
 from deepcells.levels import LEVELS,NEXT
 old=pygame.display.set_mode
@@ -50,8 +50,17 @@ for name in sorted({PA.clip_name(w) for w in ("espasa","llanca","arc") if PA.cli
     dst=out/source.name;shutil.copyfile(source,dst);art[source.stem]=pygame.image.load(str(dst)).get_width()//128;hashes[source.name]=hashlib.sha256(dst.read_bytes()).hexdigest()
 # Fail if mandatory authored clips are absent. No substitute art.
 for name in ["player_idle","player_run","player_jump","player_roll","player_atac_espasa","player_atac_llanca",*(a["sheet"]+"_attack" for a in actors)]:assert name in art,name
-weapons={}
+weapons={};weapon_art={}
 for wid in ("espasa","llanca","arc"):
+    # Export the actual weapon cell and native grip, including the drawn bow.
+    path=out/("weapon_"+wid+".png")
+    pygame.image.save(SPR.weapon_cell(wid),str(path))
+    hashes[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
+    weapon_art[wid]=jsonval(ART[wid])
+    if ART[wid].get("drawn") is not None:
+        path=out/("weapon_"+wid+"_drawn.png")
+        pygame.image.save(SPR.strip("weapons.png",64)[ART[wid]["drawn"]],str(path))
+        hashes[path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
     # Native effective startup/active/recovery, including all installed
     # balancing patches, with a clean class and no permanent upgrades.
     p.weapons=[wid,"arc"];p.atk=None;p.combo_t=0.;p.start_attack(0,g.inp,g)
@@ -60,14 +69,21 @@ for wid in ("espasa","llanca","arc"):
 p.weapons=["espasa","arc"];p.atk=None
 grid=["".join(g.room.tile(x+ox//TILE,y+oy//TILE) for x in range(20)) for y in range(12)]
 c=CLASS_BY_ID["espadatxi"]
-fixture=dict(revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,script=SCRIPT)
+fixture=dict(revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
     data=path.read_bytes();tree=ast.parse(data);inventory[path.name]={"sha256":hashlib.sha256(data).hexdigest(),"lines":len(data.splitlines()),"symbols":[n.name for n in tree.body if isinstance(n,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef))]}
-audit={"revision":REV,"modules":inventory,"weapons":jsonval(WEAPONS),"classes":jsonval(CLASSES),"levels":jsonval(LEVELS),"routes":jsonval(NEXT),"sprite_hashes":hashes,"all_asset_count":sum(p.is_file() for p in (root/"assets").rglob("*"))}
-(out/"audit.json").write_text(json.dumps(audit,ensure_ascii=False,indent=2))
+asset_inventory={}
+for path in sorted((root/"assets").rglob("*")):
+    if path.is_file():
+        asset_inventory[str(path.relative_to(root/"assets"))]={"size":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()}
+audit={"revision":REV,"modules":inventory,"weapons":jsonval(WEAPONS),"classes":jsonval(CLASSES),"levels":jsonval(LEVELS),"routes":jsonval(NEXT),"sprite_hashes":hashes,"all_asset_count":len(asset_inventory),"assets":asset_inventory}
+audit_dir=out.parent.parent.parent/"phaser-audit"
+audit_dir.mkdir(exist_ok=True)
+(audit_dir/"audit.json").write_text(json.dumps(audit,ensure_ascii=False,indent=2))
+(audit_dir/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 # Native actual initial frame, separate from the static exported terrain.
-g.draw();pygame.image.save(g.screen,str(out/"native-initial.png"))
+g.draw();pygame.image.save(g.screen,str(audit_dir/"native-initial.png"))
 print("Audited",len(inventory),"patched modules;",len(WEAPONS),"weapons;",len(CLASSES),"classes;",len(LEVELS),"biomes;",len(art),"original sheets")
 pygame.quit()

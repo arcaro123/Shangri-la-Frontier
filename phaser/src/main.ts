@@ -12,7 +12,7 @@ async function start(){
     if(!f.actors.length||!f.art.player_idle)throw Error('Fixture incomplet');
     const probe=document.createElement('canvas');
     if(!probe.getContext('webgl')&&!probe.getContext('experimental-webgl'))throw Error('WebGL no disponible');
-    new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:f.width,height:f.height,pixelArt:true,roundPixels:true,backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f)],banner:false});
+    new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*1.5),height:Math.round(f.height*1.5),pixelArt:true,roundPixels:true,backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f)],banner:false});
   }catch(e){message.textContent='No s’ha pogut obrir el prototip: '+String(e)}
 }
 void start();

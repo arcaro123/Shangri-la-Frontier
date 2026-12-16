@@ -62,6 +62,14 @@ def configure():
     g.amb=[];g.amb_active=None;room.portal=None;room.lifts=[];room.active_doors=set()
     g.mode="play";g.fade=0.;g.room_title_t=0.;g.iris=None
     boss.awake=True;g.start_boss(boss);g.boss_title=("",0);g.shake=0
+    # Identical logical viewport boundaries for both benchmark engines.
+    # This is a local training fixture only, not a change to generated
+    # levels. The original tile method remains authoritative inside it.
+    native_tile=room.tile
+    def bounded_tile(tx,ty):
+        if not (ox//TILE<=tx<ox//TILE+20 and oy//TILE<=ty<oy//TILE+12):return "#"
+        return native_tile(tx,ty)
+    room.tile=bounded_tile
     g.cam=[ox,oy];g.update_camera=lambda *a,**kw:None
     g._perf_level=2;g._web_low_detail=True
     # Preserve the exact input class, changing only the source of held/edge
