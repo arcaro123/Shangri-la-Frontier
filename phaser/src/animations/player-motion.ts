@@ -4,7 +4,16 @@ export interface VisualPlayer {
 }
 export interface MotionSnapshot {x:number;ground:boolean;vx:number;face:number;running:boolean}
 export type MotionFrame={role:'run'|'idle'|'jump'|'hurt';index:number};
+export type RollGhost={x:number;y:number;face:number;index:number;life:number};
+export const ROLL_GHOST_LIFE=.22;
+export const rollGhostAlpha=(life:number)=>Math.floor(125*Math.max(0,Math.min(1,life/ROLL_GHOST_LIFE)))/255;
 export class PlayerVisualMotion {
+ readonly ghosts:RollGhost[]=[];
+ recordRoll(x:number,y:number,face:number,remaining:number){
+  this.ghosts.push({x,y,face,index:Math.min(12,Math.max(0,Math.floor((1-remaining/.34)*13))),life:ROLL_GHOST_LIFE});
+  if(this.ghosts.length>16)this.ghosts.shift();
+ }
+ ageGhosts(dt:number){for(let i=this.ghosts.length-1;i>=0;i--){this.ghosts[i].life-=dt;if(this.ghosts[i].life<=0)this.ghosts.splice(i,1)}}
  jump=0;land=0;landDuration=.18;hurt=0;stride:number|null=null;wallIdle=false;transition=0;mode:'turn'|'stop'|null=null;
  private running(p:VisualPlayer){return p.ground&&Math.abs(p.vx)>30&&p.hp>0&&!p.attack&&p.roll<=0&&p.stun<=0&&this.hurt<=0}
  before(p:VisualPlayer,dt:number):MotionSnapshot {
