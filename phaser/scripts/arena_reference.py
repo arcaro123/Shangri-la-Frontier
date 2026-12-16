@@ -62,6 +62,29 @@ def configure():
     g.amb=[];g.amb_active=None;room.portal=None;room.lifts=[];room.active_doors=set()
     g.mode="play";g.fade=0.;g.room_title_t=0.;g.iris=None
     boss.awake=True;g.start_boss(boss);g.boss_title=("",0);g.shake=0
+    # Benchmark only: keep native weighted selection, history and gates,
+    # but isolate the random draw from particles and other unrelated RNG.
+    # This stream matches OgreController.pick; it is not a replay of
+    # attack outcomes and does not force patterns or contacts.
+    original_pick=boss.pick
+    choice_seed=SEED & 0xffffffff
+    def synchronized_pick():
+        nonlocal choice_seed
+        original_choices=random.choices
+        def shared_choices(population,weights=None,*,cum_weights=None,k=1):
+            nonlocal choice_seed
+            if weights is None or cum_weights is not None or k!=1:
+                return original_choices(population,weights,cum_weights=cum_weights,k=k)
+            choice_seed=(1664525*choice_seed+1013904223)&0xffffffff
+            r=choice_seed/4294967296*sum(weights)
+            i=0
+            while i<len(population)-1 and r>=weights[i]:
+                r-=weights[i];i+=1
+            return [population[i]]
+        random.choices=shared_choices
+        try:return original_pick()
+        finally:random.choices=original_choices
+    boss.pick=synchronized_pick
     # Identical logical viewport boundaries for both benchmark engines.
     # This is a local training fixture only, not a change to generated
     # levels. The original tile method remains authoritative inside it.
