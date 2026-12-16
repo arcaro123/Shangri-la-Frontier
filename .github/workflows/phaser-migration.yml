@@ -111,6 +111,7 @@ jobs:
             phaser/phaser-audit/fixture.json
             phaser/phaser-audit/native-initial.png
             phaser/phaser-audit/ambient-traces.json
+            phaser/phaser-audit/audio-traces.json
             phaser/phaser-audit/native-traces.json
             phaser/phaser-audit/ogre-traces.json
             phaser/phaser-audit/patched-python-source.zip
@@ -128,6 +129,12 @@ jobs:
         with:
           name: phaser-preview-static
           path: phaser/dist
+      - name: Prepara la prova local de GPU
+        run: python phaser/scripts/pack_benchmark.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VORTEX-F2
+          path: phaser-results/VORTEX-F2.html
       - name: Compila el benchmark Pygame aïllat
         run: |
           cp phaser/scripts/arena_reference.py game/arena_reference.py
@@ -142,9 +149,13 @@ jobs:
         run: |
           python -m pip install playwright psutil
           python -m playwright install --with-deps chromium
+          python phaser/scripts/check_audio.py
           python phaser/scripts/compare_browser.py
+          python phaser/scripts/check_benchmark.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: phaser-combat-comparison
-          path: phaser-results
+          path: |
+            phaser-results/*.json
+            phaser-results/*.png
