@@ -80,6 +80,11 @@ try:
             if delta>tolerance and field not in first:
                 first[field]={"tick":n["tick"],"pygame":nv,"phaser":wv,"delta":delta}
     result["firstDivergence"]=first
+    # Capture the nearby actor states to locate the source of the first missed contact.
+    if "hp" in first:
+        t=first["hp"]["tick"]
+        result["firstDamageContext"]={"pygame":native_trace[max(0,t-6):t+3],"phaser":web_trace[max(0,t-6):t+3]}
+        print("firstDamageContext",json.dumps(result["firstDamageContext"]),flush=True)
     if first:result["reasons"].append("Tick-level state differences remain; inspect firstDivergence")
     print("firstDivergence",json.dumps(first),flush=True)
     # Rendering optimizations must not change any simulation state.
