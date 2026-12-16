@@ -35,6 +35,12 @@ for e in g.enemies:
 # draws its full dynamic world each frame (explicit comparability gap).
 enemy_list=g.enemies;boss=g.boss;draw=p.draw;screen=g.screen
 original_apply=g.apply_lighting;original_glow=SPR.glow;original_strip=SPR.strip
+from deepcells import biome_living
+original_air=biome_living.air
+theme=g.room.theme_at(int((ox+320)//TILE),int((oy+180)//TILE))
+style=biome_living.STYLE.get(theme)
+ambient=dict(theme=theme,kind=style[2],color=list(style[3])) if style else None
+pygame.image.save(pygame.transform.smoothscale(SPR.load('vignette.png'),(640,360)),str(out/'vignette.png'))
 # Preserve the original four torch cells separately; exclude only their
 # baked sprites from the backdrop, not their static environmental light.
 torch_cells=original_strip('torch.png',20)
@@ -62,11 +68,11 @@ def capture_lighting(cam,theme):
         pygame.image.save(g._small_lightmap,str(out/"static-light.png"))
     finally:g.boss=None
 g.enemies=[];g.boss=None;p.draw=lambda *a,**kw:None
-g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;SPR.set_light_target(g.world)
+g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;biome_living.air=lambda *args:None;SPR.set_light_target(g.world)
 try:g.draw_world(cam)
 finally:
     g.screen=screen;g.enemies=enemy_list;g.boss=boss;p.draw=draw
-    g.apply_lighting=original_apply;SPR.glow=original_glow;SPR.strip=original_strip
+    g.apply_lighting=original_apply;SPR.glow=original_glow;SPR.strip=original_strip;biome_living.air=original_air
 # Original SPR.glow quantization and color math, exported as immutable
 # reusable masks. The low detail native field has scale 1/4.
 light=g._small_lightmap.get_size()
@@ -80,7 +86,7 @@ glow_mask("player-field",96,160*1.15*.25,min(1.,.55*1.8),(84,76,58))
 # Representative native weapon flash, separate from the authored sprites.
 glow_mask("impact-direct",80,40,.9,(225,225,240))
 glow_mask("impact-field",32,40*1.15*.25,1.,(225,225,240))
-art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png","torch.png")}
+art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png","torch.png","vignette.png")}
 for name in sorted({"player",*(a["sheet"] for a in actors)}):
     for role in PX.INDEX[name]:
         source=SPR.ASSETS/"pixel"/f"{name}_{role}.png"
@@ -133,7 +139,7 @@ for name in ("combat","coves"):
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
     music[name]=rel
 audio=dict(events=audio_events,music=music,musicGain=SND.MUSIC_GAIN)
-fixture=dict(torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+fixture=dict(ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
