@@ -42,11 +42,14 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
       return pose(f,n,'special',i,h)
     }
     if(tele>0)return pose(f,n,'attack',idx(cut,1-tele/Math.max(tele,boss.tell,boss.special.warning>0?1.10:0)),h);
+    const hurtUntil=e.hurtUntil;
+    const absoluteTime=boss.time+(e.spec.initialTime??0);
+    if(hurtUntil>absoluteTime&&boss.swing<=0&&!['charge','leap','land_attack'].includes(e.state))return pose(f,n,'hurt',idx(c.hurt,1-(hurtUntil-absoluteTime)/.28),h);
     if(e.state==='dizzy')return pose(f,n,'hurt',Math.min(c.hurt-1,Math.floor(e.age*14)),h);
     if(e.state==='charge')return pose(f,n,'attack',cut+idx(c.attack-cut,(e.age/.8)%1),h);
-    if(boss.swing>0||e.state==='attack'&&e.age<.45)return pose(f,n,'attack',cut+idx(c.attack-cut,e.age/.45),h);
-    if(e.flash>0)return pose(f,n,'hurt',idx(c.hurt,1-e.flash/.28),h);
-    const role=Math.abs(e.vx)>6?'walk':'idle';return pose(f,n,role,Math.floor(boss.time*(role==='walk'?12:7))%c[role],h);
+    const actionAge=boss.time-boss.actionAt;
+    if(boss.swing>0||actionAge>=0&&actionAge<.45)return pose(f,n,'attack',cut+idx(c.attack-cut,Math.max(0,actionAge)/.45),h);
+    const role=Math.abs(e.vx)>6?'walk':'idle';return pose(f,n,role,Math.floor(absoluteTime*(role==='walk'?12:7))%c[role],h);
   }
   const active=e.state==='windup'||e.state==='attack';
   if((e.flash>0||e.hurtUntil>e.time)&&(!active||e.stun>0)){
