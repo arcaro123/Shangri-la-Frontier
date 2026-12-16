@@ -35,18 +35,21 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
   if(e.state==='bones'){const q=e.timer>.55?clamp((3.5-e.timer)/.75,0,1):clamp(e.timer/.55,0,1);return pose(f,n,'death',Math.floor(q*c.death),h)}
   if(e.dead)return pose(f,n,'death',Math.floor(e.age*14),h);
   if(boss){
+    // Native AU.track subtracts the absolute entry timestamp rather than
+    // accumulating delta time; the two round differently at cell boundaries.
+    const stateAge=e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt);
     const idx=(count:number,q:number)=>Math.min(count-1,Math.floor(clamp(q,0,.999999)*count));
     const tele=Math.max(boss.tele,boss.special.warning),cut=Math.min(c.attack-1,6);
     if(e.state==='leap'||e.state==='land_attack'||e.state==='windup'&&boss.action==='slam'){
-      const i=e.state==='windup'?idx(4,1-boss.tele/Math.max(.01,boss.tell)):e.state==='leap'?4+idx(Math.max(1,c.special-8),e.age/.7):c.special-4+idx(4,e.age/.6);
+      const i=e.state==='windup'?idx(4,1-boss.tele/Math.max(.01,boss.tell)):e.state==='leap'?4+idx(Math.max(1,c.special-8),stateAge/.7):c.special-4+idx(4,stateAge/.6);
       return pose(f,n,'special',i,h)
     }
     if(tele>0)return pose(f,n,'attack',idx(cut,1-tele/Math.max(tele,boss.tell,boss.special.warning>0?1.10:0)),h);
     const hurtUntil=e.hurtUntil;
     const absoluteTime=boss.time+(e.spec.initialTime??0);
     if(hurtUntil>absoluteTime&&boss.swing<=0&&!['charge','leap','land_attack'].includes(e.state))return pose(f,n,'hurt',idx(c.hurt,1-(hurtUntil-absoluteTime)/.28),h);
-    if(e.state==='dizzy')return pose(f,n,'hurt',Math.min(c.hurt-1,Math.floor(e.age*14)),h);
-    if(e.state==='charge')return pose(f,n,'attack',cut+idx(c.attack-cut,(e.age/.8)%1),h);
+    if(e.state==='dizzy')return pose(f,n,'hurt',Math.min(c.hurt-1,Math.floor(stateAge*14)),h);
+    if(e.state==='charge')return pose(f,n,'attack',cut+idx(c.attack-cut,(stateAge/.8)%1),h);
     const actionAge=boss.time-boss.actionAt;
     if(boss.swing>0||actionAge>=0&&actionAge<.45)return pose(f,n,'attack',cut+idx(c.attack-cut,Math.max(0,actionAge)/.45),h);
     const role=Math.abs(e.vx)>6?'walk':'idle';return pose(f,n,role,Math.floor(absoluteTime*(role==='walk'?12:7))%c[role],h);
