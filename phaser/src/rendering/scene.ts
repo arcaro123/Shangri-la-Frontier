@@ -16,6 +16,8 @@ export class CombatScene extends Phaser.Scene{
   private weaponKey='';private hudText='';
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
+  private statusPlate!:Phaser.GameObjects.Graphics;
+  private combatLabels:Phaser.GameObjects.Text[]=[];
   private shadows:Phaser.GameObjects.Ellipse[]=[];
   private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
@@ -33,12 +35,14 @@ export class CombatScene extends Phaser.Scene{
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
-    this.bossStatus=this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'10px',color:'#e4c193',backgroundColor:'#131820',padding:{x:8,y:4}}).setOrigin(.5,0).setVisible(false);
+    this.statusPlate=this.add.graphics().setDepth(9);
+    this.bossStatus=this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'10px',color:'#d79e67'}).setOrigin(.5,0).setVisible(false);
+    this.combatLabels=Array.from({length:32},()=>this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'13px',color:'#ffffff',shadow:{offsetX:1.3,offsetY:1.3,color:'#000000',fill:true}}).setOrigin(.5,0).setDepth(10).setVisible(false));
     this.air=this.add.graphics().setDepth(5);
     this.lighting=new ArenaLighting(this,this.f);
     this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
     this.add.image(0,0,'vignette').setOrigin(0).setDepth(8);
-    this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9);
+    this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
     this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}}).setDepth(10);
@@ -113,12 +117,38 @@ export class CombatScene extends Phaser.Scene{
           const colors:Record<string,number>={normal:0xdc4646,gran:0xe86e3c,dist:0xf0af3c,volador:0xe664af};
           this.effects.fillStyle(0x18080c).fillRect(bx-1,by-1,bw+2,bh+2).fillStyle(colors[cat]??colors.normal).fillRect(bx,by,bw*Math.max(0,e.hp/e.maxHp),bh);
         }
-        if(e.state==='windup'&&Math.floor(e.time*16)%2===0)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,e.y-38,4,12).fillRect(pos[0]-2,e.y-23,4,4);
+        if(e.state==='windup'&&e.stun<=0){
+          if(Math.floor(e.time*16)%2===0)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,e.y-38,4,12).fillRect(pos[0]-2,e.y-23,4,4);
+          const x=Math.round(pos[0]),y=Math.round(e.y-11),c=0xdfdba8,frac=Math.max(0,Math.min(1,e.age/Math.max(.01,e.age+e.timer)));
+          const points=[new Phaser.Math.Vector2(x,y-6),new Phaser.Math.Vector2(x+6,y),new Phaser.Math.Vector2(x,y+6),new Phaser.Math.Vector2(x-6,y)];
+          this.effects.fillStyle(0x18171f).fillPoints(points,true).lineStyle(1,c).strokePoints(points,true).fillStyle(c).fillRect(x-7,y+8,Math.max(1,Math.floor(14*frac)),2);
+        }
       }
     }
     const ogre=this.arena.ogre;
-    const status=!ogre.e.dead?(ogre.tele>0?'Preparació':!ogre.script&&ogre.history.length&&ogre.idle>0?'Recuperació':''):'';
-    this.bossStatus.setVisible(!!status&&ogre.e.y>=36);if(status){if(this.bossStatus.text!==status)this.bossStatus.setText(status);this.bossStatus.setColor(status==='Preparació'?'#e4c193':'#8fcfa8').setPosition(Math.max(45,Math.min(this.f.width-45,ogre.e.cx)),ogre.e.y-36)}
+    const special=ogre.special,active=special.phase===ogre.phase();
+    let status='',progress:number|null=null,color=0xd79e67;
+    if(!ogre.e.dead){
+      if(active&&special.warning>0){status='Resplendor del gegant';progress=special.warning/1.10}
+      else if(active&&special.chain>0)status='Segona pulsació';
+      else if(active&&special.rest>0){status='Recuperació';progress=special.rest/1.5;color=0x8fcfa8}
+      else if(ogre.tele>0){status='Preparació';progress=ogre.tele/Math.max(ogre.tele,ogre.tell)}
+      else if(!ogre.script&&ogre.history.length&&ogre.idle>0){status='Recuperació';color=0x8fcfa8}
+    }
+    const sy=Math.round(ogre.e.y-36),visible=!!status&&sy>=0&&sy<this.f.height&&ogre.e.cx>=0&&ogre.e.cx<this.f.width;
+    this.statusPlate.clear();this.bossStatus.setVisible(visible);
+    if(visible){
+      if(this.bossStatus.text!==status)this.bossStatus.setText(status);
+      this.bossStatus.setColor('#'+color.toString(16).padStart(6,'0'));
+      const w=Math.max(90,Math.ceil(this.bossStatus.width)+16),x=Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(ogre.e.cx)));
+      this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
+      if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
+      this.bossStatus.setPosition(x,sy+2);
+    }
+    for(let i=0;i<this.combatLabels.length;i++){
+      const label=this.arena.labels[i],node=this.combatLabels[i];node.setVisible(!!label);
+      if(label){if(node.text!==label.text)node.setText(label.text);if(node.style.color!==label.color)node.setColor(label.color);node.setPosition(label.x,label.y)}
+    }
     if(!ogre.e.dead&&ogre.special.warning>0){
       for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
     }
