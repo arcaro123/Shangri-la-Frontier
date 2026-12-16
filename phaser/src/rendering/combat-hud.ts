@@ -29,13 +29,13 @@ export class CombatHud{
   this.root.add(this.icons);
  }
  update(a:Arena){
-  const p=a.p,e=a.ogre.e,frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=Math.max(0,Math.min(1,e.hp/e.maxHp));
+  const p=a.p,e=a.ogre.e,frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=Math.max(0,Math.min(1,e.hp/e.maxHp)),shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
   const amounts=p.kit.map(id=>this.f.weapons[id].ammo?Math.max(0,p.ammo[id]??this.f.weapons[id].ammo![0]):0);
-  const signature=[Math.trunc(p.hp),p.maxHp,Math.floor(frac*270),Math.floor(bossFrac*336),e.dead,a.ogre.phase(),p.lastSlot,...p.kit,...amounts.map(n=>Math.floor(n*120))].join(':');
+  const signature=[Math.trunc(p.hp),p.maxHp,Math.floor(frac*270),Math.floor(shown*270),Math.floor(bossFrac*336),e.dead,a.ogre.phase(),p.lastSlot,...p.kit,...amounts.map(n=>Math.floor(n*120))].join(':');
   if(signature===this.signature)return;this.signature=signature;
   const g=this.graphics;g.clear();
   g.fillStyle(0x0b1018).fillRect(70,8,282,34).lineStyle(2,0x80663e).strokeRect(70,8,282,34).lineStyle(1,0xd9b478).strokeRect(73,11,276,28);
-  g.fillStyle(0x301e26).fillRect(76,14,270,22);
+  g.fillStyle(0x301e26).fillRect(76,14,270,22).fillStyle(0xa08b70).fillRect(76,14,Math.floor(270*shown),22);
   const w=Math.floor(frac*270),color=frac<=.3?0xae343a:0x2f8e66;
   if(w>0)g.fillStyle(frac<=.3?0x7d252a:0x226649).fillRect(76,14,w,22).fillStyle(color).fillRect(76,14,w,18).fillStyle(frac<=.3?0xfc4b54:0x44ce94).fillRect(76,14,w,3);
   for(let i=1;i<5;i++)g.lineStyle(1,0x2d3732).lineBetween(76+54*i,32,76+54*i,35);
