@@ -30,6 +30,18 @@ g.enemies.append(a)
 a.hp=1
 a.hit(5,1,0,g)
 assert a.dead
+assert g.hitstop==0.
+# All original impact-pause requests now preserve the simulation clock,
+# including the former half-second guardian victory pause.
+for duration in (.03,.05,.06,.10,.20,.50):
+    g.add_hitstop(duration);assert g.hitstop==0.
+assert g.slowmo==0.
+# Advance actual engine frames during the real archer defeat animation.
+# The world and player time must continue, not freeze on the hit.
+before=g.run_time
+for _ in range(3):g.step(1/60)
+assert g.run_time>=before+.049
+assert g.hitstop==0.
 c=next(o for o in g.corpses if isinstance(o,ip.ArcherDefeat))
 assert len(c.indices)>1
 out=Path("impact-preview");out.mkdir(exist_ok=True)

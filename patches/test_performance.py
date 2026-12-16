@@ -23,6 +23,14 @@ assert m.level==2
 for _ in range(480):m.record(1/60,.006)
 assert m.level==0
 m.record(3.,.1);assert m.level==0
+assert m.stall250==1 and m.worst_frame_ms==3000 and m.worst_cpu_ms==100
+# A one-second freeze must appear in diagnostics even when ignored for
+# quality adaptation, rather than being hidden by the average FPS.
+spike=FrameMonitor()
+for _ in range(120):spike.record(1/60,.008)
+spike.record(1.,.96)
+assert spike.stall50==1 and spike.stall250==1
+assert spike.worst_frame_ms==1000 and spike.worst_cpu_ms==960
 # A brief single stall is not a quality change, but a sustained run of
 # expensive late frames triggers an earlier decorative-only downgrade.
 responsive=FrameMonitor();responsive.record(.07,.04);assert responsive.level==0
@@ -158,6 +166,31 @@ b.blit(layer,(px,py))
 assert pygame.image.tobytes(a,"RGB")==pygame.image.tobytes(b,"RGB")
 assert VF.minimap_backdrop(holder,atlas,"mini",(1,),rect,188,96,img) is not layer
 print("Exploration: 100 clipped/secret reveal cases exactly equivalent; identical minimap pixels; off-screen impact culling.")
+# Combat resource prewarm: actual native atlas cache, same pixels and no
+# duplicated source images. Full budget is bounded before any decode.
+from deepcells import vortex_combat_smooth as CS
+jobs=list(CS.warm_jobs())
+assert jobs and jobs[-1][1]<=CS.WARM_BUDGET
+assert any("player_atac_" in name for name,_ in jobs)
+assert any("archer_attack" in name for name,_ in jobs)
+for name,_ in jobs:
+    cells=SPR.strip(name,128)
+    assert cells and cells[0].get_parent() is SPR.load(name)
+    assert cells is SPR.strip(name,128)
+# Actual impact zoom path: low tier uses exact native present, high tier
+# reuses its scratch image on a repeated zoom and stays within the budget.
+g.punch=.035;g._perf_level=2
+CS.impact_zoom(g,g.screen,960,540)
+reference=pygame.transform.scale(g.world,(960,540))
+assert pygame.image.tobytes(g.screen,"RGB")==pygame.image.tobytes(reference,"RGB")
+g._perf_level=0
+CS.impact_zoom(g,g.screen,960,540)
+hits=g._combat_zoom_cache.hits
+CS.impact_zoom(g,g.screen,960,540)
+assert g._combat_zoom_cache.hits==hits+1
+assert g._combat_zoom_cache.bytes<=g._combat_zoom_cache.budget
+g.punch=0.
+print("Combat prewarm:",len(jobs),"atlases;",jobs[-1][1],"decoded bytes; bounded zoom scratch reuse.")
 # Ensure a frame still accepts input and updates/draws without losing the world.
 g.step(1/60)
 assert g.running

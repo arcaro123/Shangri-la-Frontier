@@ -133,9 +133,11 @@
   requestAnimationFrame(measureRefresh);
   window.vortexRefresh={rate:()=>measuredRefresh};
   // Local runtime telemetry only, no network requests or player data.
-  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate,updateMs,drawMs,target,refresh){
+  window.vortexTelemetry={latest:null,sequence:0,record(fps,cpu,p95,quality,mode,level,hub,x,gate,updateMs,drawMs,target,refresh,worstFrameMs,worstCpuMs,stall50,stall250){
     this.latest={fps:Number(fps),cpu:Number(cpu),p95:Number(p95),quality:Number(quality),
       mode:String(mode),level:Number(level),hub:Boolean(hub),x:Number(x),gate:Number(gate),
-      updateMs:Number(updateMs),drawMs:Number(drawMs),target:Number(target),refresh:Number(refresh),sequence:++this.sequence};
+      updateMs:Number(updateMs),drawMs:Number(drawMs),target:Number(target),refresh:Number(refresh),
+      worstFrameMs:Number(worstFrameMs),worstCpuMs:Number(worstCpuMs),
+      stall50:Number(stall50),stall250:Number(stall250),sequence:++this.sequence};
   }};
 })();
