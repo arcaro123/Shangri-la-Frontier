@@ -1,8 +1,10 @@
 import {ActorSpec,Fixture,approach,overlap} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
+import {Pursuit} from './pursuit';
 import {Player} from '../player/player';
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack';
 export class Enemy implements Body{
+  readonly pursuit=new Pursuit();
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
   constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=this.x;this.homeY=this.y;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
@@ -19,13 +21,18 @@ export class Enemy implements Body{
     return true
   }
   enter(state:EnemyState,timer:number){this.state=state;this.timer=timer;this.age=0;this.struck=false}
-  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean){
+  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1}){
     this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.age+=dt;this.flash=Math.max(0,this.flash-dt);this.stunGuard=Math.max(0,this.stunGuard-dt);
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const dx=p.cx-this.cx,dy=p.cy-this.cy,bat=this.spec.flying,archer=this.spec.sheet==='archer',boss=this.spec.boss;
     const seen=Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
     const oldState=this.state,oldVx=this.vx,oldVy=this.vy;
-    if(this.stun>0){this.stun-=dt;this.vx=approach(this.vx,0,900*dt)}
+    if(this.stun>0||this.state!=='idle')this.pursuit.reset();
+    const pursuing=this.stun<=0&&this.state==='idle'&&!bat&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer,budget);
+    const flyingPursuit=this.stun<=0&&this.state==='idle'&&bat&&Math.abs(dx)<480&&Math.abs(dy)<240&&Math.hypot(dx,dy)>250&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
+    if(pursuing&&this.vx)this.face=this.vx>0?1:-1;
+    if(pursuing){}else if(flyingPursuit){this.vx=Math.max(-150,Math.min(150,dx*1.3));this.vy=Math.max(-130,Math.min(130,(dy-30)*1.3))}
+    else if(this.stun>0){this.stun-=dt;this.vx=approach(this.vx,0,900*dt)}
     else if(this.state==='bones'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.hp=this.maxHp*.5;this.enter('idle',0);this.cool=.5}}
     else if(this.state==='hurt'){if(this.timer<=0)this.enter('idle',0)}
     else if(this.state==='idle'){
@@ -48,8 +55,8 @@ export class Enemy implements Body{
       if(this.timer<=0||(bat&&(this.hitWall||this.ground||this.hitCeiling))){this.enter(bat?'return':'recover',.55);if(!bat)this.vx=0}
     }else if(this.state==='recover'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.enter('idle',0);this.cool=1}}
     else if(this.state==='return'){const dx=this.homeX-this.x,dy=this.homeY-this.y,d=Math.hypot(dx,dy);if(d<14){this.enter('idle',0);this.cool=1.4}else{const v=Math.min(170,d*3.5);this.vx=dx/d*v;this.vy=dy/d*v}}
-    const loco=(v:EnemyState)=>v==='idle'||v==='return';if(this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
+    const loco=(v:EnemyState)=>v==='idle'||v==='return';if(!pursuing&&!flyingPursuit&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
     if(!bat)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
-    tiles.move(this,dt);if(bat&&this.state==='attack'&&overlap(this,p.hurtbox()))p.damage(this.spec.contact??this.spec.dmg*.9,this.cx);
+    tiles.move(this,dt,pursuing&&this.pursuit.drop);
   }
 }
