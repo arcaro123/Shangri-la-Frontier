@@ -26,7 +26,7 @@ export class Enemy implements Body{
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const dx=p.cx-this.cx,dy=p.cy-this.cy,bat=this.spec.flying,archer=this.spec.sheet==='archer',boss=this.spec.boss;
     const seen=Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
-    const oldState=this.state,oldVx=this.vx,oldVy=this.vy;
+    const oldState=this.state,oldVx=this.vx,oldVy=this.vy,wasStunned=this.stun>0;
     if(this.stun>0||this.state!=='idle')this.pursuit.reset();
     const pursuing=this.stun<=0&&this.state==='idle'&&!bat&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer,budget);
     const flyingPursuit=this.stun<=0&&this.state==='idle'&&bat&&Math.abs(dx)<480&&Math.abs(dy)<240&&Math.hypot(dx,dy)>250&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
@@ -55,7 +55,7 @@ export class Enemy implements Body{
       if(this.timer<=0||(bat&&(this.hitWall||this.ground||this.hitCeiling))){this.enter(bat?'return':'recover',.55);if(!bat)this.vx=0}
     }else if(this.state==='recover'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.enter('idle',0);this.cool=1}}
     else if(this.state==='return'){const dx=this.homeX-this.x,dy=this.homeY-this.y,d=Math.hypot(dx,dy);if(d<14){this.enter('idle',0);this.cool=1.4}else{const v=Math.min(170,d*3.5);this.vx=dx/d*v;this.vy=dy/d*v}}
-    const loco=(v:EnemyState)=>v==='idle'||v==='return';if(!pursuing&&!flyingPursuit&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
+    const loco=(v:EnemyState)=>v==='idle'||v==='return';if(!pursuing&&!flyingPursuit&&!wasStunned&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
     if(!bat)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
     tiles.move(this,dt,pursuing&&this.pursuit.drop);
   }
