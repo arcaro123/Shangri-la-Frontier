@@ -4,6 +4,7 @@ import {Arena} from '../world/arena';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
 import {playerPose,enemyPose,enemyFacing,Pose} from '../animations/poses';
+import {weaponGrip} from '../animations/grip';
 import {airParticles} from './ambient';
 import {ArenaLighting} from './lighting';
 import {ArenaAudio} from '../audio/mixer';
@@ -94,17 +95,16 @@ export class CombatScene extends Phaser.Scene{
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
     const pose=playerPose(this.f,p),pos=xy(p);
     this.drawActor(this.sprites[0],pose,...pos,p.face);
-    // Original weapon texture and measured native grip. The attachment is
-    // approximate for generic poses; authored sword frames contain the blade.
+    // Attach the original weapon cell to the authored hand position.
     const id=p.attack?.weapon.id??p.kit[p.lastSlot],art=this.f.weaponArt[id];
-    const embedded=pose.sheet==='player_atac_espasa'||(pose.sheet==='player_atac_llanca'&&pose.index===7);
-    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&!embedded);
-    if(this.weapon.visible){
+    const grip=weaponGrip(pose,...pos,p.face,this.f.weapons[id],p.attack,art.fixed);
+    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&grip!==null);
+    if(this.weapon.visible&&grip){
       const drawn=art.drawn!==undefined&&p.attack!==null&&p.attack.t<p.attack.weapon.startup+.03;
-      const key=id+':'+Number(drawn)+':'+p.face;
+      const key=id+':'+Number(drawn)+':'+p.face+':'+grip.angle;
       if(key!==this.weaponKey){this.weaponKey=key;this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
-        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245)}
-      this.weapon.setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
+        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(grip.angle)}
+      this.weapon.setPosition(grip.x,grip.y);
     }
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
