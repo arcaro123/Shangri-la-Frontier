@@ -10,6 +10,7 @@ const base=import.meta.env.BASE_URL+'fixture/';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number}[]=[];
   constructor(readonly f:Fixture){super('combat')}
   preload(){this.load.image('arena',base+'arena.png');
     for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field'])this.load.image(name,base+name+'.png');
@@ -38,7 +39,7 @@ export class CombatScene extends Phaser.Scene{
       if(this.bench&&this.arena.ticks>=this.f.script.length){
         this.finished=true;
         const p=this.arena.p;
-        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
+        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,netDamage:this.arena.enemies.reduce((sum,e)=>sum+e.spec.hp-e.hp,0),trace:this.trace,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
@@ -55,7 +56,7 @@ export class CombatScene extends Phaser.Scene{
   update(){
     if(!this.arena||this.finished)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
-    const alpha=this.clock.advance(this.frameDt,()=>{if(!this.bench||this.arena.ticks<this.f.script.length)this.arena.step(DT,this.inputForTick())});
+    const alpha=this.clock.advance(this.frameDt,()=>{if(!this.bench||this.arena.ticks<this.f.script.length){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena;this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt})}}});
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
     const pose=playerPose(this.f,p),pos=xy(p);
