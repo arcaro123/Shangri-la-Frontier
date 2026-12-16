@@ -7,7 +7,7 @@ function pose(f:Fixture,name:string,role:string,index:number,height:number):Pose
   let key=name+'_'+role;const geo=f.geometry[name];
   if(!f.art[key])key=name+'_idle';
   const n=f.art[key]??1;
-  return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:height/geo.height}
+  return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*height/geo.height))/128}
 }
 export function playerPose(f:Fixture,p:Player):Pose{
   const a=p.attack,h=f.player.artHeight;
@@ -31,9 +31,10 @@ export function playerPose(f:Fixture,p:Player):Pose{
   if(Math.abs(p.vx)>30)return pose(f,'player','run',1+Math.floor(p.time*24)%10,h);
   const idle=[0,1,2,5,6,7,8];return pose(f,'player','idle',idle[Math.floor(p.time*8)%idle.length],h)
 }
+export function enemyFacing(e:Enemy,pose:Pose){const age=e.time-e.shotAt;return e.spec.sheet==='archer'&&pose.sheet==='archer_attack'&&e.state==='idle'&&age>=0&&age<.42?e.shotFace:e.face}
 export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
   const n=e.spec.sheet,h=e.spec.artHeight,c=f.clips[n];
-  if(e.state==='bones')return pose(f,n,'death',Math.max(0,(c.death??1)-1),h);
+  if(e.state==='bones'){const q=e.timer>.55?clamp((3.5-e.timer)/.75,0,1):clamp(e.timer/.55,0,1);return pose(f,n,'death',Math.floor(q*c.death),h)}
   if(e.dead)return pose(f,n,'death',Math.floor(e.age*14),h);
   if(boss){
     const idx=(count:number,q:number)=>Math.min(count-1,Math.floor(clamp(q,0,.999999)*count));
@@ -49,8 +50,23 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
     if(e.flash>0)return pose(f,n,'hurt',idx(c.hurt,1-e.flash/.28),h);
     const role=Math.abs(e.vx)>6?'walk':'idle';return pose(f,n,role,Math.floor(boss.time*(role==='walk'?12:7))%c[role],h);
   }
-  if(e.state==='hurt')return pose(f,n,'hurt',Math.floor(e.age*18),h);
-  if(e.state==='windup')return pose(f,n,'attack',Math.floor(clamp(e.age/(e.age+Math.max(0,e.timer)),0,.9999)*Math.max(1,Math.floor(c.attack/2))),h);
-  if(e.state==='attack'||e.state==='recover')return pose(f,n,'attack',Math.floor(c.attack/2)+Math.floor(e.age*14),h);
-  const role=Math.abs(e.vx)>6||e.spec.flying?'walk':'idle';return pose(f,n,role,Math.floor(e.age*(role==='walk'?13:8))%(c[role]||1),h);
+  const active=e.state==='windup'||e.state==='attack';
+  if((e.flash>0||e.hurtUntil>e.time)&&(!active||e.stun>0)){
+    const age=e.hurtUntil>e.time?.28-(e.hurtUntil-e.time):Math.max(0,.12-e.flash);
+    return pose(f,n,'hurt',Math.floor(clamp(age/.28,0,.999999)*c.hurt),h);
+  }
+  const progress=clamp(e.age/Math.max(.01,e.age+Math.max(0,e.timer)),0,.999999);
+  if(n==='archer'){
+    if(e.state==='windup')return pose(f,n,'attack',Math.floor(progress*4),h);
+    const shot=e.time-e.shotAt;
+    if(e.state==='idle'&&shot>=0&&shot<.42)return pose(f,n,'attack',4+Math.floor(shot/.42*9),h);
+  }
+  const cut=Math.min(c.attack-1,6);
+  if(e.state==='windup')return pose(f,n,'attack',Math.floor(progress*cut),h);
+  if(e.state==='recover'){const start=Math.max(0,c.attack-4);return pose(f,n,'attack',start+Math.floor(progress*(c.attack-start)),h)}
+  if(e.state==='attack'){const end=n==='bat'?c.attack:Math.max(cut+1,c.attack-3);return pose(f,n,'attack',cut+Math.floor(progress*(end-cut)),h)}
+  if((e.state==='idle'||e.state==='return')&&(Math.abs(e.vx)>6||e.spec.flying&&Math.hypot(e.vx,e.vy)>6)){
+    return pose(f,n,'walk',Math.floor((e.walkPhase??(e.time*1.1)%1)*c.walk),h)
+  }
+  return pose(f,n,'idle',Math.floor(e.time*8)%c.idle,h);
 }
