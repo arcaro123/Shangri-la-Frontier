@@ -13,6 +13,8 @@ export class ArenaLighting{
   readonly playerMask:CanvasImageSource;
   readonly impactMask:CanvasImageSource;
   previous='';
+  refreshes=0; composeMs=0; lastRefresh=-Infinity;
+  readonly fullRate=new URLSearchParams(location.search).get('light')==='full';
   constructor(scene:Phaser.Scene,readonly f:Fixture){
     const [w,h]=f.lightSize;
     const field=scene.textures.createCanvas('arena-light-field',w,h);
@@ -32,17 +34,22 @@ export class ArenaLighting{
       s.setVisible(!!l);
       if(l)s.setPosition(l.x,l.y).setAlpha(Math.max(0,Math.min(1,l.life/.18)));
     }
+    // Direct light sprites remain frame-rate interpolated. Only the low-resolution
+    // multiplicative field is rate limited; no simulation or input is affected.
+    const now=performance.now();
+    if(!this.fullRate&&now-this.lastRefresh<1000/30-0.5)return;
     const scale=this.f.lightSize[0]/this.f.width;
     const px=Math.trunc(x*scale),py=Math.trunc(y*scale);
     const key=[px,py,...a.lights.flatMap(l=>[Math.round(l.x*scale),Math.round(l.y*scale),Math.round(l.life*100)])].join(':');
     if(key===this.previous)return;
     this.previous=key;
+    this.lastRefresh=now;
     const ctx=this.field.getContext();
     ctx.globalCompositeOperation='copy';ctx.globalAlpha=1;
     ctx.drawImage(this.staticMap,0,0);
     ctx.globalCompositeOperation='lighter';
     ctx.drawImage(this.playerMask,px-48,py-48);
     for(const l of a.lights){ctx.globalAlpha=Math.max(0,Math.min(1,l.life/.18));ctx.drawImage(this.impactMask,Math.round(l.x*scale)-16,Math.round(l.y*scale)-16)}
-    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';this.field.refresh();
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';this.field.refresh();this.refreshes++;this.composeMs+=performance.now()-now;
   }
 }
