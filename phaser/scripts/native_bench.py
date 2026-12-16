@@ -4,12 +4,33 @@ import pygame
 import platform
 from arena_reference import configure,tick,SCRIPT,REV
 from deepcells import full_enemy_animation as FA, enemy_animation_upgrade as AU
+from deepcells import pixel_enemies as PX, player_attack_art as PA
 from deepcells.vortex_routes import FramePacer
 async def main():
     g,cam=configure()
     contacts=0;gross_damage=0;trace=[]
     actors=list(g.enemies);initial=sum(e.hp for e in actors)
     guardian=next(e for e in actors if e.boss)
+    # Observe the actual selected cell, including the native fallback for
+    # transparent attack cells. Player afterimages precede the body draw.
+    player_pose=None
+    original_frame=PX.frame
+    original_attack_draw=PA.draw
+    def observed_frame(name,role,idx,face,height):
+        nonlocal player_pose
+        frame=original_frame(name,role,idx,face,height)
+        if name=='player':player_pose=dict(sheet='player_'+role,index=idx,face=face)
+        return frame
+    def observed_attack(p,*args,**kwargs):
+        nonlocal player_pose
+        drawn=original_attack_draw(p,*args,**kwargs)
+        if drawn:
+            clip=PA.clip_name(p.atk['id'])
+            index=max(0,min(len(PA.strip(clip))-1,PA.frame_index(p.atk)))
+            player_pose=dict(sheet='player_atac_'+clip,index=index,face=p.facing)
+        return drawn
+    PX.frame=observed_frame
+    PA.draw=observed_attack
     def watch_hit(e):
         original=e.hit
         def hit(*a,**kw):
@@ -42,7 +63,11 @@ async def main():
         if first_jump is None and g.player.stats["jumps"]>0:first_jump=i
         if first_dash is None and g.player.stats["rolls"]>0:first_dash=i
         trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,shownHp=g.player.shown_hp,damageSource=getattr(g,'last_damage',None),enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage,actors=[dict(kind=type(e).__name__,x=e.x-cam[0],y=e.y-cam[1],vx=e.vx,vy=e.vy,state=str(getattr(e,'state','')),hp=e.hp) for e in actors]))
+        player_pose=None
         g.draw();pygame.display.flip();c=time.perf_counter()
+        trace[-1]['playerPose']=player_pose
+        p=g.player
+        trace[-1]['playerVisual']=dict(ground=p.on_ground,vx=p.vx,vy=p.vy,anim=p.anim,roll=p.roll_t,stun=p.stun,hurt=getattr(p,'hurt_anim_t',0.),jump=getattr(p,'jump_t',0.),land=getattr(p,'land_t',0.),stride=getattr(p,'_vortex_stride_clock',None),transition=getattr(p,'_vortex_transition_t',0.),attack=None if p.atk is None else dict(id=p.atk['id'],t=p.atk['t'],combo=p.atk.get('combo',0)))
         # Sample the original renderer's selector after drawing, not a
         # reimplementation. Keep these diagnostics outside the measured draw.
         if guardian.dead:trace[-1]['bossPose']=None
