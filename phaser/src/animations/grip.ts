@@ -13,12 +13,13 @@ export function weaponGrip(pose:Pose,x:number,bottom:number,face:number,w:Weapon
  let hand=hands[pose.sheet]?.[pose.index];
  if(pose.sheet==='player_atac_llanca'&&pose.index!==7)hand=pose.index<2?[75,75]:pose.index<7?[57,57]:pose.index<11?[89,62]:[81,75];
  if(!hand)return null; // embedded sword/spear, roll, hurt, death
- let angle=w.style==='thrust'?-55:w.style==='shoot'?0:-65;
- let ox=w.style==='shoot'&&fixed?3:0,oy=w.style==='shoot'&&fixed?-2:0;
+ let angle=w.style==='thrust'?-75:w.style==='shoot'?15:-65;
+ let ox=!a&&w.style==='shoot'&&fixed?3:0,oy=!a&&w.style==='shoot'&&fixed?-2:0;
  if(a&&w.style==='thrust'){
    const t=a.t,start=w.startup,active=w.active,end=w.recovery*(a.last?1.4:1);
    const stage=t<start?0:t<start+active?1:2;
    const q=Math.max(0,Math.min(1,stage===0?t/Math.max(.001,start):stage===1?(t-start)/Math.max(.001,active):(t-start-active)/Math.max(.001,end)));
+   if(Math.floor(Math.min(.999,(t/Math.max(.001,start+active+end)))*6)<2)ox=-8;
    const angles=[-55,-12,0,-55];angle=angles[stage]+(angles[stage+1]-angles[stage])*q;
  }
  const scale=pose.scale,localX=(hand[0]-128*pose.anchor[0])*scale;
