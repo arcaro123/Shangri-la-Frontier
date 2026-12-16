@@ -110,6 +110,7 @@ jobs:
             phaser/phaser-audit/audit.json
             phaser/phaser-audit/fixture.json
             phaser/phaser-audit/native-initial.png
+            phaser/phaser-audit/ambient-traces.json
             phaser/phaser-audit/native-traces.json
             phaser/phaser-audit/ogre-traces.json
             phaser/phaser-audit/patched-python-source.zip
