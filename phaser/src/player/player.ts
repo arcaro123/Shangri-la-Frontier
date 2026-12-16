@@ -1,12 +1,13 @@
 import {ActorSpec,Fixture,Input,Weapon,approach} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
-import {Attack,createAttack,total} from '../combat/attack';
+import {Attack,createAttack,advanceAttack} from '../combat/attack';
 export class Player implements Body{
-  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;
+  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;stepUp=true;
   hp:number;maxHp:number;face=1;invuln=0;stun=0;roll=0;rollCd=0;airRoll=true;airJump=1;coyote=.11;jumpBuffer=0;dashBuffer=0;attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
   attack:Attack|null=null;time=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;kit:[string,string];ammo:Record<string,number>={};
   constructor(readonly fixture:Fixture,p:ActorSpec){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=p.hp;this.maxHp=p.maxHp;this.face=p.face;this.kit=[...fixture.kit]}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
+  hurtbox(){return{x:this.x+3,y:this.y+4,w:this.w-6,h:this.h-4}}
   damage(n:number,from:number){if(this.invuln>0||this.roll>0||this.hp<=0)return false;this.hp=Math.max(0,this.hp-n*this.fixture.unit);this.invuln=.9;this.stun=.16;this.attack=null;this.lunge=0;this.vx=this.cx>=from?300:-300;this.vy=-260;return true}
   step(dt:number,inp:Input,tiles:Tiles,fire:(a:Attack,previous:number)=>void){
     this.time+=dt;
@@ -39,7 +40,8 @@ export class Player implements Body{
         this.combo=this.comboT>0&&this.lastSlot===slot?(this.combo+1)%w.combo:0;this.lastSlot=slot;this.attack=createAttack(w,this.combo,this.face);this.attackBuffer=0;this.attacks++;if(w.kind==='melee'&&this.ground)this.lunge=.12;
       }}
     }
+    // Native input -> attack/contact -> body movement order.
+    if(this.attack&&!advanceAttack(this.attack,dt,c.atk_speed,fire)){this.attack=null;this.comboT=.35}
     tiles.move(this,dt,h.has('down'));
-    if(this.attack){const a=this.attack,previous=a.t;a.t+=dt*c.atk_speed;fire(a,previous);if(a.t>=total(a)){this.attack=null;this.comboT=.35}}
   }
 }

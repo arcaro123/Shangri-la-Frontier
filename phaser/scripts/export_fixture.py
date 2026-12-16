@@ -22,7 +22,7 @@ def jsonval(x):
     if x is None or isinstance(x,(str,int,float,bool)):return x
     return repr(x)
 def actor(e,name,art_height):
-    return dict(id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height)
+    return dict(id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height,cool=getattr(e,"cool",0.),armor=getattr(e,"armor",False),vulnerability=getattr(e,"vuln_mult",1.))
 actors=[]
 for e in g.enemies:
     name=PX.SPECIES[type(e).__name__];a=actor(e,name,e.h)
@@ -79,10 +79,16 @@ for path in sorted((root/"assets").rglob("*")):
     if path.is_file():
         asset_inventory[str(path.relative_to(root/"assets"))]={"size":path.stat().st_size,"sha256":hashlib.sha256(path.read_bytes()).hexdigest()}
 audit={"revision":REV,"modules":inventory,"weapons":jsonval(WEAPONS),"classes":jsonval(CLASSES),"levels":jsonval(LEVELS),"routes":jsonval(NEXT),"sprite_hashes":hashes,"all_asset_count":len(asset_inventory),"assets":asset_inventory}
-audit_dir=out.parent.parent.parent/"phaser-audit"
+audit_dir=out.parents[1]/"phaser-audit"
 audit_dir.mkdir(exist_ok=True)
 (audit_dir/"audit.json").write_text(json.dumps(audit,ensure_ascii=False,indent=2))
 (audit_dir/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
+from native_traces import export_traces
+export_traces(g,audit_dir)
+# Immutable source evidence for parity reviews; not packaged into preview.
+import zipfile
+with zipfile.ZipFile(audit_dir/"patched-python-source.zip","w",zipfile.ZIP_DEFLATED) as z:
+    for path in sorted((root/"deepcells").glob("*.py")):z.write(path,path.name)
 # Native actual initial frame, separate from the static exported terrain.
 g.draw();pygame.image.save(g.screen,str(audit_dir/"native-initial.png"))
 print("Audited",len(inventory),"patched modules;",len(WEAPONS),"weapons;",len(CLASSES),"classes;",len(LEVELS),"biomes;",len(art),"original sheets")

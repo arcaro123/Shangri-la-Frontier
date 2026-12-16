@@ -22,6 +22,8 @@ export function playerPose(f:Fixture,p:Player):Pose{
       const idx=stage===0?first+Math.floor(clamp(q,0,.9999)*(contact-first)):stage===1?contact+Math.floor(clamp(q,0,.9999)*(recovery-contact)):recovery+Math.floor(clamp(q,0,.9999)*(last-recovery+1));
       return {sheet:clip,index:clamp(idx,0,f.art[clip]-1),anchor:[53/128,110/128],scale:h/85}
     }
+    // Bow family uses the native pose_index paths (aim, release, recovery).
+    if(w.id==='arc'){const [lo,hi]=[[0,2],[6,6],[6,12]][stage];return pose(f,'player','light',Math.floor(lo+(hi-lo)*clamp(q,0,1)+.5),h)}
     return pose(f,'player','light',Math.floor(clamp(q,0,.9999)*4)+stage*4,h);
   }
   if(!p.ground)return pose(f,'player','jump',Math.floor(clamp((p.vy+680)/1360,0,.99)*f.clips.player.jump),h);
@@ -30,6 +32,7 @@ export function playerPose(f:Fixture,p:Player):Pose{
 }
 export function enemyPose(f:Fixture,e:Enemy):Pose{
   const n=e.spec.sheet,h=e.spec.artHeight,c=f.clips[n];
+  if(e.state==='bones')return pose(f,n,'death',Math.max(0,(c.death??1)-1),h);
   if(e.dead)return pose(f,n,'death',Math.floor(e.age*14),h);
   if(e.state==='hurt')return pose(f,n,'hurt',Math.floor(e.age*18),h);
   if(e.state==='windup')return pose(f,n,'attack',Math.floor(clamp(e.age/(e.age+Math.max(0,e.timer)),0,.9999)*Math.max(1,Math.floor(c.attack/2))),h);

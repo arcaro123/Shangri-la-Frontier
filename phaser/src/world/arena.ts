@@ -2,7 +2,7 @@ import {Fixture,Input,overlap} from '../core/types';
 import {Tiles} from '../physics/tiles';
 import {Player} from '../player/player';
 import {Enemy} from '../enemies/enemy';
-import {Attack,contact,strikeBox} from '../combat/attack';
+import {Attack,contact,strikeBox,activeContact,attackDamage} from '../combat/attack';
 export interface Shot{x:number;y:number;vx:number;vy:number;dmg:number;kb:number;life:number;hostile:boolean;active:boolean}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export class Arena{
@@ -14,11 +14,13 @@ export class Arena{
   impact(x:number,y:number){for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
   hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){this.contacts++;this.damageDealt+=before-e.hp;this.impact(e.cx,e.cy)}}
   attack(a:Attack,prev:number){
-    const p=this.p,w=a.weapon,damage=w.dmg*this.f.classInfo.dmg*(a.last?1.5*this.f.classInfo.combo:1);
+    const p=this.p,w=a.weapon,damage=attackDamage(a,this.f.classInfo.dmg,this.f.classInfo.combo);
     if(w.kind==='melee'){
-      if(a.t<w.startup||prev>=w.startup+w.active)return;
+      if(!activeContact(a,prev))return;
       const box=strikeBox(p,a);
-      for(const e of this.enemies)if(!e.dead&&this.tiles.clear(p.cx,p.cy,e.cx,e.cy)&&contact(a,box,e.spec.id,e))this.hit(e,damage,a.face,w.kb);
+      let landed=false;
+      for(const e of this.enemies)if(!e.dead&&this.tiles.clear(p.cx,p.cy,e.cx,e.cy)&&contact(a,box,e.spec.id,e.hurtbox())){this.hit(e,damage,a.face,w.kb);landed=true}
+      if(landed&&p.vy>0&&!p.ground)p.vy=Math.min(p.vy,40);
     }else if(!a.fired&&a.t>=w.startup){a.fired=true;if(w.ammo)p.ammo[w.id]--;this.shot(p.cx+a.face*26,p.cy-6,a.face*(w.speed??780),0,damage,w.kb,false)}
   }
   step(dt:number,inp:Input){
@@ -29,11 +31,11 @@ export class Arena{
     if(this.firstAttackTick===null&&this.p.attacks>0)this.firstAttackTick=tick;
     if(this.firstJumpTick===null&&this.p.jumps>0)this.firstJumpTick=tick;
     if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
-    for(const e of this.enemies)e.step(dt,this.p,this.f,this.tiles,enemy=>this.shot(enemy.cx,enemy.cy,enemy.face*560,0,enemy.spec.dmg,0,true),this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2);
+    for(const e of this.enemies)e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2);
     for(const s of this.shots){if(!s.active)continue;s.life-=dt;if(s.life<=0){s.active=false;continue}const count=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*dt/8));
       for(let i=0;i<count&&s.active;i++){s.x+=s.vx*dt/count;s.y+=s.vy*dt/count;if(this.tiles.solid(s.x,s.y)){s.active=false;break}
-        const b={x:s.x-8,y:s.y-4,w:16,h:8};if(s.hostile){if(overlap(b,this.p)&&this.p.damage(s.dmg,s.x))s.active=false}
-        else for(const e of this.enemies)if(!e.dead&&overlap(b,e)){this.hit(e,s.dmg,Math.sign(s.vx),s.kb);s.active=false;break}
+        const b={x:s.x-8,y:s.y-4,w:16,h:8};if(s.hostile){if(overlap(b,this.p.hurtbox())&&this.p.damage(s.dmg,s.x))s.active=false}
+        else for(const e of this.enemies)if(!e.dead&&overlap(b,e.hurtbox())){this.hit(e,s.dmg,Math.sign(s.vx),s.kb);s.active=false;break}
       }}
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
   }
