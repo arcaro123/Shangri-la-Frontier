@@ -1,6 +1,6 @@
 """Same Chromium process, resolution, script and isolated contexts.
 Record observations; do not automatically approve a non-parity prototype."""
-import functools,json,threading,statistics,sys,psutil,time
+import functools,json,threading,statistics,sys,psutil,time,math
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
@@ -53,7 +53,7 @@ try:
                 r["canvas_pixels"]=page.locator("canvas").first.evaluate("(c)=>[c.width,c.height]")
                 assert r["ticks"]==600,r
                 result["runs"][name]=r
-                print(name,json.dumps(r),flush=True)
+                print(name,json.dumps({k:v for k,v in r.items() if k!='trace'}),flush=True)
                 assert not errors,errors
             except Exception:
                 page.screenshot(path=str(out/(name+"-failure.png")))
@@ -63,6 +63,24 @@ try:
     if any(r["contacts"]==0 for r in result["runs"].values()):result["reasons"].append("No contact in one of the runs")
     if any(r["liveTicks"]<540 for r in result["runs"].values()):result["reasons"].append("Insufficient live combat ticks (player defeated before 90% of the scenario)")
     if any(r["canvas_pixels"]!=[960,540] for r in result["runs"].values()):result["reasons"].append("Different render dimensions")
+    # Each engine records the state after the same simulation tick. Compare
+    # individual fields rather than treating an FPS advantage as combat parity.
+    native_trace=result["runs"]["pygame"]["trace"]
+    web_trace=result["runs"]["phaser"]["trace"]
+    assert len(native_trace)==len(web_trace)==600
+    first={}
+    for n,w in zip(native_trace,web_trace):
+        assert n["tick"]==w["tick"]
+        assert len(n["enemyHp"])==len(w["enemyHp"])
+        for field in ("x","y","hp","contacts","grossDamage","enemyHp"):
+            nv,wv=n[field],w[field]
+            delta=max((abs(a-b) for a,b in zip(nv,wv)),default=0) if isinstance(nv,list) else abs(nv-wv)
+            tolerance=.5 if field in ("x","y") else .001
+            if delta>tolerance and field not in first:
+                first[field]={"tick":n["tick"],"pygame":nv,"phaser":wv,"delta":delta}
+    result["firstDivergence"]=first
+    if first:result["reasons"].append("Tick-level state differences remain; inspect firstDivergence")
+    print("firstDivergence",json.dumps(first),flush=True)
     # Explicitly no automatic go-ahead even if FPS is numerically higher.
 finally:
     (out/"comparison.json").write_text(json.dumps(result,indent=2))
