@@ -7,9 +7,10 @@ import {playerPose,enemyPose,Pose} from '../animations/poses';
 import {ArenaLighting} from './lighting';
 import {ArenaAudio} from '../audio/mixer';
 const base=import.meta.env.BASE_URL+'fixture/';
-declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;report?:unknown;renderer:string}}}
+declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
   private weaponKey='';private hudText='';
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
@@ -38,6 +39,7 @@ export class CombatScene extends Phaser.Scene{
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
       if(this.bench)this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart,this.arena.ticks);
+      if(this.captureTick>0&&this.arena.ticks===this.captureTick){this.finished=true;window.vortexPreview!.captured=this.captureTick;return}
       if(this.bench&&this.arena.ticks>=this.f.script.length){
         this.finished=true;
         const p=this.arena.p;
@@ -69,7 +71,8 @@ export class CombatScene extends Phaser.Scene{
   update(){
     if(!this.arena||this.finished)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
-    const alpha=this.clock.advance(this.frameDt,()=>{if(!this.bench||this.arena.ticks<this.f.script.length){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena;this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
+    const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena;this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
+    const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
     const pose=playerPose(this.f,p),pos=xy(p);
