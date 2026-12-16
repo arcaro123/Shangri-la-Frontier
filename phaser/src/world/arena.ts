@@ -14,7 +14,7 @@ export class Arena{
   constructor(readonly f:Fixture){this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player);this.enemies=f.actors.map(x=>new Enemy(x));const boss=this.enemies.find(e=>e.spec.boss);if(!boss)throw Error('Missing native arena guardian');this.ogre=new OgreController(boss,f,{hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
   shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean,w=16,h=8,life=1.2,kind='arrow'){const s=this.shots.find(x=>!x.active);if(!s)return;Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,life,active:true,w,h,kind});if(!hostile)this.shotsFired++}
   impact(x:number,y:number){if(this.lights.length<8)this.lights.push({x,y,life:.18});for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
-  hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){this.contacts++;this.damageDealt+=before-e.hp;this.cues.push(e.dead?'die':e.armor?'hit_armor':'hit');this.impact(e.cx,e.cy)}}
+  hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){if(e.hp<before){this.contacts++;this.damageDealt+=before-e.hp;}this.cues.push(e.dead?'die':e.armor?'hit_armor':'hit');this.impact(e.cx,e.cy)}}
   attack(a:Attack,prev:number){
     const p=this.p,w=a.weapon,damage=attackDamage(a,this.f.classInfo.dmg,this.f.classInfo.combo);
     if(prev<w.startup&&a.t>=w.startup)this.cues.push(w.kind==='ranged'?'shoot':w.style==='thrust'?'thrust':'slash');
