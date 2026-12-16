@@ -5,6 +5,7 @@ import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
 import {playerPose,enemyPose,enemyFacing,Pose} from '../animations/poses';
 import {weaponGrip} from '../animations/grip';
+import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {ArenaLighting} from './lighting';
 import {ArenaAudio} from '../audio/mixer';
@@ -20,6 +21,7 @@ export class CombatScene extends Phaser.Scene{
   private statusPlate!:Phaser.GameObjects.Graphics;
   private combatLabels:Phaser.GameObjects.Text[]=[];
   private shadows:Phaser.GameObjects.Ellipse[]=[];
+  private rollGhosts:Phaser.GameObjects.Sprite[]=[];
   private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
@@ -43,6 +45,7 @@ export class CombatScene extends Phaser.Scene{
     this.lighting=new ArenaLighting(this,this.f);
     this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
     this.add.image(0,0,'vignette').setOrigin(0).setDepth(8);
+    this.rollGhosts=Array.from({length:16},()=>this.add.sprite(0,0,'player_roll',0).setDepth(1.9).setVisible(false));
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
@@ -95,6 +98,13 @@ export class CombatScene extends Phaser.Scene{
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
     const pose=playerPose(this.f,p),pos=xy(p);
     this.drawActor(this.sprites[0],pose,...pos,p.face);
+    const geo=this.f.geometry.player;
+    for(let i=0;i<this.rollGhosts.length;i++){
+      const ghost=p.visual.ghosts[i],sprite=this.rollGhosts[i];
+      if(!ghost){sprite.setVisible(false);continue}
+      this.drawActor(sprite,{sheet:'player_roll',index:ghost.index,anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*this.f.player.artHeight/geo.height))/128},ghost.x,ghost.y,ghost.face);
+      sprite.setAlpha(rollGhostAlpha(ghost.life));
+    }
     // Attach the original weapon cell to the authored hand position.
     const id=p.attack?.weapon.id??p.kit[p.lastSlot],art=this.f.weaponArt[id];
     const grip=weaponGrip(pose,...pos,p.face,this.f.weapons[id],p.attack,art.fixed);
@@ -154,11 +164,14 @@ export class CombatScene extends Phaser.Scene{
     }
     for(const h of this.arena.hazards){const b=h.box();this.effects.fillStyle(0xffc878,.28).fillRect(b.x,b.y,b.w,b.h).lineStyle(1,0xffc878).strokeRect(b.x,b.y,b.w,b.h)}
     for(const s of this.arena.shots)if(s.active){
-      if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(0xff965a).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2)}
-      else this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4)
+      if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(0xff965a).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2).fillStyle(0xfff0c8).fillTriangle(s.x-s.w/6,s.y+s.h/2,s.x,s.y,s.x+s.w/6,s.y+s.h/2)}
+      else if(s.kind==='arrow'){
+        const n=Math.hypot(s.vx,s.vy)||1,dx=s.vx/n,dy=s.vy/n,x=s.x,y=s.y;
+        this.effects.lineStyle(3,0x5a3c28).lineBetween(x-dx*12,y-dy*12,x+dx*8,y+dy*8).lineStyle(1,s.hostile?0xe6dcbe:0xf0dda0).lineBetween(x-dx*12,y-dy*12,x+dx*8,y+dy*8).fillStyle(0xebebf5).fillTriangle(x+dx*13,y+dy*13,x+dx*6-dy*3,y+dy*6+dx*3,x+dx*6+dy*3,y+dy*6-dx*3);
+      }else this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4)
     }
     for(const s of this.arena.sparks)if(s.active)this.effects.fillStyle(0xe9b276,Math.min(1,s.life/.15)).fillRect(s.x,s.y,2,2);
-    if(p.invuln>0)this.effects.lineStyle(1,0xe0c27c).strokeEllipse(p.cx,p.y+p.h,30,6);
+    // Native benchmark disables flashing; do not draw an extra invulnerability ring.
     this.air.clear();
     for(const a of airParticles(this.f,this.f.initialTime+this.arena.ticks/60)){
       if(a.shape==='dot')this.air.fillStyle(a.color).fillRect(a.x,a.y,a.size,a.size);
