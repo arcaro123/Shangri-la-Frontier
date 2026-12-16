@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import type {Fixture} from '../core/types';
 import type {Arena} from '../world/arena';
+import {ambientRGB} from './light-field';
 // CPU composition only at the native low-detail 160x90 field resolution;
 // the 960x540 world multiplication and additive sprites are GPU blended.
 // Texture refresh is skipped if neither positions nor impact strength changed.
@@ -40,14 +41,16 @@ export class ArenaLighting{
     if(!this.fullRate&&now-this.lastRefresh<1000/30-0.5)return;
     const scale=this.f.lightSize[0]/this.f.width;
     const px=Math.trunc(x*scale),py=Math.trunc(y*scale);
-    const key=[px,py,...a.lights.flatMap(l=>[Math.round(l.x*scale),Math.round(l.y*scale),Math.round(l.life*100)])].join(':');
+    const rgb=ambientRGB(this.f.lightBase,a.ticks+1);
+    const key=[...rgb,px,py,...a.lights.flatMap(l=>[Math.round(l.x*scale),Math.round(l.y*scale),Math.round(l.life*100)])].join(':');
     if(key===this.previous)return;
     this.previous=key;
     this.lastRefresh=now;
     const ctx=this.field.getContext();
     ctx.globalCompositeOperation='copy';ctx.globalAlpha=1;
-    ctx.drawImage(this.staticMap,0,0);
+    ctx.fillStyle='rgb('+rgb.join(',')+')';ctx.fillRect(0,0,this.f.lightSize[0],this.f.lightSize[1]);
     ctx.globalCompositeOperation='lighter';
+    ctx.drawImage(this.staticMap,0,0);
     ctx.drawImage(this.playerMask,px-48,py-48);
     for(const l of a.lights){ctx.globalAlpha=Math.max(0,Math.min(1,l.life/.18));ctx.drawImage(this.impactMask,Math.round(l.x*scale)-16,Math.round(l.y*scale)-16)}
     ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';this.field.refresh();this.refreshes++;this.composeMs+=performance.now()-now;
