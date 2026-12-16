@@ -150,6 +150,10 @@ try:
         report["engine_gameplay_median_fps"]=round(statistics.median(s["fps"] for s in samples),2)
         report["engine_gameplay_median_cpu_ms"]=round(statistics.median(s["cpu"] for s in samples),2)
         report["engine_gameplay_max_p95_ms"]=round(max(s["p95"] for s in samples),2)
+        report["engine_recent_worst_frame_ms"]=round(max(s["worstFrameMs"] for s in samples),2)
+        report["engine_recent_worst_cpu_ms"]=round(max(s["worstCpuMs"] for s in samples),2)
+        report["gameplay_stalls_over_50ms"]=samples[-1]["stall50"]-state["stall50"]
+        report["gameplay_stalls_over_250ms"]=samples[-1]["stall250"]-state["stall250"]
         report["engine_gameplay_median_update_ms"]=round(statistics.median(s["updateMs"] for s in samples),2)
         report["engine_gameplay_median_draw_ms"]=round(statistics.median(s["drawMs"] for s in samples),2)
         canvas.screenshot(path=str(out/"first-biome-gameplay.png"))

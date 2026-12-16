@@ -254,3 +254,33 @@ edit("entities","        if self.slow > 0:\n            self.slow -= dt\n       
      "        _cosmetic_dt=dt\n        if self.slow > 0:\n            self.slow -= dt\n            dt *= 0.45\n            if random.random() < 1-.85**(_cosmetic_dt*60):")
 edit("entities","            if random.random() < 0.1:\n                g.burst(self.cx, self.cy, (120, 230, 90)",
      "            if random.random() < 1-.9**(_cosmetic_dt*60):\n                g.burst(self.cx, self.cy, (120, 230, 90)")
+
+# Combat anti-stutter: impact feedback must not pause global simulation.
+# Keep the existing manually set short-pause input path for special legacy
+# states and regression tests, but no ordinary impact can request it.
+shutil.copyfile(Path(__file__).with_name("vortex_combat_smooth.py"),root/"vortex_combat_smooth.py")
+edit("game",'''    def add_hitstop(self, t):
+        self.hitstop = max(self.hitstop, t)''',
+     '''    def add_hitstop(self, t):
+        # Fluid combat: keep local recoil, hit flash, particles and shake.
+        # Do not stop input, enemy movement or world clocks on a hit.
+        self.hitstop = 0.0''')
+edit("game","        self.slowmo = 1.6","        self.slowmo = 0.0")
+edit("game",'''        self._pursuit_budget=3
+        from . import vortex_neighbors as VN''',
+     '''        # At most one expensive navigation search per frame. Other
+        # enemies retain their native movement and retry on the next step.
+        self._pursuit_budget=1
+        from . import vortex_neighbors as VN''')
+edit("game",'''            z = 1.0 + self.punch
+            big = pygame.transform.scale(self.world, (int(W * z), int(H * z)))
+            real.blit(big, (-(big.get_width() - W) // 2, -(big.get_height() - H) // 2))''',
+     '''            from . import vortex_combat_smooth
+            vortex_combat_smooth.impact_zoom(self,real,W,H)''')
+# The original pixel/exceptional atlas frames are read-only sources for
+# scale/flip/colour/fade operations. Keep subsurface views instead of copying
+# every cell when an attack clip is first observed. Other sheets retain their
+# old copy semantics (weapons, props, etc.).
+edit("sprites",'''        _strips[key] = [img.subsurface((i * frame_w, 0, frame_w, img.get_height())).copy() for i in range(n)]''',
+     '''        cells=[img.subsurface((i * frame_w, 0, frame_w, img.get_height())) for i in range(n)]
+        _strips[key]=cells if name.startswith(("pixel/","exceptional/")) else [c.copy() for c in cells]''')

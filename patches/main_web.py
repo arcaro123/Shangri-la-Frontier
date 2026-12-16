@@ -21,6 +21,13 @@ async def main():
     restore_browser_files(DATA_DIR)
     loading_stage(55, "Carregant recursos...")
     game=Game()
+    # Decode common combat clips at startup, one atlas per browser yield.
+    # This shifts first-use work away from the first enemy attack.
+    from deepcells.vortex_combat_smooth import warm_jobs, WARM_BUDGET
+    if sys.platform=="emscripten":
+        for name,used in warm_jobs():
+            loading_stage(60+int(23*used/WARM_BUDGET),"Preparant animacions de combat...")
+            await asyncio.sleep(0)
     loading_stage(85, "Preparant el refugi...")
     game.draw()
     pygame.display.flip()
@@ -60,7 +67,8 @@ async def main():
                         gate=next((o["x"] for o in getattr(game,"hub_objs",()) if o.get("kind")=="play"),-1) if hub else -1
                         platform.window.vortexTelemetry.record(monitor.fps,monitor.cpu*1000,monitor.p95,game._perf_level,
                             game.mode,getattr(game,"level_no",-1),bool(hub),float(getattr(player,"cx",0)),float(gate),
-                            *getattr(game,"_vortex_stage_ms",(0.,0.)),game._frame_target,refresh)
+                            *getattr(game,"_vortex_stage_ms",(0.,0.)),game._frame_target,refresh,
+                            monitor.worst_frame_ms,monitor.worst_cpu_ms,monitor.stall50,monitor.stall250)
                     except Exception:pass
             await asyncio.sleep(0)
         else:

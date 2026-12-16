@@ -45,8 +45,15 @@ class FrameMonitor:
         self.bad=0.
         self.good=0.
         self.late=0.
+        # Include rare long frames in diagnostics even though the quality
+        # estimator ignores tab suspension. A median FPS cannot show them.
+        self.stall_samples=deque(maxlen=240)
+        self.stall50=self.stall250=0
     def record(self,elapsed,cost):
         if elapsed<=0:return
+        self.stall_samples.append((elapsed,cost))
+        if elapsed>=.050:self.stall50+=1
+        if elapsed>=.250:self.stall250+=1
         # Ignore tab suspension when choosing graphical quality.
         if elapsed>.25:
             self.bad=self.good=self.late=0.
@@ -68,6 +75,10 @@ class FrameMonitor:
         if self.good>3.0 and self.level>0:
             self.level-=1;self.good=0.
     @property
+    def worst_frame_ms(self):return 1000*max((e for e,c in self.stall_samples),default=0.)
+    @property
+    def worst_cpu_ms(self):return 1000*max((c for e,c in self.stall_samples),default=0.)
+    @property
     def fps(self):return 1/max(.001,self.interval)
     @property
     def p95(self):
@@ -79,9 +90,10 @@ def overlay(g):
     import pygame
     m=getattr(g,"_frame_monitor",None)
     if m is None:return
-    g.screen.fill((13,20,29),(12,101,244,48))
+    g.screen.fill((13,20,29),(12,101,280,69))
     g.draw_text("FPS %d/%d · CPU %.1f ms"%(round(m.fps),getattr(g,"_frame_target",60),m.cpu*1000),g.f_small,(220,239,215),18,107,shadow=False)
     g.draw_text("P95 %.1f ms  ·  Qualitat %s"%(m.p95,("Alta","Adaptativa","Baixa")[m.level]),g.f_small,(212,200,163),18,128,shadow=False)
+    g.draw_text("Pitjor %.0f ms · >50 ms: %d"%(m.worst_frame_ms,m.stall50),g.f_small,(212,200,163),18,148,shadow=False)
 
 def present_world(g,target):
     """Use the actual display as scale destination when formats match.
