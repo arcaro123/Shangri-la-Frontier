@@ -102,7 +102,7 @@ export class CombatScene extends Phaser.Scene{
         .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245)}
       this.weapon.setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
     }
-    for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==frame)s.setFrame(frame)}
+    for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
     for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined);this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);this.drawActor(this.sprites[i+1],pose,...pos,enemyFacing(e,pose),!e.dead||e.age<.8);
       if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
