@@ -18,8 +18,8 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
 
 ## F2 — cua estricta
-1. [ ] Paritat dels contactes del combat: primera divergència a tick 180. La traça de l'execució 49795306220 detecta acceleració prematura de l'arquer a tick 163 (últim pas d'atordiment). Correcció i test de regressió a 9eb29b7e2b53c23b46e2b9879a8a527647669d19 i 787cf7f51b093a0aa0c5512df1b219ee3ddc6670; pendent de CI. No declarar paritat per coincidència de totals.
-2. [ ] Revisió visual de les captures reals i l'àudio de la sala. Conservació de recursos i comportaments dinàmics.
+1. [x] Paritat dels contactes del combat de l'escenari: execució 49800718890 amb correcció de l'atordiment, 14 tests i firstDivergence={} durant els 600 ticks. Comparació x/y amb tolerància 0,5 px i HP/contactes/dany amb tolerància 0,001. El nou test de regressió espera una execució posterior.
+2. [ ] En curs: revisió visual. Les captures antigues a >=90 no coincideixen temporalment i no són vàlides per comparar poses. Afegides captures congelades a ticks 90 i 180 en sessions separades i a 960×540; pendent de CI i revisió. No barrejar readback de pantalla amb el benchmark. Conservació de recursos i comportaments dinàmics. L'àudio es valida després del punt visual.
 3. [ ] Rendiment comparable: mateixa resolució i càrrega; mesurar FPS/percentils/microaturades, memòria i resposta de controls. Diferenciar latència lògica i física. Mesurar en GPU real abans de concloure 60 FPS estables.
 4. [ ] Tancar F2 només amb evidències de benefici suficient i comparabilitat. Després començar F3.
 
