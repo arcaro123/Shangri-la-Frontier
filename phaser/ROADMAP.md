@@ -32,3 +32,8 @@ Actions 49806937556: compilació correcta, 21 tests superats, 74 primitives ambi
 - F2.1: tancada per a la sala comparativa, no per a tota la campanya.
 - F2.2: en curs. Punts d'agafada de les armes i cicles originals de cursa, frenada, gir, salt, aterratge i parpelleig incorporats. El mòdul independent player-motion.ts ha compilat localment amb TypeScript strict i ha superat sis assercions de Node. La integració i els tests de GitHub encara requereixen comprovació. No s'inicia F2.3 fins a revisar la compilació i les captures.
 - F2.3: fidelitat sonora pendent. F2.4: rendiment pendent. F2.5: validació final pendent. Les fases F3–F11 no han començat.
+
+## F2.2 — Evidència validada i pas següent
+- Actions 49838041373: 49/49 tests, 600/600 fotogrames del guardià (sheet/index/face), firstDivergence={}, firstShownHpDivergence=null. Les quatre discrepàncies de frontera s'han resolt amb el rellotge absolut de canvi d'estat. Aquesta validació correspon només a l'escenari i seqüència comparats.
+- Següent subpunt: comparar la selecció real de cel·la del jugador, incloent el fallback de fotogrames transparents, amb diagnòstic de locomoció i atac. Després, enemics normals. No es declara paritat gràfica global.
+- Rendiment CI per programari: 46,13 FPS Pygame / 24,76 FPS Phaser; PSS final 724,33/408,77 MiB. No s'ha demostrat el benefici de rendiment ni 60 FPS en GPU real. F2 NOT_APPROVED; main i publicació intactes.
