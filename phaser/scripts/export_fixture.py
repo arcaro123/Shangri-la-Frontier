@@ -84,6 +84,7 @@ def capture_lighting(cam,theme):
         g.screen=old_screen
         g.boss=None
 g.enemies=[];g.boss=None;p.draw=lambda *a,**kw:None
+SPR._web_low_detail=g._web_low_detail
 g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;biome_living.air=lambda *args:None;SPR.set_light_target(g.world)
 try:g.draw_world(cam)
 finally:
@@ -102,7 +103,11 @@ glow_mask("player-field",96,160*1.15*.25,min(1.,.55*1.8),(84,76,58))
 # Representative native weapon flash, separate from the authored sprites.
 glow_mask("impact-direct",80,40,.9,(225,225,240))
 glow_mask("impact-field",32,40*1.15*.25,1.,(225,225,240))
-art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png","torch.png","vignette.png")}
+# Enemy.hp_bar's warning is below the 28px threshold for the light field.
+glow_mask("warning-direct",48,24,.6,(255,200,60))
+glow_mask("wave-direct",80,40,.8,(255,150,90))
+glow_mask("wave-field",32,40*1.15*.25,1.,(255,150,90))
+art={};hashes={name:hashlib.sha256((out/name).read_bytes()).hexdigest() for name in ("arena.png","static-light.png","player-direct.png","player-field.png","impact-direct.png","impact-field.png","warning-direct.png","wave-direct.png","wave-field.png","torch.png","vignette.png")}
 for name in sorted({"player",*(a["sheet"] for a in actors)}):
     for role in PX.INDEX[name]:
         source=SPR.ASSETS/"pixel"/f"{name}_{role}.png"
@@ -141,9 +146,10 @@ p.weapons=["espasa","arc"];p.atk=None
 grid=["".join(g.room.tile(x+ox//TILE,y+oy//TILE) for x in range(20)) for y in range(12)]
 c=CLASS_BY_ID["espadatxi"]
 # Preserve the actual sound catalogue, native priorities, gains and limits.
-from deepcells import sound as SND
+from deepcells import sound as SND, browser_audio
 audio_events={}
-for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss"):
+audio_durations={}
+for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning"):
     variants=[]
     for suffix in ("","_2","_3") if name!="roll" else ("",):
         path=SPR.ASSETS/"audio"/(name+suffix+".ogg")
@@ -151,16 +157,17 @@ for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","dj
         rel="sound/"+path.name;dst=out/rel;dst.parent.mkdir(exist_ok=True)
         shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
         variants.append(rel)
+        audio_durations[rel]=browser_audio.DURATIONS["audio/"+path.name]
     assert variants,name
     group=SND.EVENT_GROUP[name]
-    audio_events[name]=dict(clips=variants,group=group,gain=.40 if name=="roll" else SND.GAIN[group],cooldown=SND.COOLDOWNS.get(name,.18),gap=SND.GROUP_GAP[group],priority=SND.PRIORITY.get(name,1))
+    audio_events[name]=dict(clips=variants,group=group,gain=g.opts["vol"]*(.40 if name=="roll" else SND.GAIN[group]),cooldown=SND.COOLDOWNS.get(name,.18),gap=SND.GROUP_GAP[group],priority=SND.PRIORITY.get(name,1))
 music={}
 for name in ("combat","coves"):
     path=SPR.ASSETS/"music"/(name+".ogg")
     rel="sound/music_"+name+".ogg";dst=out/rel
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
     music[name]=rel
-audio=dict(events=audio_events,music=music,musicGain=SND.MUSIC_GAIN)
+audio=dict(events=audio_events,durations=audio_durations,music=music,musicGain=g.opts["music"]*SND.MUSIC_GAIN)
 fixture=dict(lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
@@ -207,4 +214,6 @@ with zipfile.ZipFile(audit_dir/"patched-python-source.zip","w",zipfile.ZIP_DEFLA
 # Native actual initial frame, separate from the static exported terrain.
 g.draw();pygame.image.save(g.screen,str(audit_dir/"native-initial.png"))
 print("Audited",len(inventory),"patched modules;",len(WEAPONS),"weapons;",len(CLASSES),"classes;",len(LEVELS),"biomes;",len(art),"original sheets")
+from audio_traces import export_audio_traces
+export_audio_traces(audit_dir)
 pygame.quit()

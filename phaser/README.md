@@ -1,6 +1,27 @@
 # VORTEX · migració experimental, bloc 0–2
 Base immòbil: 6af885aeef09fc68950e85125dc11a7aba9579fd. No és la substitució del joc, ni una versió reduïda presentada com a final. La branca main i els ZIP originals no es modifiquen.
 
+## Prova de rendiment F2
+
+L'[estat de la sala i les mesures](ROADMAP.md) recull la validació actual. Els apartats d'iteracions de més avall conserven resultats històrics.
+
+Per mesurar la GPU de l'ordinador, descarrega l'artefacte **VORTEX-F2** de la migració a GitHub Actions. Extreu el ZIP i obre `VORTEX-F2.html` en un navegador de sobretaula amb acceleració gràfica. Mantén la pestanya visible durant els 600 passos i prem **Descarrega informe JSON**. L'HTML funciona sense connexió i no envia cap dada. El fitxer conté la revisió, el dispositiu que declara WebGL, els intervals de fotograma, el temps descartat i la traça de combat. Si el navegador oculta el dispositiu, l'absència d'un avís de renderització per programari no acredita que s'hagi utilitzat una GPU física.
+
+L'artefacte **phaser-preview-static** és la versió jugable. Amb un servidor estàtic a l'arrel de l'artefacte, obre `index.html` per jugar amb so o `index.html?bench=1&report=1` per executar la prova silenciada.
+
+### Reproducció tècnica
+
+La preparació completa dels ZIP, els pegats i els recursos es troba a [phaser-migration.yml](../.github/workflows/phaser-migration.yml). Després de preparar els dos motors, executa des de l'arrel del repositori les comprovacions següents.
+
+```sh
+python phaser/scripts/pack_benchmark.py
+python phaser/scripts/check_audio.py
+python phaser/scripts/compare_browser.py
+python phaser/scripts/check_benchmark.py
+```
+
+Per a la comparativa local es pot indicar l'executable amb `VORTEX_CHROMIUM` i activar el compositor per CPU amb `VORTEX_CPU_COMPOSITOR=1`. Els dos motors comparteixen els paràmetres de Chromium. El dispositiu WebGL continua sent SwiftShader. Les regressions de la simulació o de les poses fan fallar la prova. L'informe `phaser-results/comparison.json` separa la paritat mesurada de la sala (`arenaParity`) de l'aprovació final (`gate`). La comprovació de l'HTML descarregable desactiva la xarxa i compara els seus 600 passos amb la traça de Phaser.
+
 ## Auditoria
 - Publicat: a48d32ce4bcb1500e230699558733978ce768830, Actions 49752307377 (success).
 - Candidat més recent: 6af885aeef09fc68950e85125dc11a7aba9579fd, Actions 49752436056 i 49752436057 (success): inclou correcció de visibilitat del jugador i totes les millores de combat i rendiment. Els arbres de main i candidat tenen històries diferents perquè les publicacions són commits d'arbres validats.
@@ -19,7 +40,7 @@ Base immòbil: 6af885aeef09fc68950e85125dc11a7aba9579fd. No és la substitució 
 Phaser 3 + WebGL obligatori, TypeScript strict i Vite base relativa. Motor independent sense dependència de Phaser: core, physics, player, combat, weapons, enemies, bosses, world. Adaptador de textures a animations/rendering i HUD ui. La resta de dominis tenen fitxer d'abast explícit, sense aparentar que han estat portats. Pas fix de 60 Hz amb interpolació a la freqüència real de render; màxim 5 passos per frame, temps descartat mesurat. El prototip usa el terreny, sprite sheets originals, geometria, dimensions, armes i classes exportats de la versió candidata.
 
 ## Sala comparativa
-Arena real generada amb llavor 31749 del bioma 0, capità original, esquelet, arquer i ratpenat. Càmera fixada per a la comparació, mateix inici, script d'entrada i equip espasa/arc. Llanca seleccionable manualment al prototip. Pygame executa el seu motor real en un build separat sense desar progrés; Phaser executa un primer model de combat de la sala, **no la IA/combos/col·lisions completes**. Les textures de fons/terreny són una captura estàtica del dibuix original en aquesta sala; no reprodueix encara les llums i decoracions dinàmiques. Aquestes diferències impedeixen declarar paritat o un guany comparable a la versió completa. No s'aprova la porta de fase 2 fins que hi hagi mesura real, contacte en ambdós motors, i comparabilitat semàntica/gràfica suficient.
+Arena real generada amb llavor 31749 del bioma 0, capità original, esquelet, arquer i ratpenat. Càmera fixada per a la comparació, mateix inici, script d'entrada i equip espasa/arc. Llanca seleccionable manualment al prototip. Pygame executa el seu motor real en un build separat sense desar progrés; Phaser executa un primer model de combat de la sala, **no la IA/combos/col·lisions completes**. El fons i el terreny provenen del dibuix original de la sala. Les torxes, les partícules i la il·luminació es calculen per separat. Els resultats corresponen a aquest escenari concret.
 Controls: A/D o fletxes, espai/W salt, C/Shift esquiva, J/K atac; 1 espasa, 2 llança, 3 arc (només manual). R recarrega la sala. Dispositius mòbils bloquejats. No escriu localStorage, no importa ni modifica desaments.
 Benchmark: 600 passos de simulació, mateix input tick a tick. Mesura intervals de render, p50/p95/p99/màxim, temps CPU simulació i draw, aturades >50/>250 ms, contactes, dany, temps descartat, heap JS (no és la memòria total de WASM/GPU). Latència hardware no mesurada. Resultats i captures del navegador a l'artefacte de CI. No es confon refresh amb FPS.
 Execució: la CI construeix el directori game/ amb el pipeline original, executa export_fixture.py, compila Vite i una variant de benchmark Pygbag. Sense deploy; el directori phaser-preview es genera com artefacte. Fase 11 decidirà desplegament separat, mai substituir main sense aprovació.

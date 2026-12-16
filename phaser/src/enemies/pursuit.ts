@@ -27,7 +27,7 @@ export function plan(e:Body,t:Tiles,f:Pick<Fixture,'gravity'|'maxFall'>,tx:numbe
 export class Pursuit{
   jumpCd=0;nextPath=0;motion:{vx:number;start:number;drop:boolean;air:boolean;elapsed:number}|null=null;drop=false;
   update(e:Body,t:Tiles,f:Pick<Fixture,'gravity'|'maxFall'>,p:Body,time:number,dt:number,archer:boolean,budget:{remaining:number}){
-    this.jumpCd=Math.max(0,this.jumpCd-dt);this.drop=false;
+    this.drop=false;
     const m=this.motion;
     if(m){m.elapsed+=dt;if(!e.ground)m.air=true;if((e.ground&&m.air&&m.elapsed>.09)||m.elapsed>1.5)this.motion=null;else{if(e.hitWall)m.vx=0;e.vx=m.vx;this.drop=m.drop&&feet(e)<m.start+3;return true}}
     const tx=cx(p),ty=feet(p)-e.h/2,dx=tx-cx(e),dy=ty-cy(e);

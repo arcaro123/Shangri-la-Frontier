@@ -3,17 +3,19 @@ import {Fixture,Action,Input} from '../core/types';
 import {Arena} from '../world/arena';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
-import {playerPose,enemyPose,enemyFacing,Pose} from '../animations/poses';
+import {playerPose,enemyPose,enemyFacing,enemyAlpha,Pose} from '../animations/poses';
 import {weaponGrip} from '../animations/grip';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
+import {BackdropPipeline,LightPipeline} from './world-pipelines';
 import {ArenaLighting} from './lighting';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
-const base=import.meta.env.BASE_URL+'fixture/';
+import {offline,imageURL} from '../core/fixture';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
-  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  private interrupted=false;
   private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
   private weaponKey='';
@@ -21,20 +23,33 @@ export class CombatScene extends Phaser.Scene{
   private bossStatus!:Phaser.GameObjects.Text;
   private statusPlate!:Phaser.GameObjects.Graphics;
   private combatLabels:Phaser.GameObjects.Text[]=[];
+  private warnings:Phaser.GameObjects.Image[]=[];
   private shadows:Phaser.GameObjects.Ellipse[]=[];
   private rollGhosts:Phaser.GameObjects.Sprite[]=[];
   private air!:Phaser.GameObjects.Graphics;
-  trace:{tick:number;x:number;y:number;hp:number;shownHp:number;enemyPoses:{actor:number;kind:string;pose:{sheet:string;index:number;face:number}|null;visual:{time:number;state:string;vx:number;vy:number;face:number;hp:number;age:number;timer:number;walkPhase:number|null;hurtUntil:number;shotAt:number|null}}[];playerPose:{sheet:string;index:number;face:number};playerVisual:{ground:boolean;vx:number;vy:number;anim:number;roll:number;stun:number;hurt:number;jump:number;land:number;stride:number|null;transition:number;attack:{id:string;t:number;combo:number}|null};bossPose:{sheet:string;index:number;face:number}|null;bossVisual:{time:number;tele:number;swing:number;actionAge:number;stateAge:number};enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
+  trace:{tick:number;x:number;y:number;hp:number;shownHp:number;enemyPoses:{actor:number;kind:string;pose:{sheet:string;index:number;face:number;alpha:number}|null;visual:{time:number;state:string;vx:number;vy:number;face:number;hp:number;age:number;timer:number;walkPhase:number|null;hurtUntil:number;shotAt:number|null}}[];playerPose:{sheet:string;index:number;face:number};playerVisual:{ground:boolean;vx:number;vy:number;anim:number;roll:number;stun:number;hurt:number;jump:number;land:number;stride:number|null;transition:number;attack:{id:string;t:number;combo:number}|null};bossPose:{sheet:string;index:number;face:number}|null;bossVisual:{time:number;tele:number;swing:number;actionAge:number;stateAge:number};enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
-  preload(){this.load.image('arena',base+'arena.png');this.load.image('hud-portrait',base+'hud-portrait.png');for(const id of Object.keys(this.f.weapons))this.load.image('hud-weapon_'+id,base+'hud-weapon_'+id+'.png');this.load.image('vignette',base+'vignette.png');
-    this.load.spritesheet('torch',base+'torch.png',{frameWidth:20,frameHeight:this.f.torchHeight});
-    for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field'])this.load.image(name,base+name+'.png');
-    if(!this.bench)ArenaAudio.preload(this,this.f.audio);for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128});for(const [id,art] of Object.entries(this.f.weaponArt)){this.load.image('weapon_'+id,base+'weapon_'+id+'.png');if(art.drawn!==undefined)this.load.image('weapon_'+id+'_drawn',base+'weapon_'+id+'_drawn.png')}}
+  preload(){
+    const image=(name:string)=>this.load.image(name,imageURL(name));
+    for(const name of ['arena','hud-portrait','vignette','static-light','player-direct','player-field','impact-direct','impact-field','warning-direct','wave-direct','wave-field'])image(name);
+    this.load.spritesheet('torch',imageURL('torch'),{frameWidth:20,frameHeight:this.f.torchHeight});
+    if(!this.bench)ArenaAudio.preload(this,this.f.audio);
+    for(const name of Object.keys(this.f.art))this.load.spritesheet(name,imageURL(name),{frameWidth:128,frameHeight:128});
+    for(const [id,art] of Object.entries(this.f.weaponArt)){
+      image('hud-weapon_'+id);
+      image('weapon_'+id);
+      if(art.drawn!==undefined)image('weapon_'+id+'_drawn');
+    }
+  }
   create(){
+    const pipelines=(this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).pipelines;
+    pipelines.add('BackdropPipeline',new BackdropPipeline(this.game));
+    pipelines.add('LightPipeline',new LightPipeline(this.game));
     this.arena=new Arena(this.f);
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
-    this.add.image(0,0,'arena').setOrigin(0);
+    this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     this.torches=this.f.torches.map(t=>this.add.sprite(t.x,t.y,'torch',0).setOrigin(0));
+    this.warnings=this.arena.enemies.map(()=>this.add.image(0,0,'warning-direct').setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
     this.shadows=this.arena.enemies.map(e=>this.add.ellipse(e.cx,e.y+e.h,Math.floor(e.w*1.15/4)*4||8,8,0x000000,90/255).setVisible(!e.flying));
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
@@ -45,7 +60,7 @@ export class CombatScene extends Phaser.Scene{
     this.air=this.add.graphics().setDepth(5);
     this.lighting=new ArenaLighting(this,this.f);
     this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
-    this.add.image(0,0,'vignette').setOrigin(0).setDepth(8);
+    this.lighting.overlay.setPipeline('LightPipeline');
     this.rollGhosts=Array.from({length:16},()=>this.add.sprite(0,0,'player_roll',0).setDepth(1.9).setVisible(false));
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
@@ -66,18 +81,35 @@ export class CombatScene extends Phaser.Scene{
         this.finished=true;
         const p=this.arena.p;
         window.vortexPreview!.report={...this.metrics.report(),steady:this.metrics.report(61),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,netDamage:this.arena.enemies.reduce((sum,e)=>sum+e.spec.hp-e.hp,0),trace:this.trace,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,lightMode:this.lighting.fullRate?'full':'optimized',lightRefreshes:this.lighting.refreshes,lightComposeMs:this.lighting.composeMs,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
-        if(new URLSearchParams(location.search).has('report'))this.showReport(window.vortexPreview!.report);
+        if(offline||new URLSearchParams(location.search).has('report'))this.showReport(window.vortexPreview!.report);
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
     document.getElementById('message')!.textContent='';
+    if(this.bench){
+      this.interrupted=document.hidden;
+      this.game.events.on(Phaser.Core.Events.HIDDEN,()=>{this.interrupted=true});
+    }
     this.last=performance.now();
   }
   private showReport(report:unknown){
     const r=report as {fps:number|null;steady:{fps:number|null;p95:number|null};stalls50:number};
+    const gl=(this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
+    const debug=gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer:string=debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER);
+    const software=/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);
+    const environment={
+      revision:offline?.revision,reference:this.f.revision,seed:this.f.seed,
+      canvas:[this.game.canvas.width,this.game.canvas.height],devicePixelRatio:window.devicePixelRatio,
+      renderer,softwareDetected:software,interrupted:this.interrupted,audio:'muted'
+    };
     const panel=document.createElement('section');panel.style.cssText='position:fixed;right:16px;bottom:16px;max-width:320px;padding:16px;background:#101620;color:#f4dfb1;border:1px solid #aa956e;z-index:10;font:14px system-ui';
     const text=document.createElement('p');text.textContent=`Prova completada · ${r.fps?.toFixed(1)??'—'} FPS totals · ${r.steady.fps?.toFixed(1)??'—'} FPS després del primer segon de simulació. ${r.stalls50} intervals >50 ms.`;panel.append(text);
-    const button=document.createElement('button');button.textContent='Descarrega informe JSON';button.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({report,environment:{canvas:[this.game.canvas.width,this.game.canvas.height],devicePixelRatio:window.devicePixelRatio,visibility:document.visibilityState}},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='vortex-benchmark.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};panel.append(button);document.body.append(panel);
+    const info=document.createElement('p');
+    info.textContent=this.interrupted?'La pestanya ha quedat oculta. Recarrega la pàgina i mantén-la visible durant la prova.':
+      software?'S’ha detectat renderització per programari.':renderer;
+    panel.append(info);
+    const button=document.createElement('button');button.textContent='Descarrega informe JSON';button.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({report,environment},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='vortex-benchmark.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};panel.append(button);document.body.append(panel);
   }
   private drawActor(s:Phaser.GameObjects.Sprite,pose:Pose,x:number,y:number,face:number,visible=true){
     if(s.visible!==visible)s.setVisible(visible);
@@ -93,7 +125,7 @@ export class CombatScene extends Phaser.Scene{
   update(){
     if(!this.arena||this.finished)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
-    const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena,o=a.ogre,e=o.e,pose=enemyPose(this.f,e,o),p=a.p,player=playerPose(this.f,p);this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,shownHp:a.p.shownHp,enemyPoses:a.enemies.flatMap((actor,j)=>{if(actor===e)return [];const pose=enemyPose(this.f,actor);return [{actor:j,kind:actor.spec.sheet,pose:actor.dead&&actor.age>=.8?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(actor,pose)},visual:{time:actor.time,state:actor.state,vx:actor.vx,vy:actor.vy,face:actor.face,hp:actor.hp,age:actor.age,timer:actor.timer,walkPhase:actor.walkPhase,hurtUntil:actor.hurtUntil,shotAt:Number.isFinite(actor.shotAt)?actor.shotAt:null}}]}),playerPose:{sheet:player.sheet,index:player.index,face:p.face},playerVisual:{ground:p.ground,vx:p.vx,vy:p.vy,anim:p.time,roll:p.roll,stun:p.stun,hurt:p.visual.hurt,jump:p.visual.jump,land:p.visual.land,stride:p.visual.stride,transition:p.visual.transition,attack:p.attack?{id:p.attack.weapon.id,t:p.attack.t,combo:p.attack.combo}:null},bossPose:e.dead?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(e,pose)},bossVisual:{time:e.time,tele:o.tele,swing:o.swing,actionAge:Number.isFinite(o.actionAt)?o.time-o.actionAt:100+e.time,stateAge:e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt)},enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
+    const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena,o=a.ogre,e=o.e,pose=enemyPose(this.f,e,o),p=a.p,player=playerPose(this.f,p);this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,shownHp:a.p.shownHp,enemyPoses:a.enemies.flatMap((actor,j)=>{if(actor===e)return [];const pose=enemyPose(this.f,actor),opacity=enemyAlpha(this.f,actor);return [{actor:j,kind:actor.spec.sheet,pose:opacity===0?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(actor,pose),alpha:Math.round(255*opacity)},visual:{time:actor.time,state:actor.state,vx:actor.vx,vy:actor.vy,face:actor.face,hp:actor.hp,age:actor.age,timer:actor.timer,walkPhase:actor.walkPhase,hurtUntil:actor.hurtUntil,shotAt:Number.isFinite(actor.shotAt)?actor.shotAt:null}}]}),playerPose:{sheet:player.sheet,index:player.index,face:p.face},playerVisual:{ground:p.ground,vx:p.vx,vy:p.vy,anim:p.time,roll:p.roll,stun:p.stun,hurt:p.visual.hurt,jump:p.visual.jump,land:p.visual.land,stride:p.visual.stride,transition:p.visual.transition,attack:p.attack?{id:p.attack.weapon.id,t:p.attack.t,combo:p.attack.combo}:null},bossPose:e.dead?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(e,pose)},bossVisual:{time:e.time,tele:o.tele,swing:o.swing,actionAge:Number.isFinite(o.actionAt)?o.time-o.actionAt:100+e.time,stateAge:e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt)},enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
     const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
@@ -119,7 +151,12 @@ export class CombatScene extends Phaser.Scene{
     }
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
-    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined);this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);this.drawActor(this.sprites[i+1],pose,...pos,enemyFacing(e,pose),!e.dead||e.age<.8);
+    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined);this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);const opacity=enemyAlpha(this.f,e);
+      this.drawActor(this.sprites[i+1],pose,...pos,enemyFacing(e,pose),opacity>0);
+      this.sprites[i+1].setAlpha(opacity);
+      const warning=!e.dead&&!e.spec.boss&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
+      this.warnings[i].setVisible(warning);
+      if(warning)this.warnings[i].setPosition(pos[0],pos[1]-e.h-31);
       if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
       if(!e.spec.boss){
         const cat=e.spec.category??'normal';
@@ -128,8 +165,8 @@ export class CombatScene extends Phaser.Scene{
           const colors:Record<string,number>={normal:0xdc4646,gran:0xe86e3c,dist:0xf0af3c,volador:0xe664af};
           this.effects.fillStyle(0x18080c).fillRect(bx-1,by-1,bw+2,bh+2).fillStyle(colors[cat]??colors.normal).fillRect(bx,by,bw*Math.max(0,e.hp/e.maxHp),bh);
         }
+        if(warning)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,pos[1]-e.h-39,4,12).fillRect(pos[0]-2,pos[1]-e.h-24,4,4);
         if(e.state==='windup'&&e.stun<=0){
-          if(Math.floor(e.time*16)%2===0)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,e.y-38,4,12).fillRect(pos[0]-2,e.y-23,4,4);
           const x=Math.round(pos[0]),y=Math.round(e.y-11),c=0xdfdba8,frac=Math.max(0,Math.min(1,e.age/Math.max(.01,e.age+e.timer)));
           const points=[new Phaser.Math.Vector2(x,y-6),new Phaser.Math.Vector2(x+6,y),new Phaser.Math.Vector2(x,y+6),new Phaser.Math.Vector2(x-6,y)];
           this.effects.fillStyle(0x18171f).fillPoints(points,true).lineStyle(1,c).strokePoints(points,true).fillStyle(c).fillRect(x-7,y+8,Math.max(1,Math.floor(14*frac)),2);
@@ -150,7 +187,8 @@ export class CombatScene extends Phaser.Scene{
     this.statusPlate.clear();this.bossStatus.setVisible(visible);
     if(visible){
       if(this.bossStatus.text!==status)this.bossStatus.setText(status);
-      this.bossStatus.setColor('#'+color.toString(16).padStart(6,'0'));
+      const textColor='#'+color.toString(16).padStart(6,'0');
+      if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
       const w=Math.max(90,Math.ceil(this.bossStatus.width)+16),x=Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(ogre.e.cx)));
       this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
       if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
@@ -180,7 +218,7 @@ export class CombatScene extends Phaser.Scene{
       else if(a.shape==='ember')this.air.lineBetween(a.x,a.y,a.x,a.y-2);
       else this.air.lineBetween(a.x-2,a.y,a.x+2,a.y).lineBetween(a.x,a.y-2,a.x,a.y+2)}
     }
-    this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1);
+    this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1,this.captureTick===this.arena.ticks);
     this.audio.update(Math.min(.25,this.frameDt/1000),!this.arena.ogre.e.dead,this.arena.cues.splice(0));
     this.hud.update(this.arena);
     window.vortexPreview!.tick=this.arena.ticks;

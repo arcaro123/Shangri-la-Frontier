@@ -15,15 +15,22 @@ async def main():
     # transparent attack cells. Player afterimages precede the body draw.
     player_pose=None
     enemy_poses={}
-    active_actor=None
+    # Defeat sprites are drawn by g.corpses after the enemy leaves g.enemies.
+    # This arena has exactly one ordinary actor of each species.
+    by_species={PX.SPECIES[type(e).__name__]:j for j,e in enumerate(actors) if e is not guardian}
+    assert len(by_species)==len(actors)-1
+    original_draw_frame=PX.draw_frame
+    def observed_draw_frame(surface,cam,name,role,idx,face,cx,bottom,height,alpha=255):
+        if name in by_species and alpha>0:
+            enemy_poses[by_species[name]]=dict(sheet=name+'_'+role,index=idx,face=face,alpha=alpha)
+        return original_draw_frame(surface,cam,name,role,idx,face,cx,bottom,height,alpha)
+    PX.draw_frame=observed_draw_frame
     original_frame=PX.frame
     original_attack_draw=PA.draw
     def observed_frame(name,role,idx,face,height):
         nonlocal player_pose
         frame=original_frame(name,role,idx,face,height)
         if name=='player':player_pose=dict(sheet='player_'+role,index=idx,face=face)
-        elif active_actor is not None:
-            enemy_poses[active_actor]=dict(sheet=name+'_'+role,index=idx,face=face)
         return frame
     def observed_attack(p,*args,**kwargs):
         nonlocal player_pose
@@ -44,17 +51,7 @@ async def main():
                 contacts+=1;gross_damage+=before-e.hp
             return result
         e.hit=hit
-    def watch_draw(actor,index):
-        original=actor.draw
-        def draw(*args,**kwargs):
-            nonlocal active_actor
-            previous=active_actor;active_actor=index
-            try:return original(*args,**kwargs)
-            finally:active_actor=previous
-        actor.draw=draw
-    for index,actor in enumerate(actors):
-        watch_hit(actor)
-        if actor is not guardian:watch_draw(actor,index)
+    for actor in actors:watch_hit(actor)
     g.draw();pygame.display.flip()
     await asyncio.sleep(0)
     try:platform.window.dcLoading.ready()

@@ -1,6 +1,6 @@
-"""Same Chromium process, resolution, script and isolated contexts.
+"""Same Chromium version, resolution and script in independent processes.
 Record observations; do not automatically approve a non-parity prototype."""
-import functools,json,threading,statistics,sys,psutil,time,math
+import functools,json,threading,os,psutil
 from PIL import Image
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
@@ -14,16 +14,22 @@ def serve(root):
     servers.append(s);threading.Thread(target=s.serve_forever,daemon=True).start()
     return f"http://127.0.0.1:{s.server_port}/"
 native=serve("game/build/web");phaser=serve("phaser/dist")
-result={"gate":"NOT_APPROVED","reasons":["Prototype AI, collision and dynamic rendering do not yet have semantic/visual parity","Process PSS and JS heap measured; dedicated GPU VRAM and physical input-to-photon latency not measured"],"runs":{}}
+result={"gate":"NOT_APPROVED","reasons":[],"runs":{},
+        "scope":"Fixed arena only. No campaign, VRAM or physical input-to-photon measurement."}
 try:
     with sync_playwright() as pw:
         launch_args=["--autoplay-policy=no-user-gesture-required","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]
+        # On CPU-only runners the compositor can otherwise compete with the
+        # software WebGL rasterizer. Always use the same flags for both apps.
+        if os.getenv("VORTEX_CPU_COMPOSITOR")=="1":
+            launch_args.append("--disable-gpu-compositing")
+        launch=dict(headless=True,args=launch_args,executable_path=os.getenv("VORTEX_CHROMIUM"))
         for name,url,ready,tick,report in [
             ("pygame",native,"window.vortexNative && window.vortexNative.isReady","window.vortexNative.tick","window.vortexNative.result"),
             ("phaser",phaser+"?bench=1","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report"),
             ("phaser_full_light",phaser+"?bench=1&light=full","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report")]:
             before={p.pid for p in psutil.Process().children(recursive=True)}
-            browser=pw.chromium.launch(headless=True,args=launch_args)
+            browser=pw.chromium.launch(**launch)
             def process_memory():
                 # Linux PSS includes proportional shared pages and is more
                 # meaningful than JS heap alone. Entire newly launched
@@ -35,7 +41,7 @@ try:
                         mem=p.memory_full_info();total+=getattr(mem,"pss",0);rss+=mem.rss;count+=1
                     except (psutil.NoSuchProcess,psutil.AccessDenied):pass
                 return dict(pssMiB=round(total/1048576,2),rssMiB=round(rss/1048576,2),processes=count)
-            context=browser.new_context(viewport={"width":1280,"height":800},device_scale_factor=1)
+            context=browser.new_context(viewport={"width":960,"height":540},device_scale_factor=1)
             page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
             cdp=context.new_cdp_session(page)
             if name=="pygame":
@@ -54,7 +60,14 @@ try:
                 page.wait_for_function(report,timeout=180000)
                 r=page.evaluate(report);r["js_heap"]=cdp.send("Runtime.getHeapUsage");r["process_memory"]=memory;r["errors"]=errors
                 r["canvas_pixels"]=page.locator("canvas").first.evaluate("(c)=>[c.width,c.height]")
-                assert r["ticks"]==600,r
+                r["browserVersion"]=browser.version
+                if name!="pygame":
+                    r["glRenderer"]=page.evaluate("""() => {
+                        const gl=document.querySelector('canvas').getContext('webgl');
+                        const ext=gl.getExtension('WEBGL_debug_renderer_info');
+                        return gl.getParameter(ext?ext.UNMASKED_RENDERER_WEBGL:gl.RENDERER);
+                    }""")
+                assert r["ticks"]==600,r["ticks"]
                 result["runs"][name]=r
                 print(name,json.dumps({k:v for k,v in r.items() if k!='trace'}),flush=True)
                 assert not errors,errors
@@ -71,7 +84,7 @@ try:
             for name,url,ready in [
                 ("pygame",native,"window.vortexNative && window.vortexNative.captured"),
                 ("phaser",phaser+f"?bench=1&capture={at}","window.vortexPreview && window.vortexPreview.captured")]:
-                browser=pw.chromium.launch(headless=True,args=launch_args)
+                browser=pw.chromium.launch(**launch)
                 try:
                     page=browser.new_page(viewport={"width":960,"height":540},device_scale_factor=1)
                     if name=="pygame":
@@ -95,8 +108,14 @@ try:
     web_trace=result["runs"]["phaser"]["trace"]
     assert len(native_trace)==len(web_trace)==600
     first={}
-    for n,w in zip(native_trace,web_trace):
-        assert n["tick"]==w["tick"]
+    for tick,(n,w) in enumerate(zip(native_trace,web_trace),1):
+        assert n["tick"]==w["tick"]==tick
+        assert len(n["actors"])==len(w["actors"])==4
+        for j,(a,b) in enumerate(zip(n["actors"],w["actors"])):
+            for axis in ("x","y"):
+                delta=abs(a[axis]-b[axis])
+                if delta>.5:
+                    first.setdefault(f"actors[{j}].{axis}",dict(tick=tick,pygame=a[axis],phaser=b[axis],delta=delta))
         assert len(n["enemyHp"])==len(w["enemyHp"])
         for field in ("x","y","hp","contacts","grossDamage","enemyHp"):
             nv,wv=n[field],w[field]
@@ -108,6 +127,7 @@ try:
     # Display health is deliberately separate from authoritative combat state.
     visual_first=next(({"tick":n["tick"],"pygame":n["shownHp"],"phaser":w["shownHp"],"delta":abs(n["shownHp"]-w["shownHp"])} for n,w in zip(native_trace,web_trace) if abs(n["shownHp"]-w["shownHp"])>.001),None)
     result["firstShownHpDivergence"]=visual_first
+    if visual_first:result["reasons"].append("Displayed health differs")
     print("firstShownHpDivergence",json.dumps(visual_first),flush=True)
     # Exact authored cell selection is a distinct visual criterion. Report
     # every mismatch, including role vs. index vs. facing, without treating
@@ -137,6 +157,8 @@ try:
             if a["pose"] is not None:entry["nativeDrawn"]+=1
             if a["pose"]==b["pose"]:entry["matched"]+=1
             else:entry["mismatches"].append({"tick":n["tick"],"pygame":a,"phaser":b})
+    assert len(enemy_comparisons)==3
+    assert all(v["total"]==600 and v["nativeDrawn"]>0 for v in enemy_comparisons.values())
     result["enemyPoseComparison"]=enemy_comparisons
     print("enemyPoseComparison",json.dumps({k:{"matched":v["matched"],"total":v["total"],"nativeDrawn":v["nativeDrawn"],"first":v["mismatches"][:2]} for k,v in enemy_comparisons.items()}),flush=True)
     if any(v["mismatches"] for v in enemy_comparisons.values()):result["reasons"].append("Enemy authored poses differ; inspect enemyPoseComparison")
@@ -148,15 +170,26 @@ try:
     if first:result["reasons"].append("Tick-level state differences remain; inspect firstDivergence")
     print("firstDivergence",json.dumps(first),flush=True)
     # Software WebGL timings are not evidence of physical GPU performance.
-    result["environment"]={"browser":"Chromium headless","graphics":"ANGLE SwiftShader (software)","resolution":[960,540],"audio":"muted","simulationHz":60}
-    result["reasons"].append("Software-rendered CI cannot establish stable 60 FPS on physical hardware")
+    result["environment"]={"launchArgs":launch_args,"browser":"Chromium headless","graphics":"ANGLE SwiftShader (software)","resolution":[960,540],"audio":"muted","simulationHz":60}
+
     # Rendering optimizations must not change any simulation state.
     full=result["runs"]["phaser_full_light"]
     optimized=result["runs"]["phaser"]
     assert full["trace"]==optimized["trace"],"Lighting mode altered simulation"
     result["lightingAB"]={k:{"full":full[k],"optimized":optimized[k]} for k in ("fps","p95","stalls50","lightRefreshes","lightComposeMs","discardedMs")}
     print("lightingAB",json.dumps(result["lightingAB"]),flush=True)
-    # Explicitly no automatic go-ahead even if FPS is numerically higher.
+    reference=result["runs"]["pygame"]
+    for key in ("firstAttackInputTick","firstAttackTick","firstJumpTick","firstDashTick",
+                "attacks","rolls","jumps","liveTicks","contacts","damageDealt"):
+        if reference[key]!=optimized[key] or reference[key] is None:
+            result["reasons"].append(f"Combat counter differs or missing: {key}")
+    result["arenaParity"]=not result["reasons"]
+    if not result["arenaParity"]:
+        raise AssertionError(result["reasons"])
+    result["reasons"].append("A physical GPU run is needed to assess stable 60 FPS.")
+    # Keep performance observations separate from deterministic regressions.
+    for key in ("fps","p95","p99","stalls50"):
+        print("steady",key,"Pygame",reference["steady"][key],"Phaser",optimized["steady"][key],flush=True)
 finally:
     (out/"comparison.json").write_text(json.dumps(result,indent=2))
     for s in servers:s.shutdown()

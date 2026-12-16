@@ -30,6 +30,14 @@ export function playerPose(f:Fixture,p:Player):Pose{
   const motion=p.visual.sample(p,f.clips.player);return pose(f,'player',motion.role,motion.index,h)
 }
 export function enemyFacing(e:Enemy,pose:Pose){const age=e.time-e.shotAt;return e.spec.sheet==='archer'&&pose.sheet==='archer_attack'&&e.state==='idle'&&age>=0&&age<.42?e.shotFace:e.face}
+export function enemyAlpha(f:Fixture,e:Enemy){
+  if(!e.dead)return 1;
+  // impact_polish.ArcherDefeat holds its last authored cell before fading.
+  const archer=e.spec.sheet==='archer';
+  const duration=f.clips[e.spec.sheet].death/14;
+  const fade=archer?1-(e.age-duration-.65)/.6:(duration+.5-e.age)*2;
+  return Math.floor(clamp(fade,0,1)*255)/255;
+}
 export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
   const n=e.spec.sheet,h=e.spec.artHeight,c=f.clips[n];
   if(e.state==='bones'){const q=e.timer>.55?clamp((3.5-e.timer)/.75,0,1):clamp(e.timer/.55,0,1);return pose(f,n,'death',Math.floor(q*c.death),h)}
@@ -70,9 +78,16 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
   if(e.state==='windup')return pose(f,n,'attack',Math.min(cut-1,Math.floor(progress(.55)*cut)),h);
   if(e.state==='recover'){const start=Math.max(0,c.attack-4);return pose(f,n,'attack',Math.min(c.attack-1,start+Math.floor(progress(.45)*(c.attack-start))),h)}
   if(e.state==='attack'){const end=n==='bat'?c.attack:Math.max(cut+1,c.attack-3);return pose(f,n,'attack',Math.min(end-1,cut+Math.floor(progress(n==='bat'?.6:n==='skeleton'?.16:.4)*(end-cut))),h)}
-  if((e.state==='idle'||e.state==='return')&&(Math.abs(e.vx)>6||e.spec.flying&&Math.hypot(e.vx,e.vy)>6)){
-    const phase=e.spec.flying||e.walkPhase===null?(e.time*(e.spec.flying?1.55:1.05))%1:e.walkPhase;
-    return pose(f,n,'walk',c.walk>3?1+Math.min(c.walk-3,Math.floor(phase*(c.walk-2))):Math.floor(phase*c.walk)%c.walk,h)
+  const moving=e.flying?Math.hypot(e.vx,e.vy)>6:Math.abs(e.vx)>6;
+  const hovering=n==='bat'&&e.flying&&e.flightPhase!==null&&e.stun<=0;
+  if(e.state==='return'||e.state==='idle'&&(moving||hovering)){
+    if(!e.flying&&e.moved!==null&&e.moved<.02&&(e.hitWall||Math.abs(e.vx)<8))
+      return pose(f,n,'idle',Math.floor(e.time*7)%c.idle,h);
+    const phase=e.flightPhase??e.walkPhase;
+    if(phase===null)return pose(f,n,'walk',Math.floor((e.time*1.1%1)*c.walk),h);
+    // Reverse the cadence when backing away, keeping the threat-facing pose.
+    const q=!e.flying&&e.vx*e.face<0?(1-phase)%1:phase;
+    return pose(f,n,'walk',c.walk>3?1+Math.min(c.walk-3,Math.floor(q*(c.walk-2))):Math.floor(q*c.walk),h)
   }
   return pose(f,n,'idle',Math.floor(e.time*8)%c.idle,h);
 }

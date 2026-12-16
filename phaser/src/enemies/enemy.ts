@@ -5,8 +5,11 @@ import {Player} from '../player/player';
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
+  private alert=0;
+  private lastSeenX:number|null=null;
   // Display-only clocks: never used for collision, input or AI decisions.
-  walkPhase:number|null=null;shotAt=-Infinity;shotFace=1;hurtUntil=0;
+  walkPhase:number|null=null;flightPhase:number|null=null;moved:number|null=null;
+  shotAt=-Infinity;shotFace=1;hurtUntil=0;
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;visualDuration=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
   constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=spec.home?spec.home[0]-this.w/2:this.x;this.homeY=spec.home?spec.home[1]-this.h/2:this.y;this.ground=spec.ground??false;this.stepUp=spec.stepUp??true;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
@@ -17,15 +20,19 @@ export class Enemy implements Body{
     if(this.state==='bones'){this.enter('dead',.8);return true}
     const value=dmg*this.vulnerability;
     if(this.spec.sheet==='skeleton'&&!this.revived&&this.hp-value<=0){this.revived=true;this.hp=1;this.enter('bones',3.5);this.vx=0;return true}
-    this.hp-=value;this.flash=.12;this.hurtUntil=this.time+.28;
+    this.hp-=value;this.flash=.12;this.hurtUntil=this.time+.28;this.alert=4;
     if(this.hp<=0){this.enter('dead',.8);this.vx=0;return true}
     if(!this.spec.boss&&!this.armor&&this.stunGuard<=0){this.stunGuard=.48;this.stun=.12;if(this.state==='windup'||this.state==='attack'&&!this.flying)this.enter('idle',0);this.vx=face*kb;this.vy=this.flying?0:-100}
     return true
   }
   enter(state:EnemyState,timer:number){if(this.state!==state){this.visualStateAt=this.time;this.visualDuration=Math.max(.01,timer)}this.state=state;this.timer=timer;this.age=0;this.struck=false}
   step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1}){
-    this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.age+=dt;this.flash=Math.max(0,this.flash-dt);this.stunGuard=Math.max(0,this.stunGuard-dt);
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
+    const startTime=this.time;
+    this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.age+=dt;this.flash=Math.max(0,this.flash-dt);this.stunGuard=Math.max(0,this.stunGuard-dt);
+    this.alert=Math.max(0,this.alert-dt);
+    // The native jump cooldown runs even while an attack occupies the AI.
+    this.pursuit.jumpCd=Math.max(0,this.pursuit.jumpCd-dt);
     const dx=p.cx-this.cx,dy=p.cy-this.cy,bat=this.spec.flying,archer=this.spec.sheet==='archer',boss=this.spec.boss;
     const seen=Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
     const oldState=this.state,oldVx=this.vx,oldVy=this.vy,wasStunned=this.stun>0;
@@ -38,10 +45,34 @@ export class Enemy implements Body{
     else if(this.state==='bones'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.hp=this.maxHp*.5;this.enter('idle',0);this.cool=.5}}
     else if(this.state==='hurt'){if(this.timer<=0)this.enter('idle',0)}
     else if(this.state==='idle'){
-      if(!bat)this.face=dx<0?-1:1;
-      if(bat){this.vx=approach(this.vx,(this.homeX-this.x)*1.5+Math.sin(this.time*1.5)*40,400*dt);this.vy=approach(this.vy,(this.homeY-this.y)*1.5+Math.cos(this.time*2.2)*40,400*dt)}
+      if(archer&&seen)this.face=dx<0?-1:1;
+      if(bat){this.vx=approach(this.vx,(this.homeX-this.x)*1.5+Math.sin(this.time*1.5)*40,400*dt);this.vy=approach(this.vy,(this.homeY-this.y)*1.5+Math.cos(this.time*2.2)*40,400*dt);this.face=this.vx>=0?1:-1}
       else if(archer)this.vx=seen&&Math.abs(dx)<(this.hp<this.maxHp*.3?260:150)&&tiles.safeStep(this,-this.face)?-this.face*100:0;
-      else{if(seen&&Math.abs(dx)>10)this.patrolDir=dx<0?-1:1;this.face=this.patrolDir;const wait=seen&&Math.abs(dx)<220&&!canStart;let speed=seen?100*Math.max(.30,Math.min(1,(Math.abs(dx)-24)/100)):48;if(wait||(seen&&this.cool>0&&Math.abs(dx)<60))speed=0;if(this.ground&&!tiles.safeStep(this,this.patrolDir)){speed=0;if(!seen)this.patrolDir*=-1}this.vx=this.patrolDir*speed;if(wait&&Math.abs(dx)<65&&this.ground&&tiles.safeStep(this,-this.face))this.vx=-this.face*36;}
+      else{
+        // Pack vision extends farther than the skeleton's attack range.
+        // Continue towards the last sighting when a jump breaks line of sight.
+        if(seen||(Math.abs(dx)<480&&Math.abs(dy)<240&&tiles.clear(this.cx,this.cy,p.cx,p.cy))){
+          this.lastSeenX=p.cx;
+          this.alert=seen?3:Math.max(this.alert,3);
+        }
+        let reached=false;
+        if(seen){
+          if(Math.abs(dx)>10)this.face=this.patrolDir=dx<0?-1:1;
+        }else{
+          if(this.alert>0&&this.lastSeenX!==null){
+            const delta=this.lastSeenX-this.cx;
+            reached=Math.abs(delta)<24;
+            if(!reached)this.patrolDir=delta<0?-1:1;
+          }
+          if(!reached)this.face=this.patrolDir;
+        }
+        const wait=seen&&Math.abs(dx)<220&&!canStart;
+        let speed=seen?100*Math.max(.30,Math.min(1,(Math.abs(dx)-24)/100)):48*(this.alert>0?1.15:1);
+        if(reached||wait||(seen&&this.cool>0&&Math.abs(dx)<60))speed=0;
+        if(this.ground&&!tiles.safeStep(this,this.patrolDir)){speed=0;if(!seen&&this.alert<=0)this.patrolDir*=-1}
+        this.vx=this.patrolDir*speed;
+        if(wait&&Math.abs(dx)<65&&this.ground&&tiles.safeStep(this,-this.face))this.vx=-this.face*36;
+      }
       const eligible=archer?(Math.abs(dx)>=118||!tiles.safeStep(this,-this.face)):bat?Math.abs(dy)<120:boss?Math.abs(dx)<170:Math.abs(dx)<70&&Math.abs(dy)<60;
       if(seen&&eligible&&this.cool<=0&&(boss||canStart)){this.enter('windup',boss?.65:archer?.55:bat?.45:.5);if(!archer&&!bat)this.vx=0;this.tx=p.cx;this.ty=p.cy}
     }else if(this.state==='windup'){
@@ -60,10 +91,17 @@ export class Enemy implements Body{
     const loco=(v:EnemyState)=>v==='idle'||v==='return';if(!pursuing&&!flyingPursuit&&!wasStunned&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
     if(!bat)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
     tiles.move(this,dt,pursuing&&this.pursuit.drop);
-    const speed=this.flying?Math.hypot(this.vx,this.vy):Math.abs(this.vx);
-    if((this.state==='idle'||this.state==='return')&&speed>=8){
-      const stride=Math.max(34,Math.min(96,this.h*.92));
-      this.walkPhase=((this.walkPhase??0)+dt*Math.max(.65,Math.min(2.35,speed/stride)))%1;
+    // full_enemy_animation advances the stride by the actual displacement
+    // after collision resolution, including motion during non-walk poses.
+    this.moved=bat?Math.hypot(this.x-this.prevX,this.y-this.prevY):Math.abs(this.x-this.prevX);
+    if(this.moved>.01&&this.moved<120){
+      const stride=Math.max(28,Math.min(94,this.h*.92));
+      this.walkPhase=((this.walkPhase??0)+this.moved/stride)%1;
+    }
+    if(bat){
+      // vortex_animation keeps a separate simulation clock for hovering.
+      const rate=1.4+Math.min(1.2,Math.hypot(this.vx,this.vy)/240);
+      this.flightPhase=((this.flightPhase??0)+(this.time-startTime)*rate)%1;
     }
   }
 }

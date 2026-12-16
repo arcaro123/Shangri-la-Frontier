@@ -1,9 +1,20 @@
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
 import type {AudioSpec} from '../core/types';
 import {CueGate} from './gate';
+
 export class ArenaAudio{
-  gate:CueGate;music:Phaser.Sound.BaseSound|null=null;effect:Phaser.Sound.BaseSound|null=null;
-  sounds=new Map<string,Phaser.Sound.BaseSound>();prev=new Map<string,number>();enabled=false;track='';tail=0;pending='';pendingTime=0;
+  readonly gate:CueGate;
+  private music:Phaser.Sound.BaseSound|null=null;
+  private effect:Phaser.Sound.BaseSound|null=null;
+  private sounds=new Map<string,Phaser.Sound.BaseSound>();
+  private previous=new Map<string,string>();
+  private enabled=false;
+  private track='';
+  private tail=0;
+  private pending='';
+  private pendingTime=0;
+  private gain=0;
+
   constructor(readonly scene:Phaser.Scene,readonly spec:AudioSpec,readonly muted:boolean){
     this.gate=new CueGate(spec);
   }
@@ -18,7 +29,9 @@ export class ArenaAudio{
     if(manager.context?.state==='suspended')void manager.context.resume().catch(()=>{});
   }
   private sound(path:string){
-    let s=this.sounds.get(path);if(!s){s=this.scene.sound.add(path);this.sounds.set(path,s)}return s
+    let s=this.sounds.get(path);
+    if(!s){s=this.scene.sound.add(path);this.sounds.set(path,s)}
+    return s;
   }
   update(dt:number,combat:boolean,cues:string[]){
     if(!this.enabled||this.muted||this.scene.sound.locked)return;
@@ -26,23 +39,40 @@ export class ArenaAudio{
     if(this.gate.active&&now>=this.gate.active.until){this.effect?.stop();this.gate.active=null}
     for(const name of cues){
       if(!this.gate.admit(name,now))continue;
-      const e=this.spec.events[name],prev=this.prev.get(name);
-      const idx=prev===undefined?0:(prev+1)%e.clips.length;
-      const s=this.sound(e.clips[idx]);
+      const e=this.spec.events[name];
+      // Native Sfx skips unavailable clips and excludes the last variant.
+      const loaded=e.clips.filter(path=>this.scene.cache.audio.exists(path));
+      if(!loaded.length)continue;
+      const choices=loaded.length===1?loaded:loaded.filter(path=>path!==this.previous.get(name));
+      const path=choices[Math.floor(Math.random()*choices.length)];
+      const s=this.sound(path);
       this.effect?.stop();
+      this.gate.active=null;
       if(s.play({volume:e.gain,loop:false})){
-        this.effect=s;this.prev.set(name,idx);
-        this.gate.commit(name,now,s.duration||.2);
+        this.effect=s;this.previous.set(name,path);
+        // Browser decoders can trim a few ms from Vorbis clips. The native
+        // gate uses the encoded lengths regardless of output sample rate.
+        this.gate.commit(name,now,this.spec.durations[path]);
       }
     }
+    dt=Math.max(0,Math.min(.25,dt));
     this.tail=combat?2:Math.max(0,this.tail-dt);
     const target=this.tail>0?'combat':'coves';
     if(target!==this.pending){this.pending=target;this.pendingTime=0}else this.pendingTime+=dt;
-    const gain=.45*this.spec.musicGain*(this.gate.active?.65:1);
+    const gain=this.spec.musicGain*(this.gate.active?.65:1);
     if(this.track!==target&&(!this.track||this.pendingTime>=.35)){
-      this.music?.stop();const s=this.sound(this.spec.music[target]);
-      if(s.play({volume:gain,loop:true})){this.music=s;this.track=target}else{this.track='';this.music=null}
+      const path=this.spec.music[target];
+      const available=this.scene.cache.audio.exists(path)?path:this.spec.music.coves;
+      if(this.scene.cache.audio.exists(available)){
+        const s=this.sound(available);
+        this.music?.stop();
+        if(s.play({volume:gain,loop:true})){this.music=s;this.track=target;this.gain=gain}
+        else{this.track='';this.music=null}
+      }
     }
-    if(this.music&&'setVolume' in this.music)(this.music as Phaser.Sound.WebAudioSound).setVolume(gain)
+    if(this.music&&'setVolume' in this.music&&Math.abs(gain-this.gain)>.002){
+      (this.music as Phaser.Sound.WebAudioSound).setVolume(gain);
+      this.gain=gain;
+    }
   }
 }

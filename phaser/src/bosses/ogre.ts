@@ -10,6 +10,7 @@ import type {Tiles} from '../physics/tiles';
 export type Pattern='charge'|'slam'|'swipe';
 type Yield=number|(()=>boolean);
 export interface OgreEffects{
+  cue?(name:'heavy'|'explode'|'trap_warning'):void;
   hazard(box:()=>Box,life:number,dmg:number):void;
   wave(x:number,y:number,d:number,dmg:number):void;
   impact(x:number,y:number):void;
@@ -34,14 +35,14 @@ export class OgreController{
       const repetitions=e.hp<e.maxHp*.5?3:2;
       for(let i=0;i<repetitions;i++){
         this.face(p);yield this.warning(.42);
-        e.enter('attack',.2);e.vx=e.face*440;this.swing=.2;
+        e.enter('attack',.2);e.vx=e.face*440;this.swing=.2;this.fx.cue?.('heavy');
         this.fx.hazard(()=>({x:e.cx+(e.face>0?0:-96),y:e.y+e.h-74,w:96,h:70}),.18,e.spec.dmg);
         yield .2;e.vx=0;yield .18;
       }
       e.enter('idle',0);yield .25;
     }else if(kind==='charge'){
       this.face(p);yield this.warning(.65);
-      e.enter('charge',0);e.vx=e.face*480;
+      e.enter('charge',0);e.vx=e.face*480;this.fx.cue?.('heavy');
       const start=this.time,[lo,hi]=this.arena,t=this.f.tile;
       yield ()=>!!e.hitWall||this.time>start+1.2||e.cx<lo+3*t-40||e.cx>hi-3*t+40;
       e.vx=0;e.enter('dizzy',1.3);e.armor=false;e.vulnerability=1.6;
@@ -51,7 +52,7 @@ export class OgreController{
       this.face(p);yield this.warning(.45);
       e.enter('leap',0);e.vy=-720;e.vx=clamp((p.cx-e.cx)/.8,-440,440);e.ground=false;
       yield .15;yield ()=>e.ground;
-      e.vx=0;e.enter('land_attack',.6);this.fx.impact(e.cx,e.y+e.h);
+      e.vx=0;e.enter('land_attack',.6);this.fx.cue?.('explode');this.fx.impact(e.cx,e.y+e.h);
       for(const direction of [-1,1])this.fx.wave(e.cx+direction*e.w*.45,e.y+e.h-14,direction,e.spec.dmg);
       yield .6;e.enter('idle',0);
     }
@@ -120,7 +121,7 @@ export class OgreController{
     if(s.cool>0||this.script||this.tele>0||this.swing>0)return;
     s.zones=this.zonePositions(p.cx,s.chain,s.cycle);
     if(!s.zones.length){s.chain=0;s.cool=2;return}
-    s.warning=1.10;
+    s.warning=1.10;this.fx.cue?.('trap_warning');
   }
   step(dt:number,p:Player,tiles:Tiles){
     const e=this.e;

@@ -7,7 +7,8 @@ export class Player implements Body{
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;stepUp=true;
   hp:number;shownHp:number;maxHp:number;face=1;invuln=0;stun=0;roll=0;rollCd=0;airRoll=true;airJump=1;coyote=.11;jumpBuffer=0;dashBuffer=0;attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
   attack:Attack|null=null;time=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;kit:[string,string];ammo:Record<string,number>={};
-  constructor(readonly fixture:Fixture,p:ActorSpec){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=this.shownHp=p.hp;this.maxHp=p.maxHp;this.face=p.face;this.kit=[...fixture.kit]}
+  private stepTimer=0;
+  constructor(readonly fixture:Fixture,p:ActorSpec,private readonly cue?:(name:string)=>void){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=this.shownHp=p.hp;this.maxHp=p.maxHp;this.face=p.face;this.kit=[...fixture.kit]}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   hurtbox(){return{x:this.x+3,y:this.y+4,w:this.w-6,h:this.h-4}}
   damage(n:number,from:number){if(this.invuln>0||this.roll>0||this.hp<=0)return false;this.hp=Math.max(0,this.hp-n*this.fixture.unit);this.invuln=.9;this.stun=.16;this.visual.hurt=.28;this.attack=null;this.lunge=0;this.vx=this.cx>=from?300:-300;this.vy=-260;return true}
@@ -22,7 +23,7 @@ export class Player implements Body{
     if(p.has('jump'))this.jumpBuffer=.15;
     if(p.has('dash'))this.dashBuffer=.10;
     if(this.dashBuffer>0&&this.rollCd<=0&&this.roll<=0&&this.stun<=0&&(this.ground||this.airRoll)){
-      this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.lunge=0;this.jumpBuffer=0;this.roll=.34;this.rollCd=.55*(c.roll_cd??1);this.face=dir||this.face;this.invuln=Math.max(this.invuln,.36);if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}this.rolls++;
+      this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.lunge=0;this.jumpBuffer=0;this.roll=.34;this.rollCd=.55*(c.roll_cd??1);this.face=dir||this.face;this.invuln=Math.max(this.invuln,.36);if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}this.rolls++;this.cue?.('roll');
     }
     if(this.roll>0){this.roll=Math.max(0,this.roll-dt);this.vx=this.face*(this.ground?330:360);this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3));this.visual.recordRoll(this.cx,this.y+this.h,this.face,this.roll)}
     else{
@@ -31,8 +32,8 @@ export class Player implements Body{
       if(this.lunge>0&&this.attack)this.vx=this.face*(this.attack.weapon.lunge??150);
       this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
       if(this.jumpBuffer>0&&this.stun<=0){
-        if(this.coyote>0){this.vy=-680;this.coyote=0;this.jumpBuffer=0;this.jumps++;this.visual.jump=.16}
-        else if(this.airJump>0&&!this.ground){this.vy=-620;this.airJump--;this.jumpBuffer=0;this.jumps++;this.visual.jump=.16}
+        if(this.coyote>0){this.vy=-680;this.coyote=0;this.jumpBuffer=0;this.jumps++;this.cue?.('jump');this.visual.jump=.16}
+        else if(this.airJump>0&&!this.ground){this.vy=-620;this.airJump--;this.jumpBuffer=0;this.jumps++;this.cue?.('djump');this.visual.jump=.16}
       }
       if(this.vy<-260&&!h.has('jump'))this.vy=-260;
     }
@@ -46,8 +47,13 @@ export class Player implements Body{
     }
     // Native input -> attack/contact -> body movement order.
     if(this.attack&&!advanceAttack(this.attack,dt,c.atk_speed,fire)){this.attack=null;this.comboT=.35}
-    const vyBefore=this.vy;
+    const vyBefore=this.vy,wasGrounded=this.ground;
     tiles.move(this,dt,h.has('down'));
+    if(!wasGrounded&&this.ground&&this.vy===0)this.cue?.('land');
+    if(this.ground&&Math.abs(this.vx)>150&&this.roll<=0){
+      this.stepTimer-=dt;
+      if(this.stepTimer<=0){this.stepTimer=.11;this.cue?.('step')}
+    }
     this.visual.after(this,oldVisual,dt,vyBefore,this.fixture.camera[0]);
     this.visual.ageGhosts(dt);
   }
