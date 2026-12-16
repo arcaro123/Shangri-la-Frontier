@@ -10,6 +10,8 @@ const base=import.meta.env.BASE_URL+'fixture/';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
+  private weaponKey='';private hudText='';
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
   preload(){this.load.image('arena',base+'arena.png');
@@ -35,7 +37,7 @@ export class CombatScene extends Phaser.Scene{
     this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.held.clear();this.edges.clear()});
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
-      this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart);
+      if(this.bench)this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart);
       if(this.bench&&this.arena.ticks>=this.f.script.length){
         this.finished=true;
         const p=this.arena.p;
@@ -47,7 +49,11 @@ export class CombatScene extends Phaser.Scene{
     this.last=performance.now();
   }
   private drawActor(s:Phaser.GameObjects.Sprite,pose:Pose,x:number,y:number,face:number,visible=true){
-    s.setVisible(visible).setTexture(pose.sheet,pose.index).setScale(pose.scale).setFlipX(face<0).setOrigin(face<0?1-pose.anchor[0]:pose.anchor[0],pose.anchor[1]).setPosition(x,y);
+    if(s.visible!==visible)s.setVisible(visible);
+    if(!visible)return;
+    const key=[pose.sheet,pose.index,pose.scale,face,...pose.anchor].join(':');
+    if(this.poses.get(s)!==key){s.setTexture(pose.sheet,pose.index).setScale(pose.scale).setFlipX(face<0).setOrigin(face<0?1-pose.anchor[0]:pose.anchor[0],pose.anchor[1]);this.poses.set(s,key)}
+    s.setPosition(x,y);
   }
   private inputForTick():Input{
     if(!this.bench){const p=new Set(this.edges);this.edges.clear();return{held:new Set(this.held),pressed:p}}
@@ -68,12 +74,14 @@ export class CombatScene extends Phaser.Scene{
     this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&!embedded);
     if(this.weapon.visible){
       const drawn=art.drawn!==undefined&&p.attack!==null&&p.attack.t<p.attack.weapon.startup+.03;
-      this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
-        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245).setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
+      const key=id+':'+Number(drawn)+':'+p.face;
+      if(key!==this.weaponKey){this.weaponKey=key;this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
+        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245)}
+      this.weapon.setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
     }
     this.effects.clear();
     for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined),...pos,e.face,!e.dead||e.age<.8);
-      if(e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
+      if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
       this.effects.fillStyle(0x19202a).fillRect(pos[0]-e.w/2,e.y-8,e.w,3).fillStyle(0xc26c56).fillRect(pos[0]-e.w/2,e.y-8,e.w*Math.max(0,e.hp/e.maxHp),3);
       if(e.state==='windup')this.effects.lineStyle(1,0xe3bc76).strokeRect(pos[0]-5,e.y-20,10,9);
     }
@@ -90,7 +98,8 @@ export class CombatScene extends Phaser.Scene{
     if(p.invuln>0)this.effects.lineStyle(1,0xe0c27c).strokeEllipse(p.cx,p.y+p.h,30,6);
     this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1);
     this.audio.update(Math.min(.25,this.frameDt/1000),!this.arena.ogre.e.dead,this.arena.cues.splice(0));
-    this.hud.setText('VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici');
+    const hudText='VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici';
+    if(hudText!==this.hudText){this.hudText=hudText;this.hud.setText(hudText)}
     window.vortexPreview!.tick=this.arena.ticks;
   }
 }
