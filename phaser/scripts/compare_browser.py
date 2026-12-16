@@ -81,12 +81,15 @@ try:
                 first[field]={"tick":n["tick"],"pygame":nv,"phaser":wv,"delta":delta}
     result["firstDivergence"]=first
     # Capture the nearby actor states to locate the source of the first missed contact.
-    if "hp" in first:
-        t=first["hp"]["tick"]
+    if first:
+        t=min(event["tick"] for event in first.values())
         result["firstDamageContext"]={"pygame":native_trace[max(0,t-6):t+3],"phaser":web_trace[max(0,t-6):t+3]}
         print("firstDamageContext",json.dumps(result["firstDamageContext"]),flush=True)
     if first:result["reasons"].append("Tick-level state differences remain; inspect firstDivergence")
     print("firstDivergence",json.dumps(first),flush=True)
+    # Software WebGL timings are not evidence of physical GPU performance.
+    result["environment"]={"browser":"Chromium headless","graphics":"ANGLE SwiftShader (software)","resolution":[960,540],"audio":"muted","simulationHz":60}
+    result["reasons"].append("Software-rendered CI cannot establish stable 60 FPS on physical hardware")
     # Rendering optimizations must not change any simulation state.
     full=result["runs"]["phaser_full_light"]
     optimized=result["runs"]["phaser"]
