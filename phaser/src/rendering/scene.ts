@@ -8,14 +8,15 @@ import {weaponGrip} from '../animations/grip';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {ArenaLighting} from './lighting';
+import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
 const base=import.meta.env.BASE_URL+'fixture/';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
-  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
-  private weaponKey='';private hudText='';
+  private weaponKey='';
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
   private statusPlate!:Phaser.GameObjects.Graphics;
@@ -25,7 +26,7 @@ export class CombatScene extends Phaser.Scene{
   private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
-  preload(){this.load.image('arena',base+'arena.png');this.load.image('vignette',base+'vignette.png');
+  preload(){this.load.image('arena',base+'arena.png');this.load.image('hud-portrait',base+'hud-portrait.png');for(const id of Object.keys(this.f.weapons))this.load.image('hud-weapon_'+id,base+'hud-weapon_'+id+'.png');this.load.image('vignette',base+'vignette.png');
     this.load.spritesheet('torch',base+'torch.png',{frameWidth:20,frameHeight:this.f.torchHeight});
     for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field'])this.load.image(name,base+name+'.png');
     if(!this.bench)ArenaAudio.preload(this,this.f.audio);for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128});for(const [id,art] of Object.entries(this.f.weaponArt)){this.load.image('weapon_'+id,base+'weapon_'+id+'.png');if(art.drawn!==undefined)this.load.image('weapon_'+id+'_drawn',base+'weapon_'+id+'_drawn.png')}}
@@ -49,7 +50,7 @@ export class CombatScene extends Phaser.Scene{
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}}).setDepth(10);
+    this.hud=new CombatHud(this,this.f);
     const map:Record<string,Action>={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{this.audio.unlock();if(ev.code==='KeyR'){location.reload();return}
       if(!this.bench&&!this.arena.p.attack){if(ev.code==='Digit1')this.arena.p.kit[0]='espasa';if(ev.code==='Digit2')this.arena.p.kit[0]='llanca';if(ev.code==='Digit3')this.arena.p.kit[0]='arc'}
@@ -181,8 +182,7 @@ export class CombatScene extends Phaser.Scene{
     }
     this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1);
     this.audio.update(Math.min(.25,this.frameDt/1000),!this.arena.ogre.e.dead,this.arena.cues.splice(0));
-    const hudText='VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici';
-    if(hudText!==this.hudText){this.hudText=hudText;this.hud.setText(hudText)}
+    this.hud.update(this.arena);
     window.vortexPreview!.tick=this.arena.ticks;
   }
 }
