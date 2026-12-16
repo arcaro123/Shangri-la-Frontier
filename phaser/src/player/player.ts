@@ -48,7 +48,7 @@ export class Player implements Body{
     if(this.attack&&!advanceAttack(this.attack,dt,c.atk_speed,fire)){this.attack=null;this.comboT=.35}
     const vyBefore=this.vy;
     tiles.move(this,dt,h.has('down'));
-    this.visual.after(this,oldVisual,dt,vyBefore);
+    this.visual.after(this,oldVisual,dt,vyBefore,this.fixture.camera[0]);
     this.visual.ageGhosts(dt);
   }
 }
