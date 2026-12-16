@@ -7,7 +7,7 @@ export class Enemy implements Body{
   readonly pursuit=new Pursuit();
   // Display-only clocks: never used for collision, input or AI decisions.
   walkPhase:number|null=null;shotAt=-Infinity;shotFace=1;hurtUntil=0;
-  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
+  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
   constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=spec.home?spec.home[0]-this.w/2:this.x;this.homeY=spec.home?spec.home[1]-this.h/2:this.y;this.ground=spec.ground??false;this.stepUp=spec.stepUp??true;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   get dead(){return this.state==='dead'}
@@ -22,7 +22,7 @@ export class Enemy implements Body{
     if(!this.spec.boss&&!this.armor&&this.stunGuard<=0){this.stunGuard=.48;this.stun=.12;if(this.state==='windup'||this.state==='attack'&&!this.flying)this.enter('idle',0);this.vx=face*kb;this.vy=this.flying?0:-100}
     return true
   }
-  enter(state:EnemyState,timer:number){this.state=state;this.timer=timer;this.age=0;this.struck=false}
+  enter(state:EnemyState,timer:number){if(this.state!==state)this.visualStateAt=this.time;this.state=state;this.timer=timer;this.age=0;this.struck=false}
   step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1}){
     this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.age+=dt;this.flash=Math.max(0,this.flash-dt);this.stunGuard=Math.max(0,this.stunGuard-dt);
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
