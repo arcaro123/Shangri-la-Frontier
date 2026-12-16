@@ -38,13 +38,15 @@ export class Arena{
     if(this.firstAttackTick===null&&this.p.attacks>0)this.firstAttackTick=tick;
     if(this.firstJumpTick===null&&this.p.jumps>0)this.firstJumpTick=tick;
     if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
-    for(const e of this.enemies){if(e===this.ogre.e){this.ogre.step(dt,this.p,this.tiles);continue}e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true,16,6,2.5)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2)}
+    const budget={remaining:1};
+    for(const e of this.enemies){if(e===this.ogre.e){this.ogre.step(dt,this.p,this.tiles);continue}e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true,16,6,2.5)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')&&Math.abs(x.cx-e.cx)<520&&Math.abs(x.cy-e.cy)<200).length<2,budget)}
     for(const s of this.shots){if(!s.active)continue;s.life-=dt;if(s.life<=0){s.active=false;continue}const count=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*dt/8));
       for(let i=0;i<count&&s.active;i++){s.x+=s.vx*dt/count;s.y+=s.vy*dt/count;if(this.tiles.solid(s.x,s.y)){s.active=false;break}
         const b={x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h};if(s.hostile){if(overlap(b,this.p.hurtbox())){this.p.damage(s.dmg,s.x);s.active=false}}
         else for(const e of this.enemies)if(!e.dead&&overlap(b,e.hurtbox())){this.hit(e,s.dmg,Math.sign(s.vx),s.kb);s.active=false;break}
       }}
     for(let i=this.hazards.length-1;i>=0;i--){const h=this.hazards[i];h.life-=dt;if(h.life<=0){this.hazards.splice(i,1);continue}const box=h.box();if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2)}
+    for(const e of this.enemies){if(e.dead||e.stun>0)continue;const dmg=e.spec.boss&&e.state==='charge'?e.spec.dmg:e.flying&&e.state==='attack'?(e.spec.contact??0):0;if(dmg&&overlap(e.hurtbox(),this.p.hurtbox())&&this.tiles.clear(e.cx,e.cy,this.p.cx,this.p.cy))this.p.damage(dmg,e.cx)}
     if(this.p.hp<hp)this.cues.push(this.p.hp<=0?'die':'hurt');
     for(let i=this.lights.length-1;i>=0;i--){this.lights[i].life-=dt;if(this.lights[i].life<=0)this.lights.splice(i,1)}
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
