@@ -119,6 +119,13 @@ try:
     result["bossPoseComparison"]={"matched":len(native_trace)-len(mismatches),"total":len(native_trace),"mismatches":mismatches}
     print("bossPoseComparison",json.dumps({"matched":len(native_trace)-len(mismatches),"total":len(native_trace),"first":mismatches[:3]}),flush=True)
     if mismatches:result["reasons"].append("Guardian authored pose differs; inspect bossPoseComparison")
+    player_mismatches=[]
+    for n,w in zip(native_trace,web_trace):
+        if n["playerPose"]!=w["playerPose"]:
+            player_mismatches.append({"tick":n["tick"],"pygame":n["playerPose"],"phaser":w["playerPose"],"nativeClock":n["playerVisual"],"webClock":w["playerVisual"]})
+    result["playerPoseComparison"]={"matched":len(native_trace)-len(player_mismatches),"total":len(native_trace),"mismatches":player_mismatches}
+    print("playerPoseComparison",json.dumps({"matched":len(native_trace)-len(player_mismatches),"total":len(native_trace),"first":player_mismatches[:3]}),flush=True)
+    if player_mismatches:result["reasons"].append("Player authored pose differs; inspect playerPoseComparison")
     # Capture the nearby actor states to locate the source of the first missed contact.
     if first:
         t=min(event["tick"] for event in first.values())
