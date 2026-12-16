@@ -19,7 +19,8 @@ try:
         launch_args=["--autoplay-policy=no-user-gesture-required","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"]
         for name,url,ready,tick,report in [
             ("pygame",native,"window.vortexNative && window.vortexNative.isReady","window.vortexNative.tick","window.vortexNative.result"),
-            ("phaser",phaser+"?bench=1","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report")]:
+            ("phaser",phaser+"?bench=1","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report"),
+            ("phaser_full_light",phaser+"?bench=1&light=full","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report")]:
             before={p.pid for p in psutil.Process().children(recursive=True)}
             browser=pw.chromium.launch(headless=True,args=launch_args)
             def process_memory():
@@ -81,6 +82,12 @@ try:
     result["firstDivergence"]=first
     if first:result["reasons"].append("Tick-level state differences remain; inspect firstDivergence")
     print("firstDivergence",json.dumps(first),flush=True)
+    # Rendering optimizations must not change any simulation state.
+    full=result["runs"]["phaser_full_light"]
+    optimized=result["runs"]["phaser"]
+    assert full["trace"]==optimized["trace"],"Lighting mode altered simulation"
+    result["lightingAB"]={k:{"full":full[k],"optimized":optimized[k]} for k in ("fps","p95","stalls50","lightRefreshes","lightComposeMs","discardedMs")}
+    print("lightingAB",json.dumps(result["lightingAB"]),flush=True)
     # Explicitly no automatic go-ahead even if FPS is numerically higher.
 finally:
     (out/"comparison.json").write_text(json.dumps(result,indent=2))
