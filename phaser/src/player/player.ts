@@ -1,0 +1,45 @@
+import {ActorSpec,Fixture,Input,Weapon,approach} from '../core/types';
+import {Body,Tiles} from '../physics/tiles';
+import {Attack,createAttack,total} from '../combat/attack';
+export class Player implements Body{
+  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;
+  hp:number;maxHp:number;face=1;invuln=0;stun=0;roll=0;rollCd=0;airRoll=true;airJump=1;coyote=.11;jumpBuffer=0;dashBuffer=0;attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
+  attack:Attack|null=null;time=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;kit:[string,string];ammo:Record<string,number>={};
+  constructor(readonly fixture:Fixture,p:ActorSpec){this.x=this.prevX=p.x;this.y=this.prevY=p.y;this.w=p.w;this.h=p.h;this.hp=p.hp;this.maxHp=p.maxHp;this.kit=[...fixture.kit]}
+  get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
+  damage(n:number,from:number){if(this.invuln>0||this.roll>0||this.hp<=0)return false;this.hp=Math.max(0,this.hp-n*this.fixture.unit);this.invuln=.9;this.stun=.16;this.attack=null;this.lunge=0;this.vx=this.cx>=from?300:-300;this.vy=-260;return true}
+  step(dt:number,inp:Input,tiles:Tiles,fire:(a:Attack,previous:number)=>void){
+    this.time+=dt;
+    for(const k of ['invuln','stun','rollCd','coyote','jumpBuffer','dashBuffer','attackBuffer','comboT','lunge'] as const)this[k]=Math.max(0,this[k]-dt);
+    if(this.hp<=0)return;
+    const f=this.fixture,c=f.classInfo,h=inp.held,p=inp.pressed,dir=Number(h.has('right'))-Number(h.has('left'));
+    if(this.ground){this.coyote=.11;this.airJump=1;this.airRoll=true}
+    if(p.has('jump'))this.jumpBuffer=.15;
+    if(p.has('dash'))this.dashBuffer=.10;
+    if(this.dashBuffer>0&&this.rollCd<=0&&this.roll<=0&&this.stun<=0&&(this.ground||this.airRoll)){
+      this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.lunge=0;this.jumpBuffer=0;this.roll=.34;this.rollCd=.55*(c.roll_cd??1);this.face=dir||this.face;this.invuln=Math.max(this.invuln,.36);if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}this.rolls++;
+    }
+    if(this.roll>0){this.roll=Math.max(0,this.roll-dt);this.vx=this.face*(this.ground?330:360);this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3))}
+    else{
+      const speed=250*c.speed*(this.attack&&this.ground?this.attack.weapon.move:1);
+      if(this.stun<=0){this.vx=approach(this.vx,dir*speed,(this.ground?(dir?3800:4400):2600)*dt);if(dir&&!this.attack)this.face=dir}
+      if(this.lunge>0&&this.attack)this.vx=this.face*(this.attack.weapon.lunge??150);
+      this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
+      if(this.jumpBuffer>0&&this.stun<=0){
+        if(this.coyote>0){this.vy=-680;this.coyote=0;this.jumpBuffer=0;this.jumps++}
+        else if(this.airJump>0&&!this.ground){this.vy=-620;this.airJump--;this.jumpBuffer=0;this.jumps++}
+      }
+      if(this.vy<-260&&!h.has('jump'))this.vy=-260;
+    }
+    for(const id of this.kit){const w=f.weapons[id];if(w.ammo)this.ammo[id]=Math.min(w.ammo[0],(this.ammo[id]??w.ammo[0])+dt/w.ammo[1])}
+    if(p.has('attack')||p.has('attack2')){this.attackBuffer=.28;this.bufferSlot=p.has('attack')?0:1}
+    if(!this.attack&&this.stun<=0&&this.roll<=0){
+      const slot=this.attackBuffer>0?this.bufferSlot:h.has('attack')?0:h.has('attack2')?1:-1;
+      if(slot>=0){const w=f.weapons[this.kit[slot]];if(!w.ammo||(this.ammo[w.id]??0)>=1){
+        this.combo=this.comboT>0&&this.lastSlot===slot?(this.combo+1)%w.combo:0;this.lastSlot=slot;this.attack=createAttack(w,this.combo,this.face);this.attackBuffer=0;this.attacks++;if(w.kind==='melee'&&this.ground)this.lunge=.12;
+      }}
+    }
+    tiles.move(this,dt,h.has('down'));
+    if(this.attack){const a=this.attack,previous=a.t;a.t+=dt*c.atk_speed;fire(a,previous);if(a.t>=total(a)){this.attack=null;this.comboT=.35}}
+  }
+}

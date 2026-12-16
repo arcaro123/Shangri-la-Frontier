@@ -1,0 +1,65 @@
+import Phaser from 'phaser';
+import {Fixture,Action,Input} from '../core/types';
+import {Arena} from '../world/arena';
+import {DT,FixedClock} from '../core/clock';
+import {Metrics} from '../core/metrics';
+import {playerPose,enemyPose,Pose} from '../animations/poses';
+const base=import.meta.env.BASE_URL+'fixture/';
+declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;report?:unknown;renderer:string}}}
+export class CombatScene extends Phaser.Scene{
+  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];effects!:Phaser.GameObjects.Graphics;hud!:Phaser.GameObjects.Text;bench=new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  constructor(readonly f:Fixture){super('combat')}
+  preload(){this.load.image('arena',base+'arena.png');for(const name of Object.keys(this.f.art))this.load.spritesheet(name,base+name+'.png',{frameWidth:128,frameHeight:128})}
+  create(){
+    this.arena=new Arena(this.f);
+    this.add.image(0,0,'arena').setOrigin(0);
+    for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
+    this.effects=this.add.graphics();
+    this.hud=this.add.text(12,9,'',{fontFamily:'monospace',fontSize:'12px',color:'#f4dfb1',backgroundColor:'#101720',padding:{x:7,y:5}});
+    const map:Record<string,Action>={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
+    this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{if(ev.code==='KeyR'){location.reload();return}
+      if(!this.bench&&!this.arena.p.attack){if(ev.code==='Digit1')this.arena.p.kit[0]='espasa';if(ev.code==='Digit2')this.arena.p.kit[0]='llanca';if(ev.code==='Digit3')this.arena.p.kit[0]='arc'}
+      const a=map[ev.code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
+    });
+    this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[ev.code];if(a)this.held.delete(a)});
+    this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.held.clear();this.edges.clear()});
+    this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
+      if(!this.armed||this.finished)return;
+      this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart);
+      if(this.bench&&this.arena.ticks>=this.f.script.length){
+        this.finished=true;
+        const p=this.arena.p;
+        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false};
+      }
+    });
+    window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
+    document.getElementById('message')!.textContent='';
+    this.last=performance.now();
+  }
+  private drawActor(s:Phaser.GameObjects.Sprite,pose:Pose,x:number,y:number,face:number,visible=true){
+    s.setVisible(visible).setTexture(pose.sheet,pose.index).setScale(pose.scale).setFlipX(face<0).setOrigin(face<0?1-pose.anchor[0]:pose.anchor[0],pose.anchor[1]).setPosition(x,y);
+  }
+  private inputForTick():Input{
+    if(!this.bench){const p=new Set(this.edges);this.edges.clear();return{held:new Set(this.held),pressed:p}}
+    const held=new Set(this.f.script[this.arena.ticks]??[]);const pressed=new Set([...held].filter(a=>!this.previous.has(a)));this.previous=held;return{held,pressed}
+  }
+  update(){
+    if(!this.arena||this.finished)return;
+    const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
+    const alpha=this.clock.advance(this.frameDt,()=>{if(!this.bench||this.arena.ticks<this.f.script.length)this.arena.step(DT,this.inputForTick())});
+    this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
+    const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
+    this.drawActor(this.sprites[0],playerPose(this.f,p),...xy(p),p.face);
+    this.effects.clear();
+    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e),...pos,e.face,!e.dead||e.age<.8);
+      if(e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
+      this.effects.fillStyle(0x19202a).fillRect(pos[0]-e.w/2,e.y-8,e.w,3).fillStyle(0xc26c56).fillRect(pos[0]-e.w/2,e.y-8,e.w*Math.max(0,e.hp/e.maxHp),3);
+      if(e.state==='windup')this.effects.lineStyle(1,0xe3bc76).strokeRect(pos[0]-5,e.y-20,10,9);
+    }
+    for(const s of this.arena.shots)if(s.active)this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4);
+    for(const s of this.arena.sparks)if(s.active)this.effects.fillStyle(0xe9b276,Math.min(1,s.life/.15)).fillRect(s.x,s.y,2,2);
+    if(p.invuln>0)this.effects.lineStyle(1,0xe0c27c).strokeEllipse(p.cx,p.y+p.h,30,6);
+    this.hud.setText('VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici');
+    window.vortexPreview!.tick=this.arena.ticks;
+  }
+}

@@ -1,0 +1,49 @@
+"""Same Chromium process, resolution, script and isolated contexts.
+Record observations; do not automatically approve a non-parity prototype."""
+import functools,json,threading,statistics,sys
+from pathlib import Path
+from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
+from playwright.sync_api import sync_playwright
+out=Path("phaser-results");out.mkdir(exist_ok=True)
+class Handler(SimpleHTTPRequestHandler):
+    def log_message(self,*a):pass
+servers=[]
+def serve(root):
+    s=ThreadingHTTPServer(("127.0.0.1",0),functools.partial(Handler,directory=str(Path(root).resolve())))
+    servers.append(s);threading.Thread(target=s.serve_forever,daemon=True).start()
+    return f"http://127.0.0.1:{s.server_port}/"
+native=serve("game/build/web");phaser=serve("phaser/dist")
+result={"gate":"NOT_APPROVED","reasons":["Prototype AI, collision and dynamic rendering do not yet have semantic/visual parity","JS heap alone is not total WASM/GPU memory; physical input latency not measured"],"runs":{}}
+try:
+    with sync_playwright() as pw:
+        browser=pw.chromium.launch(headless=True,args=["--autoplay-policy=no-user-gesture-required","--use-gl=angle","--use-angle=swiftshader","--enable-unsafe-swiftshader"])
+        for name,url,ready,tick,report in [
+            ("pygame",native,"window.vortexNative && window.vortexNative.isReady","window.vortexNative.tick","window.vortexNative.result"),
+            ("phaser",phaser+"?bench=1","window.vortexPreview && window.vortexPreview.ready","window.vortexPreview.tick","window.vortexPreview.report")]:
+            context=browser.new_context(viewport={"width":1280,"height":800},device_scale_factor=1)
+            page=context.new_page();errors=[];page.on("pageerror",lambda e:errors.append(str(e)))
+            cdp=context.new_cdp_session(page)
+            if name=="pygame":
+                page.add_init_script("""window.vortexNative={isReady:false,tick:0,result:null,ready(revision){this.revision=revision;this.isReady=true},progress(i){this.tick=i},finish(s){this.result=JSON.parse(s)}};""")
+            page.goto(url,wait_until="domcontentloaded",timeout=60000)
+            if name=="pygame":page.locator("body").click(position={"x":12,"y":12})
+            try:
+                page.wait_for_function(ready,timeout=180000)
+                page.wait_for_function(f"()=>({tick})>=90",timeout=120000)
+                page.locator("canvas").first.screenshot(path=str(out/(name+"-combat.png")))
+                page.wait_for_function(report,timeout=180000)
+                r=page.evaluate(report);r["js_heap"]=cdp.send("Runtime.getHeapUsage");r["errors"]=errors
+                assert r["ticks"]==600,r
+                result["runs"][name]=r
+                print(name,json.dumps(r),flush=True)
+                assert not errors,errors
+            except Exception:
+                page.screenshot(path=str(out/(name+"-failure.png")))
+                raise
+            finally:context.close()
+        browser.close()
+    if any(r["contacts"]==0 for r in result["runs"].values()):result["reasons"].append("No contact in one of the runs")
+    # Explicitly no automatic go-ahead even if FPS is numerically higher.
+finally:
+    (out/"comparison.json").write_text(json.dumps(result,indent=2))
+    for s in servers:s.shutdown()
