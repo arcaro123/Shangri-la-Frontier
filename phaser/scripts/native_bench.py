@@ -14,12 +14,16 @@ async def main():
     # Observe the actual selected cell, including the native fallback for
     # transparent attack cells. Player afterimages precede the body draw.
     player_pose=None
+    enemy_poses={}
+    active_actor=None
     original_frame=PX.frame
     original_attack_draw=PA.draw
     def observed_frame(name,role,idx,face,height):
         nonlocal player_pose
         frame=original_frame(name,role,idx,face,height)
         if name=='player':player_pose=dict(sheet='player_'+role,index=idx,face=face)
+        elif active_actor is not None:
+            enemy_poses[active_actor]=dict(sheet=name+'_'+role,index=idx,face=face)
         return frame
     def observed_attack(p,*args,**kwargs):
         nonlocal player_pose
@@ -40,7 +44,17 @@ async def main():
                 contacts+=1;gross_damage+=before-e.hp
             return result
         e.hit=hit
-    for actor in actors:watch_hit(actor)
+    def watch_draw(actor,index):
+        original=actor.draw
+        def draw(*args,**kwargs):
+            nonlocal active_actor
+            previous=active_actor;active_actor=index
+            try:return original(*args,**kwargs)
+            finally:active_actor=previous
+        actor.draw=draw
+    for index,actor in enumerate(actors):
+        watch_hit(actor)
+        if actor is not guardian:watch_draw(actor,index)
     g.draw();pygame.display.flip()
     await asyncio.sleep(0)
     try:platform.window.dcLoading.ready()
@@ -63,8 +77,9 @@ async def main():
         if first_jump is None and g.player.stats["jumps"]>0:first_jump=i
         if first_dash is None and g.player.stats["rolls"]>0:first_dash=i
         trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,shownHp=g.player.shown_hp,damageSource=getattr(g,'last_damage',None),enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage,actors=[dict(kind=type(e).__name__,x=e.x-cam[0],y=e.y-cam[1],vx=e.vx,vy=e.vy,state=str(getattr(e,'state','')),hp=e.hp) for e in actors]))
-        player_pose=None
+        player_pose=None;enemy_poses.clear()
         g.draw();pygame.display.flip();c=time.perf_counter()
+        trace[-1]['enemyPoses']=[dict(actor=j,kind=PX.SPECIES[type(e).__name__],pose=enemy_poses.get(j),visual=dict(time=e.t,state=str(getattr(e,'state','')),vx=e.vx,vy=e.vy,face=e.face,hp=e.hp)) for j,e in enumerate(actors) if e is not guardian]
         trace[-1]['playerPose']=player_pose
         p=g.player
         trace[-1]['playerVisual']=dict(ground=p.on_ground,vx=p.vx,vy=p.vy,anim=p.anim,roll=p.roll_t,stun=p.stun,hurt=getattr(p,'hurt_anim_t',0.),jump=getattr(p,'jump_t',0.),land=getattr(p,'land_t',0.),stride=getattr(p,'_vortex_stride_clock',None),transition=getattr(p,'_vortex_transition_t',0.),attack=None if p.atk is None else dict(id=p.atk['id'],t=p.atk['t'],combo=p.atk.get('combo',0)))
