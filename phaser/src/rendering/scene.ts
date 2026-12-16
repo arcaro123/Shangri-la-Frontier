@@ -37,16 +37,23 @@ export class CombatScene extends Phaser.Scene{
     this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.held.clear();this.edges.clear()});
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
-      if(this.bench)this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart);
+      if(this.bench)this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart,this.arena.ticks);
       if(this.bench&&this.arena.ticks>=this.f.script.length){
         this.finished=true;
         const p=this.arena.p;
-        window.vortexPreview!.report={...this.metrics.report(),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,netDamage:this.arena.enemies.reduce((sum,e)=>sum+e.spec.hp-e.hp,0),trace:this.trace,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,lightMode:this.lighting.fullRate?'full':'optimized',lightRefreshes:this.lighting.refreshes,lightComposeMs:this.lighting.composeMs,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
+        window.vortexPreview!.report={...this.metrics.report(),steady:this.metrics.report(61),ticks:this.arena.ticks,discardedMs:this.clock.discarded*1000,contacts:this.arena.contacts,damageDealt:this.arena.damageDealt,netDamage:this.arena.enemies.reduce((sum,e)=>sum+e.spec.hp-e.hp,0),trace:this.trace,playerHp:p.hp,attacks:p.attacks,rolls:p.rolls,jumps:p.jumps,renderer:'WebGL',sceneParity:false,lightMode:this.lighting.fullRate?'full':'optimized',lightRefreshes:this.lighting.refreshes,lightComposeMs:this.lighting.composeMs,liveTicks:this.arena.liveTicks,firstAttackInputTick:this.arena.firstAttackInput,firstAttackTick:this.arena.firstAttackTick,firstJumpTick:this.arena.firstJumpTick,firstDashTick:this.arena.firstDashTick,logicalAttackLatencyMs:this.arena.firstAttackTick===null||this.arena.firstAttackInput===null?null:(this.arena.firstAttackTick-this.arena.firstAttackInput)*1000/60,wallMs:this.metrics.frames.reduce((a,b)=>a+b,0)};
+        if(new URLSearchParams(location.search).has('report'))this.showReport(window.vortexPreview!.report);
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
     document.getElementById('message')!.textContent='';
     this.last=performance.now();
+  }
+  private showReport(report:unknown){
+    const r=report as {fps:number|null;steady:{fps:number|null;p95:number|null};stalls50:number};
+    const panel=document.createElement('section');panel.style.cssText='position:fixed;right:16px;bottom:16px;max-width:320px;padding:16px;background:#101620;color:#f4dfb1;border:1px solid #aa956e;z-index:10;font:14px system-ui';
+    const text=document.createElement('p');text.textContent=`Prova completada · ${r.fps?.toFixed(1)??'—'} FPS totals · ${r.steady.fps?.toFixed(1)??'—'} FPS després del primer segon de simulació. ${r.stalls50} intervals >50 ms.`;panel.append(text);
+    const button=document.createElement('button');button.textContent='Descarrega informe JSON';button.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({report,environment:{canvas:[this.game.canvas.width,this.game.canvas.height],devicePixelRatio:window.devicePixelRatio,visibility:document.visibilityState}},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download='vortex-benchmark.json';link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};panel.append(button);document.body.append(panel);
   }
   private drawActor(s:Phaser.GameObjects.Sprite,pose:Pose,x:number,y:number,face:number,visible=true){
     if(s.visible!==visible)s.setVisible(visible);
