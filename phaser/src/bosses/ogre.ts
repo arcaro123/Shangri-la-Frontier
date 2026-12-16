@@ -16,7 +16,7 @@ export interface OgreEffects{
 }
 export class OgreController{
   script:Generator<Yield>|null=null;wait=0;condition:(()=>boolean)|null=null;
-  idle=1;tele=0;tell=0;swing=0;time=0;action:Pattern|null=null;history:Pattern[]=[];
+  idle=1;tele=0;tell=0;swing=0;time=0;actionAt=-Infinity;action:Pattern|null=null;history:Pattern[]=[];
   special={phase:1,cool:4.5,warning:0,rest:0,chain:0,cycle:0,zones:[] as number[]};
   seed:number;
   constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
@@ -69,6 +69,11 @@ export class OgreController{
   }
   get busy(){const s=this.special;return s.phase===this.phase()&&(s.warning>0||s.rest>0||s.chain>0)}
   tickScript(dt:number,p:{cx:number},choose=true){
+    const before=this.tele,oldSwing=this.swing,oldScript=this.script;
+    this.advanceScript(dt,p,choose);
+    if(this.tele<=0&&before>0&&oldScript&&this.script||this.swing>oldSwing+1e-5)this.actionAt=this.time;
+  }
+  private advanceScript(dt:number,p:{cx:number},choose=true){
     this.time+=dt;this.tele=Math.max(0,this.tele-dt);this.swing=Math.max(0,this.swing-dt);
     if(!this.script){
       if(!choose)return;
