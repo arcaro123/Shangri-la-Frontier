@@ -284,3 +284,28 @@ edit("game",'''            z = 1.0 + self.punch
 edit("sprites",'''        _strips[key] = [img.subsurface((i * frame_w, 0, frame_w, img.get_height())).copy() for i in range(n)]''',
      '''        cells=[img.subsurface((i * frame_w, 0, frame_w, img.get_height())) for i in range(n)]
         _strips[key]=cells if name.startswith(("pixel/","exceptional/")) else [c.copy() for c in cells]''')
+
+# Visibility regression: temporary invulnerability must never hide the body.
+# Keep the original damage feedback toggle and the actual invulnerability
+# timer; render a small ground indicator in place of the old blink-out.
+edit("entities",'''        blink = self.invuln > 0 and self.roll_t <= 0 and self.hurt_anim_t <= 0 and getattr(g,"opts",{}).get("flashes",True) and int(self.anim * 20) % 2 == 0''',
+     '''        flash = self.invuln > 0 and self.roll_t <= 0 and self.hurt_anim_t <= 0 and getattr(g,"opts",{}).get("flashes",True) and int(self.anim * 20) % 2 == 0
+        blink = False
+        if flash:
+            xx=round(self.cx-cam[0])
+            yy=round(bottom-cam[1])
+            pygame.draw.ellipse(s,(220,192,124),(xx-19,yy-3,38,7),1)''')
+# The generic player renderer must also recover from an empty pose.
+# Nearest valid cell retains the original geometry and hand-anchor index.
+edit("pixel_enemies",'''    role,idx=player_pose(p,INDEX['player'],dead_t)
+    fr,ax,ay,k=frame('player',role,idx,p.facing,p.SPRITE_H)''',
+     '''    role,idx=player_pose(p,INDEX['player'],dead_t)
+    from .player_attack_art import visible_pose
+    cells=SPR.strip(f'pixel/player_{role}.png',128)
+    idx=max(0,min(len(cells)-1,idx))
+    if not visible_pose(cells[idx]):
+        valid=[j for j,cell in enumerate(cells) if visible_pose(cell)]
+        if valid:idx=min(valid,key=lambda j:abs(j-idx))
+        else:
+            role='idle';idx=0
+    fr,ax,ay,k=frame('player',role,idx,p.facing,p.SPRITE_H)''')

@@ -37,6 +37,46 @@ for wid in ('llanca','estoc','daga','espasa','katana','escut','bacul_gel','bacul
                 assert result and s.get_bounding_rect().width>0
             p.facing=1
         g.draw()
+# Reproduce the reported issue: attack while temporarily invulnerable.
+# Use the actual installed Player.draw on a transparent surface, with no
+# enemy, particles or scenery that could hide a missing player body.
+from unittest.mock import patch
+p.hidden=False;p.dead=False;p.heal_t=0.;p.trail=[];p.shield=0
+p.roll_t=p.stun=p.hurt_anim_t=0.
+cam=(p.cx-200,p.y+p.h+1-175)
+g.opts["flashes"]=True
+checked=0
+for wid,base in WEAPONS.items():
+    p.weapons=[wid,'espasa'];p.cur=0
+    w=dict(base,wid=wid,arts=())
+    # Sample the entire animation, including every combo segment.
+    end=w["startup"]+w["active"]+w["recovery"]*1.4
+    for combo in range(3):
+        for i in range(41):
+            p.atk=dict(w=w,id=wid,t=end*i/40,last=(combo==2),dir="side",slot=0,combo=combo,hit=set(),fired=False)
+            for facing in (-1,1):
+                p.facing=facing;p.invuln=.5;p.anim=.10 # former blink-out phase
+                s.fill((0,0,0,0));p.draw(s,cam,g)
+                body=s.subsurface((170,90,60,80))
+                assert body.get_bounding_rect(min_alpha=24).width>0,(wid,combo,i,facing)
+                # Compare the body pixels to the same pose without damage
+                # feedback. Only the new foot indicator may differ.
+                expected=pygame.image.tobytes(body,"RGBA")
+                p.invuln=0.;s.fill((0,0,0,0));p.draw(s,cam,g)
+                assert pygame.image.tobytes(s.subsurface((170,90,60,80)),"RGBA")==expected,(wid,combo,i,facing)
+                checked+=1
+# Force an invalid custom cell. A.draw returns None, and Player.draw must
+# choose the normal pose instead of returning an invisible authored one.
+p.weapons=['espasa','espasa'];p.cur=0;p.facing=1
+w=dict(WEAPONS['espasa'],wid='espasa',arts=())
+p.atk=dict(w=w,id='espasa',t=0.,last=False,dir="side",slot=0,combo=0,hit=set(),fired=False)
+empty=pygame.Surface((128,128),pygame.SRCALPHA)
+with patch.object(A,"strip",return_value=[empty]*13):
+    assert A.draw(p,s,cam,p.y+p.h+1,False) is None
+    s.fill((0,0,0,0));p.draw(s,cam,g)
+    assert s.subsurface((170,90,60,80)).get_bounding_rect(min_alpha=24).width>0
+print("Player visibility:",checked,"real attack poses; both directions, invulnerability, and empty authored cell fallback.")
+p.invuln=0.;p.atk=None
 p.weapons=['bacul_foc','espasa'];p.cur=0;p.facing=1
 w=dict(WEAPONS['bacul_foc'],wid='bacul_foc',arts=())
 p.atk=dict(w=w,id='bacul_foc',t=0.,last=False,dir='side',slot=0,combo=0,hit=set(),fired=False)

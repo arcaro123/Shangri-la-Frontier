@@ -40,14 +40,21 @@ def strip(name):
     if not path.is_file():return None
     return SPR.strip(f'pixel/player_atac_{name}.png',128)
 
+@lru_cache(maxsize=256)
+def visible_pose(frame):
+    # Source cells are immutable; check each only once, not every frame.
+    return frame.get_bounding_rect(min_alpha=24).width>0
+
 def draw(p,s,cam,bottom,blink):
     a=p.atk
     if not a or p.dead or p.roll_t>0 or p.stun>0 or getattr(p,'hurt_anim_t',0)>0 or getattr(p,'heal_t',0)>0:return None
     r=role(a['id'])
     if not r:return None
     frames=strip(clip_name(a['id']))
-    if frames is None:return None
-    idx=min(len(frames)-1,frame_index(a))
+    if not frames:return None
+    idx=max(0,min(len(frames)-1,frame_index(a)))
+    # An empty custom pose must never suppress the native body renderer.
+    if not visible_pose(frames[idx]):return None
     fr=SPR.scaled(frames[idx],p.SPRITE_H/85.)
     k=fr.get_width()/128.;ax=53*k
     if p.facing<0:fr=SPR.variant(fr,'flip');ax=fr.get_width()-ax
