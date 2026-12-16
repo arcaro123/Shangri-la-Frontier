@@ -60,13 +60,29 @@ torches=[dict(x=tx*TILE+6-ox,y=ty*TILE-oy,phase=tx%4) for tx,ty in g.room.torche
 def capture_glow(s,x,y,col,radius,strength=1.):
     if s is g.world and tuple(col)==(84,76,58) and radius==160 and abs(x-(p.cx-ox))<.01 and abs(y-(p.cy-oy))<.01:return
     return original_glow(s,x,y,col,radius,strength)
+from deepcells import environment_lighting as N9
+light_base={}
 def capture_lighting(cam,theme):
     pygame.image.save(g.screen,str(out/"arena.png"))
     g.boss=boss
+    old_ambient=N9.ambient
+    old_cur=list(g.amb_cur)
+    old_screen=g.screen
     try:
-        original_apply(cam,theme)
+        light_base.update(initial=old_cur,target=list(old_ambient(g,theme)))
+        # Save native lamp contributions without a baked-in ambient RGB.
+        # The original low-detail renderer is the source of the mask.
+        lights=SPR.pop_lights()
+        g.amb_cur[:]=[0.,0.,0.]
+        N9.ambient=lambda *_:(0,0,0)
+        g.screen=old_screen.copy()
+        N9.apply(g,cam,theme,lights)
         pygame.image.save(g._small_lightmap,str(out/"static-light.png"))
-    finally:g.boss=None
+    finally:
+        N9.ambient=old_ambient
+        g.amb_cur[:]=old_cur
+        g.screen=old_screen
+        g.boss=None
 g.enemies=[];g.boss=None;p.draw=lambda *a,**kw:None
 g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;biome_living.air=lambda *args:None;SPR.set_light_target(g.world)
 try:g.draw_world(cam)
@@ -139,7 +155,7 @@ for name in ("combat","coves"):
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
     music[name]=rel
 audio=dict(events=audio_events,music=music,musicGain=SND.MUSIC_GAIN)
-fixture=dict(ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+fixture=dict(lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
