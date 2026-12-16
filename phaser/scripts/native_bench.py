@@ -26,6 +26,8 @@ async def main():
     first_input=None;first_attack=None;first_jump=None;first_dash=None
     wall_start=time.perf_counter()
     pacer=FramePacer(wall_start)
+    try:capture_tick=int(platform.window.vortexNative.captureTick)
+    except (TypeError,ValueError,AttributeError):capture_tick=0
     platform.window.vortexNative.ready(REV)
     while i<len(SCRIPT):
         elapsed=pacer.tick(time.perf_counter())
@@ -41,6 +43,10 @@ async def main():
         g.draw();pygame.display.flip();c=time.perf_counter()
         frames.append(elapsed*1000);sim.append((b-a)*1000);draw.append((c-b)*1000);i+=1
         if i%15==0:platform.window.vortexNative.progress(i)
+        if capture_tick and i==capture_tick:
+            platform.window.vortexNative.progress(i)
+            platform.window.vortexNative.captured=i
+            while True:await asyncio.sleep(0)
         await asyncio.sleep(0)
     def pct(a,p):return sorted(a)[max(0,math.ceil(p*len(a))-1)]
     stable=frames[60:]
