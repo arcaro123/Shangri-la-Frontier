@@ -126,6 +126,20 @@ try:
     result["playerPoseComparison"]={"matched":len(native_trace)-len(player_mismatches),"total":len(native_trace),"mismatches":player_mismatches}
     print("playerPoseComparison",json.dumps({"matched":len(native_trace)-len(player_mismatches),"total":len(native_trace),"first":player_mismatches[:3]}),flush=True)
     if player_mismatches:result["reasons"].append("Player authored pose differs; inspect playerPoseComparison")
+    enemy_comparisons={}
+    for n,w in zip(native_trace,web_trace):
+        assert len(n["enemyPoses"])==len(w["enemyPoses"])
+        for a,b in zip(n["enemyPoses"],w["enemyPoses"]):
+            assert (a["actor"],a["kind"])==(b["actor"],b["kind"])
+            key=str(a["actor"])+":"+a["kind"]
+            entry=enemy_comparisons.setdefault(key,{"matched":0,"total":0,"mismatches":[],"nativeDrawn":0})
+            entry["total"]+=1
+            if a["pose"] is not None:entry["nativeDrawn"]+=1
+            if a["pose"]==b["pose"]:entry["matched"]+=1
+            else:entry["mismatches"].append({"tick":n["tick"],"pygame":a,"phaser":b})
+    result["enemyPoseComparison"]=enemy_comparisons
+    print("enemyPoseComparison",json.dumps({k:{"matched":v["matched"],"total":v["total"],"nativeDrawn":v["nativeDrawn"],"first":v["mismatches"][:2]} for k,v in enemy_comparisons.items()}),flush=True)
+    if any(v["mismatches"] for v in enemy_comparisons.values()):result["reasons"].append("Enemy authored poses differ; inspect enemyPoseComparison")
     # Capture the nearby actor states to locate the source of the first missed contact.
     if first:
         t=min(event["tick"] for event in first.values())
