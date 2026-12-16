@@ -60,3 +60,28 @@ def export_traces(g,out):
     finally:g.hit_targets=original;p.atk=None;p.weapons=["espasa","arc"];g.projs=[]
     (out/"native-traces.json").write_text(json.dumps(dict(tile=TILE,grid=grid,movement=cases,attacks=attacks),ensure_ascii=False))
     print("Native differential fixtures:",sum(len(c["steps"]) for c in cases),"movement steps;",len(attacks),"weapon timelines")
+    # Trace the installed generator and its identity wrapper without
+    # gravity or the player's combat AI. Inject only the two condition
+    # flags for controlled charge/landing cases; live browser is separate.
+    from deepcells.minibosses import CapitaBoss
+    scripts=[];ref=g.boss
+    ox=g.cam[0];oy=g.cam[1]
+    for kind in ("charge","slam","swipe"):
+        for health in (1.,.4):
+            b=CapitaBoss(ref.cx,ref.floor_px,"parity",lvl=0);b.g=g;b.awake=True;b.arena=ref.arena
+            b.hp=b.max_hp*health;b.on_ground=True;g.projs=[];g.hazards=[]
+            initial=dict(x=b.x-ox,y=b.y-oy,w=b.w,h=b.h,hp=b.hp,maxHp=b.max_hp,face=b.face,armor=b.armor,vulnerability=b.vuln_mult,dmg=b.dmg,arena=[x-ox for x in b.arena])
+            b.start(getattr(b,"a_"+kind)());steps=[];age=0;old=""
+            for i in range(480):
+                if b.state!=old:old=b.state;age=0
+                else:age+=1
+                b.hit_wall=int(b.state=="charge" and age>=35)
+                if b.state=="leap":b.on_ground=age>=30
+                wall=b.hit_wall;ground=b.on_ground;before_h=len(g.hazards);before_p=len(g.projs)
+                b.t+=1/60;b.ai(1/60,g)
+                steps.append(dict(wall=wall,ground=ground,state=b.state,tele=b.tele,vx=b.vx,vy=b.vy,armor=b.armor,vulnerability=b.vuln_mult,done=b.script is None,hazards=len(g.hazards)-before_h,waves=len(g.projs)-before_p))
+                if b.script is None:break
+            assert b.script is None
+            scripts.append(dict(kind=kind,initial=initial,playerCx=g.player.cx-ox,steps=steps))
+    (out/"ogre-traces.json").write_text(json.dumps(scripts))
+    print("Native ogre differential:",len(scripts),"pattern sequences;",sum(len(s["steps"]) for s in scripts),"ticks")

@@ -3,14 +3,16 @@ import {Tiles} from '../physics/tiles';
 import {Player} from '../player/player';
 import {Enemy} from '../enemies/enemy';
 import {Attack,contact,strikeBox,activeContact,attackDamage} from '../combat/attack';
-export interface Shot{x:number;y:number;vx:number;vy:number;dmg:number;kb:number;life:number;hostile:boolean;active:boolean}
+import {OgreController} from '../bosses/ogre';
+import type {Box} from '../core/types';
+export interface Shot{x:number;y:number;vx:number;vy:number;dmg:number;kb:number;life:number;hostile:boolean;active:boolean;w:number;h:number;kind:string}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export class Arena{
-  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
-  readonly shots:Shot[]=Array.from({length:64},()=>({x:0,y:0,vx:0,vy:0,dmg:0,kb:0,life:0,hostile:false,active:false}));
+  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];readonly ogre:OgreController;readonly hazards:{box:()=>Box;life:number;dmg:number}[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
+  readonly shots:Shot[]=Array.from({length:64},()=>({x:0,y:0,vx:0,vy:0,dmg:0,kb:0,life:0,hostile:false,active:false,w:16,h:8,kind:'arrow'}));
   readonly sparks:Spark[]=Array.from({length:128},()=>({x:0,y:0,vx:0,vy:0,life:0,active:false}));
-  constructor(readonly f:Fixture){this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player);this.enemies=f.actors.map(x=>new Enemy(x))}
-  shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean){const s=this.shots.find(x=>!x.active);if(!s)return;Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,life:1.2,active:true});if(!hostile)this.shotsFired++}
+  constructor(readonly f:Fixture){this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player);this.enemies=f.actors.map(x=>new Enemy(x));const boss=this.enemies.find(e=>e.spec.boss);if(!boss)throw Error('Missing native arena guardian');this.ogre=new OgreController(boss,f,{hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
+  shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean,w=16,h=8,life=1.2,kind='arrow'){const s=this.shots.find(x=>!x.active);if(!s)return;Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,life,active:true,w,h,kind});if(!hostile)this.shotsFired++}
   impact(x:number,y:number){for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
   hit(e:Enemy,dmg:number,face:number,kb:number){const before=e.hp;if(e.hit(dmg,face,kb)){this.contacts++;this.damageDealt+=before-e.hp;this.impact(e.cx,e.cy)}}
   attack(a:Attack,prev:number){
@@ -31,12 +33,13 @@ export class Arena{
     if(this.firstAttackTick===null&&this.p.attacks>0)this.firstAttackTick=tick;
     if(this.firstJumpTick===null&&this.p.jumps>0)this.firstJumpTick=tick;
     if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
-    for(const e of this.enemies)e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2);
+    for(const e of this.enemies){if(e===this.ogre.e){this.ogre.step(dt,this.p,this.tiles);continue}e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2)}
     for(const s of this.shots){if(!s.active)continue;s.life-=dt;if(s.life<=0){s.active=false;continue}const count=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*dt/8));
       for(let i=0;i<count&&s.active;i++){s.x+=s.vx*dt/count;s.y+=s.vy*dt/count;if(this.tiles.solid(s.x,s.y)){s.active=false;break}
-        const b={x:s.x-8,y:s.y-4,w:16,h:8};if(s.hostile){if(overlap(b,this.p.hurtbox())&&this.p.damage(s.dmg,s.x))s.active=false}
+        const b={x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h};if(s.hostile){if(overlap(b,this.p.hurtbox())){this.p.damage(s.dmg,s.x);s.active=false}}
         else for(const e of this.enemies)if(!e.dead&&overlap(b,e.hurtbox())){this.hit(e,s.dmg,Math.sign(s.vx),s.kb);s.active=false;break}
       }}
+    for(let i=this.hazards.length-1;i>=0;i--){const h=this.hazards[i];h.life-=dt;if(h.life<=0){this.hazards.splice(i,1);continue}const box=h.box();if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2)}
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
   }
 }

@@ -64,12 +64,20 @@ export class CombatScene extends Phaser.Scene{
         .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(art.fixed?0:p.face>0?-65:245).setPosition(pos[0]+p.face*16,pos[1]-p.h*.52);
     }
     this.effects.clear();
-    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e),...pos,e.face,!e.dead||e.age<.8);
+    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined),...pos,e.face,!e.dead||e.age<.8);
       if(e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
       this.effects.fillStyle(0x19202a).fillRect(pos[0]-e.w/2,e.y-8,e.w,3).fillStyle(0xc26c56).fillRect(pos[0]-e.w/2,e.y-8,e.w*Math.max(0,e.hp/e.maxHp),3);
       if(e.state==='windup')this.effects.lineStyle(1,0xe3bc76).strokeRect(pos[0]-5,e.y-20,10,9);
     }
-    for(const s of this.arena.shots)if(s.active)this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4);
+    const ogre=this.arena.ogre;
+    if(!ogre.e.dead&&ogre.special.warning>0){
+      for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
+    }
+    for(const h of this.arena.hazards){const b=h.box();this.effects.fillStyle(0xffc878,.28).fillRect(b.x,b.y,b.w,b.h).lineStyle(1,0xffc878).strokeRect(b.x,b.y,b.w,b.h)}
+    for(const s of this.arena.shots)if(s.active){
+      if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(0xff965a).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2)}
+      else this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4)
+    }
     for(const s of this.arena.sparks)if(s.active)this.effects.fillStyle(0xe9b276,Math.min(1,s.life/.15)).fillRect(s.x,s.y,2,2);
     if(p.invuln>0)this.effects.lineStyle(1,0xe0c27c).strokeEllipse(p.cx,p.y+p.h,30,6);
     this.hud.setText('VORTEX · PROTOTIP WEBGL / NO CAMPANYA\nVida '+Math.ceil(p.hp)+'/'+p.maxHp+'  ·  '+this.f.weapons[p.kit[0]].name+' / '+this.f.weapons[p.kit[1]].name+'\nA/D · ESPAI · C · J/K   |   1/2/3 equip · R reinici');

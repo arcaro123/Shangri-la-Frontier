@@ -1,6 +1,7 @@
 import {Fixture,clamp} from '../core/types';
 import {Player} from '../player/player';
 import {Enemy} from '../enemies/enemy';
+import type {OgreController} from '../bosses/ogre';
 export type Pose={sheet:string;index:number;anchor:[number,number];scale:number};
 function pose(f:Fixture,name:string,role:string,index:number,height:number):Pose{
   let key=name+'_'+role;const geo=f.geometry[name];
@@ -30,10 +31,24 @@ export function playerPose(f:Fixture,p:Player):Pose{
   if(Math.abs(p.vx)>30)return pose(f,'player','run',1+Math.floor(p.time*24)%10,h);
   const idle=[0,1,2,5,6,7,8];return pose(f,'player','idle',idle[Math.floor(p.time*8)%idle.length],h)
 }
-export function enemyPose(f:Fixture,e:Enemy):Pose{
+export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
   const n=e.spec.sheet,h=e.spec.artHeight,c=f.clips[n];
   if(e.state==='bones')return pose(f,n,'death',Math.max(0,(c.death??1)-1),h);
   if(e.dead)return pose(f,n,'death',Math.floor(e.age*14),h);
+  if(boss){
+    const idx=(count:number,q:number)=>Math.min(count-1,Math.floor(clamp(q,0,.999999)*count));
+    const tele=Math.max(boss.tele,boss.special.warning),cut=Math.min(c.attack-1,6);
+    if(e.state==='leap'||e.state==='land_attack'||e.state==='windup'&&boss.action==='slam'){
+      const i=e.state==='windup'?idx(4,1-boss.tele/Math.max(.01,boss.tell)):e.state==='leap'?4+idx(Math.max(1,c.special-8),e.age/.7):c.special-4+idx(4,e.age/.6);
+      return pose(f,n,'special',i,h)
+    }
+    if(tele>0)return pose(f,n,'attack',idx(cut,1-tele/Math.max(tele,boss.tell,boss.special.warning>0?1.10:0)),h);
+    if(e.state==='dizzy')return pose(f,n,'hurt',Math.min(c.hurt-1,Math.floor(e.age*14)),h);
+    if(e.state==='charge')return pose(f,n,'attack',cut+idx(c.attack-cut,(e.age/.8)%1),h);
+    if(boss.swing>0||e.state==='attack'&&e.age<.45)return pose(f,n,'attack',cut+idx(c.attack-cut,e.age/.45),h);
+    if(e.flash>0)return pose(f,n,'hurt',idx(c.hurt,1-e.flash/.28),h);
+    const role=Math.abs(e.vx)>6?'walk':'idle';return pose(f,n,role,Math.floor(boss.time*(role==='walk'?12:7))%c[role],h);
+  }
   if(e.state==='hurt')return pose(f,n,'hurt',Math.floor(e.age*18),h);
   if(e.state==='windup')return pose(f,n,'attack',Math.floor(clamp(e.age/(e.age+Math.max(0,e.timer)),0,.9999)*Math.max(1,Math.floor(c.attack/2))),h);
   if(e.state==='attack'||e.state==='recover')return pose(f,n,'attack',Math.floor(c.attack/2)+Math.floor(e.age*14),h);

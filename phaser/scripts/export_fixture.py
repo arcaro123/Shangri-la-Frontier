@@ -28,6 +28,7 @@ for e in g.enemies:
     name=PX.SPECIES[type(e).__name__];a=actor(e,name,e.h)
     if e.boss:
         col=FA.MATERIAL[type(e).__name__];a["tint"]=(col[0]<<16)|(col[1]<<8)|col[2]
+        a["arena"]=[x-ox for x in e.arena];a["idle"]=e.idle_t
     actors.append(a)
 # Export the original terrain and backdrop by invoking the actual renderer
 # with the actors hidden for this one export only. The native benchmark
