@@ -13,7 +13,7 @@ export function playerPose(f:Fixture,p:Player):Pose{
   const a=p.attack,h=f.player.artHeight;
   if(p.hp<=0)return pose(f,'player','death',12,h);
   if(p.roll>0)return pose(f,'player','roll',Math.floor((1-p.roll/.34)*(f.clips.player.roll??1)),h);
-  if(p.stun>0)return pose(f,'player','hurt',Math.floor((1-p.stun/.28)*f.clips.player.hurt),h);
+  if(p.stun>0||p.visual.hurt>0)return pose(f,'player','hurt',Math.floor((1-Math.max(p.stun,p.visual.hurt)/.28)*f.clips.player.hurt),h);
   if(a){
     const w=a.weapon,clip=w.clip?'player_atac_'+w.clip:'',t=a.t,stage=t<w.startup?0:t<w.startup+w.active?1:2;
     const q=stage===0?t/w.startup:stage===1?(t-w.startup)/w.active:(t-w.startup-w.active)/(w.recovery*(a.last?1.4:1));
@@ -21,15 +21,13 @@ export function playerPose(f:Fixture,p:Player):Pose{
       let first=0,contact=7,recovery=9,last=f.art[clip]-1;
       if(w.id==='espasa'||w.id==='daga'||w.id==='katana'){[first,contact,recovery,last]=[[0,1,3,3],[4,5,7,7],[8,9,11,12]][a.combo%3]}
       const idx=stage===0?first+Math.floor(clamp(q,0,.9999)*(contact-first)):stage===1?contact+Math.floor(clamp(q,0,.9999)*(recovery-contact)):recovery+Math.floor(clamp(q,0,.9999)*(last-recovery+1));
-      return {sheet:clip,index:clamp(idx,0,f.art[clip]-1),anchor:[53/128,110/128],scale:h/85}
+      return {sheet:clip,index:clamp(idx,0,f.art[clip]-1),anchor:[53/128,110/128],scale:Math.max(1,Math.floor(128*h/85))/128}
     }
     // Bow family uses the native pose_index paths (aim, release, recovery).
     if(w.id==='arc'){const [lo,hi]=[[0,2],[6,6],[6,12]][stage];return pose(f,'player','light',Math.floor(lo+(hi-lo)*clamp(q,0,1)+.5),h)}
     return pose(f,'player','light',Math.floor(clamp(q,0,.9999)*4)+stage*4,h);
   }
-  if(!p.ground)return pose(f,'player','jump',Math.floor(clamp((p.vy+680)/1360,0,.99)*f.clips.player.jump),h);
-  if(Math.abs(p.vx)>30)return pose(f,'player','run',1+Math.floor(p.time*24)%10,h);
-  const idle=[0,1,2,5,6,7,8];return pose(f,'player','idle',idle[Math.floor(p.time*8)%idle.length],h)
+  const motion=p.visual.sample(p,f.clips.player);return pose(f,'player',motion.role,motion.index,h)
 }
 export function enemyFacing(e:Enemy,pose:Pose){const age=e.time-e.shotAt;return e.spec.sheet==='archer'&&pose.sheet==='archer_attack'&&e.state==='idle'&&age>=0&&age<.42?e.shotFace:e.face}
 export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
