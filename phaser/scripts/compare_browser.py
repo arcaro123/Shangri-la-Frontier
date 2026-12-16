@@ -1,6 +1,7 @@
 """Same Chromium process, resolution, script and isolated contexts.
 Record observations; do not automatically approve a non-parity prototype."""
 import functools,json,threading,statistics,sys,psutil,time,math
+from PIL import Image
 from pathlib import Path
 from http.server import ThreadingHTTPServer,SimpleHTTPRequestHandler
 from playwright.sync_api import sync_playwright
@@ -45,7 +46,8 @@ try:
                 page.wait_for_function(ready,timeout=180000)
                 memory=[process_memory()]
                 page.wait_for_function(f"()=>({tick})>=90",timeout=120000)
-                page.locator("canvas").first.screenshot(path=str(out/(name+"-combat.png")))
+                # Do not capture while measuring frame timing. Exact-tick
+                # images are collected in independent browser sessions below.
                 for at in (300,540):
                     page.wait_for_function(f"()=>({tick})>={at}",timeout=120000)
                     memory.append(process_memory())
@@ -61,6 +63,29 @@ try:
                 raise
             finally:
                 context.close();browser.close()
+        # Separate, frozen rendering sessions: no screenshot/readback stalls
+        # are included in the benchmark. Normalize CSS display size to the
+        # same intrinsic 960x540 canvas resolution before taking the image.
+        result["captures"]=[]
+        for at in (90,180):
+            for name,url,ready in [
+                ("pygame",native,"window.vortexNative && window.vortexNative.captured"),
+                ("phaser",phaser+f"?bench=1&capture={at}","window.vortexPreview && window.vortexPreview.captured")]:
+                browser=pw.chromium.launch(headless=True,args=launch_args)
+                try:
+                    page=browser.new_page(viewport={"width":960,"height":540},device_scale_factor=1)
+                    if name=="pygame":
+                        page.add_init_script(f"""window.vortexNative={{isReady:false,tick:0,captureTick:{at},captured:0,result:null,ready(revision){{this.revision=revision;this.isReady=true}},progress(i){{this.tick=i}},finish(s){{this.result=JSON.parse(s)}}}};""")
+                    page.goto(url,wait_until="domcontentloaded",timeout=60000)
+                    if name=="pygame":page.locator("body").click(position={"x":12,"y":12})
+                    page.wait_for_function(f"()=>({ready})==={at}",timeout=180000)
+                    canvas=page.locator("canvas").first
+                    canvas.evaluate("(c)=>{c.style.width='960px';c.style.height='540px';c.style.maxWidth='none';c.style.maxHeight='none'}")
+                    path=out/f"{name}-tick-{at}.png"
+                    canvas.screenshot(path=str(path),animations="disabled")
+                    with Image.open(path) as im:assert im.size==(960,540),im.size
+                    result["captures"].append({"engine":name,"tick":at,"file":path.name})
+                finally:browser.close()
     if any(r["contacts"]==0 for r in result["runs"].values()):result["reasons"].append("No contact in one of the runs")
     if any(r["liveTicks"]<540 for r in result["runs"].values()):result["reasons"].append("Insufficient live combat ticks (player defeated before 90% of the scenario)")
     if any(r["canvas_pixels"]!=[960,540] for r in result["runs"].values()):result["reasons"].append("Different render dimensions")
