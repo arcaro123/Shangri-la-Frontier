@@ -6,7 +6,7 @@ root=Path(sys.argv[1]).resolve();out=Path(sys.argv[2]).resolve();out.mkdir(paren
 sys.path.insert(0,str(root))
 import pygame
 from arena_reference import configure,REV,SEED,SCRIPT
-from deepcells import sprites as SPR,pixel_enemies as PX,player_attack_art as PA,full_enemy_animation as FA
+from deepcells import sprites as SPR,pixel_enemies as PX,player_attack_art as PA,full_enemy_animation as FA,ui_polish
 from deepcells.settings import TILE,GRAVITY,MAX_FALL
 from deepcells.entities import UNIT
 from deepcells.weapons import WEAPONS,ART
@@ -115,8 +115,14 @@ for name in sorted({PA.clip_name(w) for w in ("espasa","llanca","arc") if PA.cli
     dst=out/source.name;shutil.copyfile(source,dst);art[source.stem]=pygame.image.load(str(dst)).get_width()//128;hashes[source.name]=hashlib.sha256(dst.read_bytes()).hexdigest()
 # Fail if mandatory authored clips are absent. No substitute art.
 for name in ["player_idle","player_run","player_jump","player_roll","player_atac_espasa","player_atac_llanca",*(a["sheet"]+"_attack" for a in actors)]:assert name in art,name
+portrait=out/'hud-portrait.png'
+pygame.image.save(ui_polish.portrait(),str(portrait))
+hashes[portrait.name]=hashlib.sha256(portrait.read_bytes()).hexdigest()
 weapons={};weapon_art={}
 for wid in ("espasa","llanca","arc"):
+    icon_path=out/('hud-weapon_'+wid+'.png')
+    pygame.image.save(SPR.weapon_icon(wid,36,[]),str(icon_path))
+    hashes[icon_path.name]=hashlib.sha256(icon_path.read_bytes()).hexdigest()
     # Export the actual weapon cell and native grip, including the drawn bow.
     path=out/("weapon_"+wid+".png")
     pygame.image.save(SPR.weapon_cell(wid),str(path))
