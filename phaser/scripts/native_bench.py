@@ -6,14 +6,15 @@ from arena_reference import configure,tick,SCRIPT,REV
 from deepcells.vortex_routes import FramePacer
 async def main():
     g,cam=configure()
-    contacts=0
+    contacts=0;gross_damage=0;trace=[]
     actors=list(g.enemies);initial=sum(e.hp for e in actors)
     def watch_hit(e):
         original=e.hit
         def hit(*a,**kw):
-            nonlocal contacts
+            nonlocal contacts,gross_damage
             before=e.hp;result=original(*a,**kw)
-            if result is not False and e.hp<before:contacts+=1
+            if result is not False and e.hp<before:
+                contacts+=1;gross_damage+=before-e.hp
             return result
         e.hit=hit
     for actor in actors:watch_hit(actor)
@@ -36,12 +37,13 @@ async def main():
         if first_attack is None and g.player.stats["atk1"]>0:first_attack=i
         if first_jump is None and g.player.stats["jumps"]>0:first_jump=i
         if first_dash is None and g.player.stats["rolls"]>0:first_dash=i
+        trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage))
         g.draw();pygame.display.flip();c=time.perf_counter()
         frames.append(elapsed*1000);sim.append((b-a)*1000);draw.append((c-b)*1000);i+=1
         if i%15==0:platform.window.vortexNative.progress(i)
         await asyncio.sleep(0)
     def pct(a,p):return sorted(a)[max(0,math.ceil(p*len(a))-1)]
-    report=dict(frames=len(frames),fps=1000*len(frames)/sum(frames),p50=pct(frames,.5),p95=pct(frames,.95),p99=pct(frames,.99),max=max(frames),stalls50=sum(x>50 for x in frames),stalls250=sum(x>250 for x in frames),simP95=pct(sim,.95),drawP95=pct(draw,.95),ticks=i,contacts=contacts,damageDealt=initial-sum(e.hp for e in actors),playerHp=g.player.hp,attacks=g.player.stats["atk1"]+g.player.stats["atk2"],rolls=g.player.stats["rolls"],jumps=g.player.stats["jumps"]+g.player.stats["djumps"],renderer="Pygame/Pygbag",sceneParity=False,revision=REV,liveTicks=live_ticks,wallMs=(time.perf_counter()-wall_start)*1000,firstAttackInputTick=first_input,firstAttackTick=first_attack,firstJumpTick=first_jump,firstDashTick=first_dash,logicalAttackLatencyMs=None if first_attack is None or first_input is None else (first_attack-first_input)*1000/60)
+    report=dict(frames=len(frames),fps=1000*len(frames)/sum(frames),p50=pct(frames,.5),p95=pct(frames,.95),p99=pct(frames,.99),max=max(frames),stalls50=sum(x>50 for x in frames),stalls250=sum(x>250 for x in frames),simP95=pct(sim,.95),drawP95=pct(draw,.95),ticks=i,contacts=contacts,damageDealt=gross_damage,netDamage=initial-sum(e.hp for e in actors),trace=trace,playerHp=g.player.hp,attacks=g.player.stats["atk1"]+g.player.stats["atk2"],rolls=g.player.stats["rolls"],jumps=g.player.stats["jumps"]+g.player.stats["djumps"],renderer="Pygame/Pygbag",sceneParity=False,revision=REV,liveTicks=live_ticks,wallMs=(time.perf_counter()-wall_start)*1000,firstAttackInputTick=first_input,firstAttackTick=first_attack,firstJumpTick=first_jump,firstDashTick=first_dash,logicalAttackLatencyMs=None if first_attack is None or first_input is None else (first_attack-first_input)*1000/60)
     platform.window.vortexNative.finish(json.dumps(report))
     while True:await asyncio.sleep(0)
 asyncio.run(main())
