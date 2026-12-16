@@ -3,7 +3,7 @@ import {Fixture,Action,Input} from '../core/types';
 import {Arena} from '../world/arena';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
-import {playerPose,enemyPose,Pose} from '../animations/poses';
+import {playerPose,enemyPose,enemyFacing,Pose} from '../animations/poses';
 import {ArenaLighting} from './lighting';
 import {ArenaAudio} from '../audio/mixer';
 const base=import.meta.env.BASE_URL+'fixture/';
@@ -15,6 +15,7 @@ export class CombatScene extends Phaser.Scene{
   private weaponKey='';private hudText='';
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
+  private shadows:Phaser.GameObjects.Ellipse[]=[];
   trace:{tick:number;x:number;y:number;hp:number;enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   constructor(readonly f:Fixture){super('combat')}
   preload(){this.load.image('arena',base+'arena.png');
@@ -26,6 +27,7 @@ export class CombatScene extends Phaser.Scene{
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
     this.add.image(0,0,'arena').setOrigin(0);
     this.torches=this.f.torches.map(t=>this.add.sprite(t.x,t.y,'torch',0).setOrigin(0));
+    this.shadows=this.arena.enemies.map(e=>this.add.ellipse(e.cx,e.y+e.h,Math.floor(e.w*1.15/4)*4||8,8,0x000000,90/255).setVisible(!e.flying));
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
@@ -96,7 +98,7 @@ export class CombatScene extends Phaser.Scene{
     }
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==frame)s.setFrame(frame)}
     this.effects.clear();
-    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e);this.drawActor(this.sprites[i+1],enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined),...pos,e.face,!e.dead||e.age<.8);
+    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined);this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);this.drawActor(this.sprites[i+1],pose,...pos,enemyFacing(e,pose),!e.dead||e.age<.8);
       if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
       if(!e.spec.boss){
         const cat=e.spec.category??'normal';
