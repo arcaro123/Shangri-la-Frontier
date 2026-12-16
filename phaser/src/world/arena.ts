@@ -58,7 +58,7 @@ export class Arena{
       }}
     for(let i=this.hazards.length-1;i>=0;i--){const h=this.hazards[i];h.life-=dt;if(h.life<=0){this.hazards.splice(i,1);continue}const box=h.box();if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2)}
     for(const e of this.enemies){if(e.dead||e.stun>0)continue;const dmg=e.spec.boss&&e.state==='charge'?e.spec.dmg:e.flying&&e.state==='attack'?(e.spec.contact??0):0;if(dmg&&overlap(e.hurtbox(),this.p.hurtbox())&&this.tiles.clear(e.cx,e.cy,this.p.cx,this.p.cy))this.p.damage(dmg,e.cx)}
-    if(this.p.hp<hp){this.cues.push(this.p.hp<=0?'die':'hurt');this.label(this.p.cx,this.p.y-6,'-'+Math.trunc((hp-this.p.hp)*this.f.unit),'#ff5a5a')}
+    if(this.p.hp<hp){this.cues.push(this.p.hp<=0?'die':'hurt');this.label(this.p.cx,this.p.y-6,'-'+Math.trunc(hp-this.p.hp+1e-8),'#ff5a5a')}
     for(let i=this.labels.length-1;i>=0;i--){const label=this.labels[i];label.life-=dt;label.y-=40*dt;if(label.life<=0)this.labels.splice(i,1)}
     for(let i=this.lights.length-1;i>=0;i--){this.lights[i].life-=dt;if(this.lights[i].life<=0)this.lights.splice(i,1)}
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
