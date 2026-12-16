@@ -59,18 +59,20 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
     const age=e.hurtUntil>e.time?.28-(e.hurtUntil-e.time):Math.max(0,.12-e.flash);
     return pose(f,n,'hurt',Math.floor(clamp(age/.28,0,.999999)*c.hurt),h);
   }
-  const progress=clamp(e.age/Math.max(.01,e.age+Math.max(0,e.timer)),0,.999999);
+  const elapsed=e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt);
+  const progress=(fallback:number)=>clamp(e.timer>0&&e.visualDuration>.011?1-e.timer/e.visualDuration:elapsed/Math.max(.01,fallback),0,1);
   if(n==='archer'){
-    if(e.state==='windup')return pose(f,n,'attack',Math.floor(progress*4),h);
+    if(e.state==='windup')return pose(f,n,'attack',Math.min(3,Math.floor(progress(.55)*4)),h);
     const shot=e.time-e.shotAt;
     if(e.state==='idle'&&shot>=0&&shot<.42)return pose(f,n,'attack',4+Math.floor(shot/.42*9),h);
   }
   const cut=Math.min(c.attack-1,6);
-  if(e.state==='windup')return pose(f,n,'attack',Math.floor(progress*cut),h);
-  if(e.state==='recover'){const start=Math.max(0,c.attack-4);return pose(f,n,'attack',start+Math.floor(progress*(c.attack-start)),h)}
-  if(e.state==='attack'){const end=n==='bat'?c.attack:Math.max(cut+1,c.attack-3);return pose(f,n,'attack',cut+Math.floor(progress*(end-cut)),h)}
+  if(e.state==='windup')return pose(f,n,'attack',Math.min(cut-1,Math.floor(progress(.55)*cut)),h);
+  if(e.state==='recover'){const start=Math.max(0,c.attack-4);return pose(f,n,'attack',Math.min(c.attack-1,start+Math.floor(progress(.45)*(c.attack-start))),h)}
+  if(e.state==='attack'){const end=n==='bat'?c.attack:Math.max(cut+1,c.attack-3);return pose(f,n,'attack',Math.min(end-1,cut+Math.floor(progress(n==='bat'?.6:n==='skeleton'?.16:.4)*(end-cut))),h)}
   if((e.state==='idle'||e.state==='return')&&(Math.abs(e.vx)>6||e.spec.flying&&Math.hypot(e.vx,e.vy)>6)){
-    return pose(f,n,'walk',Math.floor((e.walkPhase??(e.time*1.1)%1)*c.walk),h)
+    const phase=e.spec.flying||e.walkPhase===null?(e.time*(e.spec.flying?1.55:1.05))%1:e.walkPhase;
+    return pose(f,n,'walk',c.walk>3?1+Math.min(c.walk-3,Math.floor(phase*(c.walk-2))):Math.floor(phase*c.walk)%c.walk,h)
   }
   return pose(f,n,'idle',Math.floor(e.time*8)%c.idle,h);
 }
