@@ -125,6 +125,6 @@ export class OgreController{
     this.tickScript(dt,p);
     e.vy=Math.min(this.f.maxFall,e.vy+this.f.gravity*dt);tiles.move(e,dt);
     const [left,right]=this.arena;e.x=clamp(e.x,left+4,right-e.w-4);
-    if(e.state==='charge'&&overlap(e,p.hurtbox()))p.damage(e.spec.dmg,e.cx);
+
   }
 }
