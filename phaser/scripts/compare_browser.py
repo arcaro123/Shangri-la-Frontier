@@ -109,6 +109,16 @@ try:
     visual_first=next(({"tick":n["tick"],"pygame":n["shownHp"],"phaser":w["shownHp"],"delta":abs(n["shownHp"]-w["shownHp"])} for n,w in zip(native_trace,web_trace) if abs(n["shownHp"]-w["shownHp"])>.001),None)
     result["firstShownHpDivergence"]=visual_first
     print("firstShownHpDivergence",json.dumps(visual_first),flush=True)
+    # Exact authored cell selection is a distinct visual criterion. Report
+    # every mismatch, including role vs. index vs. facing, without treating
+    # the physics tolerance or a successful build as visual approval.
+    mismatches=[]
+    for n,w in zip(native_trace,web_trace):
+        if n["bossPose"]!=w["bossPose"]:
+            mismatches.append({"tick":n["tick"],"pygame":n["bossPose"],"phaser":w["bossPose"],"nativeClock":n.get("bossVisual"),"webClock":w.get("bossVisual")})
+    result["bossPoseComparison"]={"matched":len(native_trace)-len(mismatches),"total":len(native_trace),"mismatches":mismatches}
+    print("bossPoseComparison",json.dumps({"matched":len(native_trace)-len(mismatches),"total":len(native_trace),"first":mismatches[:3]}),flush=True)
+    if mismatches:result["reasons"].append("Guardian authored pose differs; inspect bossPoseComparison")
     # Capture the nearby actor states to locate the source of the first missed contact.
     if first:
         t=min(event["tick"] for event in first.values())
