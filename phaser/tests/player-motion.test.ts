@@ -22,3 +22,19 @@ describe('Original player locomotion animation',()=>{
   expect(m.sample(p,clips)).toEqual({role:'idle',index:4});
  });
 });
+
+describe('Native world-space stride boundary from run 49844865529',()=>{
+ it('selects the same authored cell at tick 557 without moving the player',()=>{
+  const m=new PlayerVisualMotion(),p=player(),dt=1/60,origin=10784;
+  p.x=410.70833333333405;
+  const samples=[414.87500000000074,419.0416666666674,423.2083333333341,427.3750000000008,431.5416666666675,435.70833333333417,439.87500000000085];
+  const expected=[1,1,1,2,2,2,3];
+  for(let i=0;i<samples.length;i++){
+   const old=m.before(p,dt);p.vx=250;p.x=samples[i];
+   m.after(p,old,dt,0,origin);
+   expect(m.sample(p,clips)).toEqual({role:'run',index:expected[i]});
+   expect(p.x).toBe(samples[i]);
+  }
+  expect(m.stride).toBeCloseTo(.1,10);
+ });
+});
