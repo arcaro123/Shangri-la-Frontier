@@ -38,7 +38,7 @@ export class Arena{
     if(this.firstAttackTick===null&&this.p.attacks>0)this.firstAttackTick=tick;
     if(this.firstJumpTick===null&&this.p.jumps>0)this.firstJumpTick=tick;
     if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
-    for(const e of this.enemies){if(e===this.ogre.e){this.ogre.step(dt,this.p,this.tiles);continue}e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2)}
+    for(const e of this.enemies){if(e===this.ogre.e){this.ogre.step(dt,this.p,this.tiles);continue}e.step(dt,this.p,this.f,this.tiles,enemy=>{const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true,16,6,2.5)},this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')).length<2)}
     for(const s of this.shots){if(!s.active)continue;s.life-=dt;if(s.life<=0){s.active=false;continue}const count=Math.max(1,Math.ceil(Math.hypot(s.vx,s.vy)*dt/8));
       for(let i=0;i<count&&s.active;i++){s.x+=s.vx*dt/count;s.y+=s.vy*dt/count;if(this.tiles.solid(s.x,s.y)){s.active=false;break}
         const b={x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h};if(s.hostile){if(overlap(b,this.p.hurtbox())){this.p.damage(s.dmg,s.x);s.active=false}}
