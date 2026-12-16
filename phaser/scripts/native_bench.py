@@ -39,7 +39,7 @@ async def main():
         if first_attack is None and g.player.stats["atk1"]>0:first_attack=i
         if first_jump is None and g.player.stats["jumps"]>0:first_jump=i
         if first_dash is None and g.player.stats["rolls"]>0:first_dash=i
-        trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,damageSource=getattr(g,'last_damage',None),enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage,actors=[dict(kind=type(e).__name__,x=e.x-cam[0],y=e.y-cam[1],vx=e.vx,vy=e.vy,state=str(getattr(e,'state','')),hp=e.hp) for e in actors]))
+        trace.append(dict(tick=i+1,x=g.player.x-cam[0],y=g.player.y-cam[1],hp=g.player.hp,shownHp=g.player.shown_hp,damageSource=getattr(g,'last_damage',None),enemyHp=[e.hp for e in actors],contacts=contacts,grossDamage=gross_damage,actors=[dict(kind=type(e).__name__,x=e.x-cam[0],y=e.y-cam[1],vx=e.vx,vy=e.vy,state=str(getattr(e,'state','')),hp=e.hp) for e in actors]))
         g.draw();pygame.display.flip();c=time.perf_counter()
         frames.append(elapsed*1000);sim.append((b-a)*1000);draw.append((c-b)*1000);i+=1
         if i%15==0:platform.window.vortexNative.progress(i)
