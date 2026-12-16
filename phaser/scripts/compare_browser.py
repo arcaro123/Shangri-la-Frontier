@@ -105,6 +105,10 @@ try:
             if delta>tolerance and field not in first:
                 first[field]={"tick":n["tick"],"pygame":nv,"phaser":wv,"delta":delta}
     result["firstDivergence"]=first
+    # Display health is deliberately separate from authoritative combat state.
+    visual_first=next(({"tick":n["tick"],"pygame":n["shownHp"],"phaser":w["shownHp"],"delta":abs(n["shownHp"]-w["shownHp"])} for n,w in zip(native_trace,web_trace) if abs(n["shownHp"]-w["shownHp"])>.001),None)
+    result["firstShownHpDivergence"]=visual_first
+    print("firstShownHpDivergence",json.dumps(visual_first),flush=True)
     # Capture the nearby actor states to locate the source of the first missed contact.
     if first:
         t=min(event["tick"] for event in first.values())
