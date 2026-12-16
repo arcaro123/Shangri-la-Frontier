@@ -153,6 +153,29 @@ audit_dir=out.parents[1]/"phaser-audit"
 audit_dir.mkdir(exist_ok=True)
 (audit_dir/"audit.json").write_text(json.dumps(audit,ensure_ascii=False,indent=2))
 (audit_dir/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
+# Compare the actual native low-detail ambient renderer, not a second
+# Python implementation of the TypeScript equations.
+samples=[]
+original_rect,original_line=pygame.draw.rect,pygame.draw.line
+old_screen,old_time=g.screen,g.real_t
+commands=[]
+def draw_rect(surface,color,rect,*args,**kwargs):
+    commands.append(dict(kind="rect",color=list(color)[:3],rect=list(rect)))
+def draw_line(surface,color,start,end,*args,**kwargs):
+    commands.append(dict(kind="line",color=list(color)[:3],start=list(start),end=list(end)))
+try:
+    g.screen=pygame.Surface((640,360))
+    pygame.draw.rect=draw_rect;pygame.draw.line=draw_line
+    for step in (0,1,15,30,60,90,120,180,240,360,480,600):
+        g.real_t=fixture["initialTime"]+step/60
+        commands.clear()
+        biome_living.air(g,cam,theme)
+        samples.append(dict(time=g.real_t,commands=list(commands)))
+finally:
+    pygame.draw.rect=original_rect;pygame.draw.line=original_line
+    g.screen=old_screen;g.real_t=old_time
+(audit_dir/"ambient-traces.json").write_text(json.dumps(samples))
+print("Native ambient differential:",len(samples),"samples;",sum(len(s["commands"]) for s in samples),"draw commands")
 from native_traces import export_traces
 export_traces(g,audit_dir)
 # Immutable source evidence for parity reviews; not packaged into preview.
