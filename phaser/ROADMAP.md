@@ -37,3 +37,6 @@ Actions 49806937556: compilació correcta, 21 tests superats, 74 primitives ambi
 - Actions 49838041373: 49/49 tests, 600/600 fotogrames del guardià (sheet/index/face), firstDivergence={}, firstShownHpDivergence=null. Les quatre discrepàncies de frontera s'han resolt amb el rellotge absolut de canvi d'estat. Aquesta validació correspon només a l'escenari i seqüència comparats.
 - Següent subpunt: comparar la selecció real de cel·la del jugador, incloent el fallback de fotogrames transparents, amb diagnòstic de locomoció i atac. Després, enemics normals. No es declara paritat gràfica global.
 - Rendiment CI per programari: 46,13 FPS Pygame / 24,76 FPS Phaser; PSS final 724,33/408,77 MiB. No s'ha demostrat el benefici de rendiment ni 60 FPS en GPU real. F2 NOT_APPROVED; main i publicació intactes.
+
+## F2.2 — Jugador validat
+Actions 49847542165: 50/50 proves, jugador i guardià 600/600 fotogrames cadascun (sheet/index/face), firstDivergence={}, firstShownHpDivergence=null. L'última diferència del jugador al tick 557 queda resolta amb el rellotge de cursa en coordenades del món. Següent subpunt: registre individual dels fotogrames dibuixats pels enemics normals i comparació amb els selectors TypeScript. Pendent de CI. No implica paritat gràfica completa ni 60 FPS.
