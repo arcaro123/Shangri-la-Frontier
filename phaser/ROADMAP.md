@@ -8,7 +8,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F1 Arquitectura | Tancada | TypeScript strict, Vite, WebGL, separació de motor i render, tests de motor sense navegador. |
 | F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
 | F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
-| F4 Animacions | Pendent | Reutilitzar art i animacions aprovades amb els timings originals. |
+| F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
 | F5 Enemics i guardians | Pendent | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
 | F6 Generació del món | Pendent | Mapes, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
@@ -17,9 +17,21 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
 
+## Animacions F4
+
+Els selectors de fotogrames comparteixen el rellotge de simulació amb el combat. El [bestiari de proves](README.md#bestiari-i-animacions-f4) permet veure els 18 personatges aprovats sense canviar la partida. L’exportador comprova les dimensions dels fulls i en registra els hashes. La sala descarrega els recursos de la fitxa seleccionada quan s’obre el bestiari.
+
+| Mostres del motor de referència | Quantitat | Comparació |
+|---|---:|---|
+| Jugador | 14.677 | 442 seqüències amb cos, orientació, arma, punt d’agafada, rotació i visibilitat |
+| Enemics | 3.752 | Fotograma, orientació i opacitat dels 54 fulls de les 10 espècies |
+| Guardians | 3.370 | Selecció de fotogrames i capes, incloses les transicions del Drac i del Rei |
+
+Les proves de F4 comparen dades de dibuix amb estats controlats. Les accions de mostra del bestiari són seqüències preparades. Els patrons de combat, les decisions de la IA i l’aparició de variants a la campanya corresponen a F5 i F6. Els gestos de diàleg estan disponibles per a F7.
+
 ## Combat F3
 
-El motor de combat permet jugar amb totes les armes, classes i habilitats exportades. El selector i els controls es documenten a [Sala de combat F3](README.md#sala-de-combat-f3). Les proves de l’exportació executen les rutines de Pygame abans de comparar els resultats amb TypeScript.
+La [validació de F3](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50128808200) va superar les 298 proves i la comparació dels motors. El motor de combat permet jugar amb totes les armes, classes i habilitats exportades. El selector i els controls es documenten a [Sala de combat F3](README.md#sala-de-combat-f3). Les proves de l’exportació executen les rutines de Pygame abans de comparar els resultats amb TypeScript.
 
 | Prova diferencial | Casos | Què es compara |
 |---|---:|---|

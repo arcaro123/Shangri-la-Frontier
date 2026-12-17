@@ -18,3 +18,10 @@ export function imageURL(key:string){
   if(!offline.images[name])throw Error('Falta la imatge '+name);
   return offline.images[name];
 }
+
+/** Only the interactive journal needs the full creature catalogue. */
+export async function loadMotionLibrary():Promise<import('../animations/library').MotionLibrary>{
+  const response=await fetch(base+'motion.json');
+  if(!response.ok)throw Error('Bestiari no disponible');
+  return response.json();
+}

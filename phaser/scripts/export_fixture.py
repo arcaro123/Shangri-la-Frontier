@@ -119,6 +119,14 @@ for name in sorted({"player",*(a["sheet"] for a in actors)}):
 for name in sorted({PA.clip_name(w) for w in WEAPONS if PA.clip_name(w)}):
     source=SPR.ASSETS/"pixel"/f"player_atac_{name}.png";assert source.is_file(),source
     dst=out/source.name;shutil.copyfile(source,dst);art[source.stem]=pygame.image.load(str(dst)).get_width()//128;hashes[source.name]=hashlib.sha256(dst.read_bytes()).hexdigest()
+# The social clip is outside the combat index in the original game.
+social=SPR.ASSETS/'pixel/player_social.png'
+assert pygame.image.load(str(social)).get_size()==(128*8,128)
+shutil.copyfile(social,out/social.name)
+art[social.stem]=8
+hashes[social.name]=hashlib.sha256(social.read_bytes()).hexdigest()
+from motion_library import export_library
+export_library(out,hashes,art)
 # Fail if mandatory authored clips are absent. No substitute art.
 for name in ["player_idle","player_run","player_jump","player_roll","player_atac_espasa","player_atac_llanca",*(a["sheet"]+"_attack" for a in actors)]:assert name in art,name
 portrait=out/'hud-portrait.png'
@@ -183,7 +191,7 @@ rules=dict(floors={w:combat_polish.FLOORS[combat_polish.FAMILIES[w]] for w in we
            legends=vortex_legends.SPECS,affixes=vortex_gear.AFFIXES,
            engravings={book:[node.effect for node in progression.nodes(book)] for book in [*weapons,"paths"]})
 assert set(weapons)==set(rules['legends'])==set(rules['signatures'])
-fixture=dict(rules=rules,lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo=c,classes=classes,skills=jsonval(SKILLS),gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+fixture=dict(rules=rules,lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo=c,classes=classes,skills=jsonval(SKILLS),gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips={**PX.INDEX,"player":{**PX.INDEX["player"],"social":8}},geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
@@ -220,6 +228,12 @@ finally:
     g.screen=old_screen;g.real_t=old_time
 (audit_dir/"ambient-traces.json").write_text(json.dumps(samples))
 print("Native ambient differential:",len(samples),"samples;",sum(len(s["commands"]) for s in samples),"draw commands")
+from player_art_traces import export_player_art
+from creature_traces import export_creatures
+from guardian_traces import export_guardians
+export_player_art(g,audit_dir)
+export_creatures(g,audit_dir)
+export_guardians(g,audit_dir)
 from native_traces import export_traces
 export_traces(g,audit_dir)
 # Immutable source evidence for parity reviews; not packaged into preview.

@@ -2,6 +2,12 @@
 
 La branca `migration-phaser` conté la sala jugable i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
 
+## Bestiari i animacions F4
+
+Obre **Bestiari** amb **N** o amb el botó de la sala. El combat queda en pausa fins que premis **Esc** o **N**. Les fletxes amunt i avall canvien de fitxa quan la llista té el focus. Tria un moviment i fes servir la barra de reproducció per examinar-lo a poc a poc. Pots canviar l’orientació, la velocitat i, en el cas del Drac i del Rei, la fase. L’enllaç `?bestiari=DragonBoss` obre directament la fitxa del Drac.
+
+Aquesta galeria de proves mostra totes les fitxes, independentment dels descobriments de la campanya. Les accions es reprodueixen amb els selectors de combat i una seqüència d’estats preparada. Només es carreguen els fulls necessaris per al moviment triat. Els 358 fulls disponibles inclouen 54 originals, 216 variants d’ascensió, 16 variants excepcionals i 72 del Drac i el Rei. Els altres sis guardians comparteixen fulls amb les criatures i apliquen els colors originals.
+
 ## Sala de combat F3
 
 Obre l’artefacte **phaser-preview-static** amb un servidor estàtic a l’arrel i un navegador d’ordinador amb WebGL. Prem **B** o fes clic a **Equipament** per aturar la lluita i triar una de les 7 classes, dues de les 19 armes i dues de les 6 habilitats. **Reinicia el combat** obre una partida nova amb la selecció a l’URL. **Esc** reprèn la partida anterior. La sala no llegeix ni escriu desaments.
@@ -38,6 +44,7 @@ La preparació completa dels ZIP, els pegats i els recursos es troba a [phaser-m
 ```sh
 python phaser/scripts/pack_benchmark.py
 python phaser/scripts/check_audio.py
+python phaser/scripts/check_bestiary.py
 python phaser/scripts/compare_browser.py
 python phaser/scripts/check_benchmark.py
 ```

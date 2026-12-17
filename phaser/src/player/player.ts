@@ -11,7 +11,7 @@ export class Player implements Body{
   hp:number;shownHp:number;maxHp:number;face=1;invuln=0;stun=0;
   roll=0;rollCd=0;airRoll=true;airJump=1;coyote=.11;jumpBuffer=0;dashBuffer=0;
   attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
-  attack:Attack|null=null;time=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;
+  attack:Attack|null=null;time=0;deathAge=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;
   kit:[string,string];ammo:Record<string,number>={};fizzle=0;
   flasks:number;readonly maxFlasks:number;healT=0;
   shield=0;shieldT=0;throwT=0;throwDuration=.24;castFlash=0;
@@ -161,7 +161,7 @@ export class Player implements Body{
       this.shieldT=Math.max(0,this.shieldT-dt);
       if(!this.shieldT)this.shield=0;
     }
-    if(this.hp<=0){this.cancelSlam();this.visual.ageGhosts(dt);return}
+    if(this.hp<=0){this.deathAge+=dt;this.cancelSlam();this.visual.ageGhosts(dt);return}
     const f=this.fixture,c=f.classInfo,h=inp.held,p=inp.pressed,dir=Number(h.has('right'))-Number(h.has('left'));
     this.updateSlam(dt,inp);
     if(this.slam||h.has('down'))this.jumpBuffer=0;

@@ -4,12 +4,13 @@ import {Arena} from '../world/arena';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
 import {playerPose,enemyPose,enemyFacing,enemyAlpha,Pose} from '../animations/poses';
-import {weaponGrip} from '../animations/grip';
+import {weaponFrame} from '../animations/grip';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {BackdropPipeline,LightPipeline} from './world-pipelines';
 import {ArenaLighting} from './lighting';
 import {drawCombatEffects} from './combat-effects';
+import {openBestiary} from '../ui/bestiary';
 import {openLoadout} from '../ui/loadout-dialog';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
@@ -68,7 +69,7 @@ export class CombatScene extends Phaser.Scene{
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit());
+    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit(),this.bench?undefined:()=>this.bestiary());
     if(!this.bench){
       this.input.mouse?.disableContextMenu();
       this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
@@ -89,6 +90,7 @@ export class CombatScene extends Phaser.Scene{
       this.audio.unlock();
       if(ev.code==='Enter'||(this.bench&&ev.code==='KeyR')){location.reload();return}
       if(this.bench)return;
+      if(ev.code==='KeyN'){this.bestiary();return}
       if(ev.code==='KeyB'){this.chooseKit();return}
       const p=this.arena.p;
       if(!p.attack){
@@ -122,6 +124,24 @@ export class CombatScene extends Phaser.Scene{
       this.game.events.on(Phaser.Core.Events.HIDDEN,()=>{this.interrupted=true});
     }
     this.last=performance.now();
+    const entry=new URLSearchParams(location.search).get('bestiari');
+    if(!this.bench&&entry!==null)this.bestiary(entry);
+  }
+  private lastEntry='DragonBoss';
+  private bestiary(entry=this.lastEntry){
+    if(this.bench||this.choosing)return;
+    this.choosing=true;
+    this.held.clear();this.edges.clear();
+    openBestiary(this.f,entry,selected=>{
+      this.choosing=false;
+      this.lastEntry=selected;
+      this.last=performance.now();
+      const url=new URL(location.href);
+      if(url.searchParams.has('bestiari')){
+        url.searchParams.delete('bestiari');
+        history.replaceState(null,'',url);
+      }
+    });
   }
   private chooseKit(){
     if(this.bench||this.choosing)return;
@@ -189,11 +209,9 @@ export class CombatScene extends Phaser.Scene{
       sprite.setAlpha(rollGhostAlpha(ghost.life));
     }
     // Attach the original weapon cell to the authored hand position.
-    const id=p.attack?.weapon.id??p.kit[p.lastSlot],art=this.f.weaponArt[id];
-    const grip=weaponGrip(pose,...pos,p.face,this.f.weapons[id],p.attack,art.fixed);
-    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&(p.throwT<=0||!!p.attack)&&grip!==null);
-    if(this.weapon.visible&&grip){
-      const drawn=art.drawn!==undefined&&p.attack!==null&&p.attack.t<p.attack.weapon.startup+.03;
+    const {id,art,grip,drawn}=weaponFrame(this.f,p,pose,...pos);
+    this.weapon.setVisible(grip!==null);
+    if(grip){
       const key=id+':'+Number(drawn)+':'+p.face+':'+grip.angle;
       if(key!==this.weaponKey){this.weaponKey=key;this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
         .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setAngle(grip.angle)}

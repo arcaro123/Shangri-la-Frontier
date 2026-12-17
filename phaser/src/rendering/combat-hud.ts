@@ -21,7 +21,7 @@ export class CombatHud{
  private flask?:Phaser.GameObjects.Text;
  private shield?:Phaser.GameObjects.Text;
  private ending?:Phaser.GameObjects.Text;
- constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void){
+ constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void,journal?:()=>void){
   this.root=scene.add.container(0,0).setScale(f.width/960,f.height/540).setDepth(11);
   const add=<T extends Phaser.GameObjects.GameObject>(node:T):T=>{this.root.add(node);return node};
   const rect=(x:number,y:number,w:number,h:number,c:number)=>add(scene.add.rectangle(x,y,w,h,c).setOrigin(0));
@@ -52,11 +52,16 @@ export class CombatHud{
   this.ammo=[label(276,509,13,'#ffe6a0').setOrigin(1,0),label(556,509,13,'#ffe6a0').setOrigin(1,0)];
   label(58,492,12,'#a09dac').setText('ESQ. · J');label(338,492,12,'#a09dac').setText('DRET · K');
   if(choose){
-   const menu=label(946,10,14,'#f3d9a1').setOrigin(1,0).setText('B   Equipament')
-     .setPadding(14,8).setBackgroundColor('#29231f').setInteractive({useHandCursor:true});
-   menu.on('pointerdown',choose);
-   menu.on('pointerover',()=>menu.setColor('#fff2d6').setBackgroundColor('#56412b'));
-   menu.on('pointerout',()=>menu.setColor('#f3d9a1').setBackgroundColor('#29231f'));
+   const menuButton=(right:number,title:string,action:()=>void)=>{
+    const node=label(right,10,14,'#f3d9a1').setOrigin(1,0).setText(title)
+      .setPadding(14,8).setBackgroundColor('#29231f').setInteractive({useHandCursor:true});
+    node.on('pointerdown',action);
+    node.on('pointerover',()=>node.setColor('#fff2d6').setBackgroundColor('#56412b'));
+    node.on('pointerout',()=>node.setColor('#f3d9a1').setBackgroundColor('#29231f'));
+    return node;
+   };
+   const menu=menuButton(946,'B   Equipament',choose);
+   if(journal)menuButton(938-menu.width,'N   Bestiari',journal);
    this.shield=label(76,45,12,'#8bd6ff');
    this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
     .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
