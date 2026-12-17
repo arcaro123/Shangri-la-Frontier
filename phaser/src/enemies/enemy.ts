@@ -5,7 +5,9 @@ import {Player} from '../player/player';
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
-  private alert=0;
+  slow=0;blind=0;poison=0;alert=0;
+  lastWeapon:string|null=null;
+  poisonWeapon:string|null=null;
   private lastSeenX:number|null=null;
   // Display-only clocks: never used for collision, input or AI decisions.
   walkPhase:number|null=null;flightPhase:number|null=null;moved:number|null=null;
@@ -15,30 +17,75 @@ export class Enemy implements Body{
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   get dead(){return this.state==='dead'}
   hurtbox(){return this.state==='bones'?{x:this.x-4,y:this.y+this.h-16,w:this.w+8,h:16}:this}
-  hit(dmg:number,face:number,kb:number){
+  hit(dmg:number,face:number,kb:number,tags:readonly string[]=[]){
     if(this.dead)return false;
     if(this.state==='bones'){this.enter('dead',.8);return true}
-    const value=dmg*this.vulnerability;
-    if(this.spec.sheet==='skeleton'&&!this.revived&&this.hp-value<=0){this.revived=true;this.hp=1;this.enter('bones',3.5);this.vx=0;return true}
-    this.hp-=value;this.flash=.12;this.hurtUntil=this.time+.28;this.alert=4;
+    dmg*=this.vulnerability;
+    // Skeleton.hit handles the first lethal strike before Enemy.hit applies tags.
+    if(this.spec.sheet==='skeleton'&&!this.revived&&this.hp-dmg<=0){
+      this.revived=true;this.hp=1;this.enter('bones',3.5);this.vx=0;this.flash=.12;return true;
+    }
+    if(this.armor&&tags.includes('crush'))dmg*=1.4;
+    this.hp-=dmg;this.flash=.12;this.hurtUntil=this.time+.28;this.alert=4;
+    if(tags.includes('slow'))this.slow=1.8;
+    if(tags.includes('poison')){this.poison=4;this.poisonWeapon=this.lastWeapon}
+    if(!this.spec.boss&&this.stunGuard<=0&&this.stun<=0){
+      if(tags.includes('stun')){
+        // A heavy stun pauses an existing tell. Ordinary knockback cancels it.
+        this.stun=(this.armor||this.spec.elite) ? .48 : .72;
+        this.stunGuard=2.6;this.vx=0;
+      }else if(!this.armor){
+        this.stun=.12;this.stunGuard=.48;
+        this.vx=face*kb;this.vy=this.flying?0:-100;
+        // The bat's attack represents native "swoop", which is not cancelled.
+        if(this.state==='windup'||(this.state==='attack'&&!this.flying))this.enter('idle',0);
+      }
+    }
     if(this.hp<=0){this.enter('dead',.8);this.vx=0;return true}
-    if(!this.spec.boss&&!this.armor&&this.stunGuard<=0){this.stunGuard=.48;this.stun=.12;if(this.state==='windup'||this.state==='attack'&&!this.flying)this.enter('idle',0);this.vx=face*kb;this.vy=this.flying?0:-100}
     return true
+  }
+  applySmoke(){
+    if(this.dead)return;
+    this.blind=3.5;this.alert=0;this.slow=Math.max(this.slow,2.5);
+  }
+  /** Shared by ordinary enemies and the guardian. Returns the actor's local step. */
+  advanceEffects(dt:number):number{
+    if(this.dead)return dt;
+    // Only the slow timer and stun guard run in world time. The remaining
+    // clocks and movement use the full slowed step, including its last tick.
+    this.stunGuard=Math.max(0,this.stunGuard-dt);
+    if(this.slow>0){
+      this.slow=Math.max(0,this.slow-dt);
+      dt*=.45;
+    }
+    this.blind=Math.max(0,this.blind-dt);
+    this.alert=Math.max(0,this.alert-dt);
+    if(this.poison>0){
+      this.hp-=7*Math.min(dt,this.poison);
+      this.poison=Math.max(0,this.poison-dt);
+      // Poison bypasses direct-hit reactions and credits the original weapon.
+      if(this.hp<=0){this.lastWeapon=this.poisonWeapon;this.enter('dead',.8)}
+    }
+    return dt;
   }
   enter(state:EnemyState,timer:number){if(this.state!==state){this.visualStateAt=this.time;this.visualDuration=Math.max(.01,timer)}this.state=state;this.timer=timer;this.age=0;this.struck=false}
   step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1}){
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const startTime=this.time;
-    this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.age+=dt;this.flash=Math.max(0,this.flash-dt);this.stunGuard=Math.max(0,this.stunGuard-dt);
-    this.alert=Math.max(0,this.alert-dt);
+    dt=this.advanceEffects(dt);
+    this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.flash=Math.max(0,this.flash-dt);
+    if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
+    this.age+=dt;
     // The native jump cooldown runs even while an attack occupies the AI.
     this.pursuit.jumpCd=Math.max(0,this.pursuit.jumpCd-dt);
     const dx=p.cx-this.cx,dy=p.cy-this.cy,bat=this.spec.flying,archer=this.spec.sheet==='archer',boss=this.spec.boss;
-    const seen=Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
+    // Native can_see (swoop, arrow release) tests geometry even in smoke.
+    // sees_player and the pack pathfinder cannot acquire a new target in it.
+    const seen=(bat||this.blind<=0)&&Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
     const oldState=this.state,oldVx=this.vx,oldVy=this.vy,wasStunned=this.stun>0;
     if(this.stun>0||this.state!=='idle')this.pursuit.reset();
-    const pursuing=this.stun<=0&&this.state==='idle'&&!bat&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer,budget);
-    const flyingPursuit=this.stun<=0&&this.state==='idle'&&bat&&Math.abs(dx)<480&&Math.abs(dy)<240&&Math.hypot(dx,dy)>250&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
+    const pursuing=this.stun<=0&&this.state==='idle'&&!bat&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer,this.blind>0?{remaining:0}:budget);
+    const flyingPursuit=this.blind<=0&&this.stun<=0&&this.state==='idle'&&bat&&Math.abs(dx)<480&&Math.abs(dy)<240&&Math.hypot(dx,dy)>250&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
     if(pursuing&&this.vx)this.face=this.vx>0?1:-1;
     if(pursuing){}else if(flyingPursuit){this.vx=Math.max(-150,Math.min(150,dx*1.3));this.vy=Math.max(-130,Math.min(130,(dy-30)*1.3))}
     else if(this.stun>0){this.stun-=dt;this.vx=approach(this.vx,0,900*dt)}
@@ -51,7 +98,7 @@ export class Enemy implements Body{
       else{
         // Pack vision extends farther than the skeleton's attack range.
         // Continue towards the last sighting when a jump breaks line of sight.
-        if(seen||(Math.abs(dx)<480&&Math.abs(dy)<240&&tiles.clear(this.cx,this.cy,p.cx,p.cy))){
+        if(seen||(this.blind<=0&&Math.abs(dx)<480&&Math.abs(dy)<240&&tiles.clear(this.cx,this.cy,p.cx,p.cy))){
           this.lastSeenX=p.cx;
           this.alert=seen?3:Math.max(this.alert,3);
         }

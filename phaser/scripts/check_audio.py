@@ -85,7 +85,13 @@ def check(url, executable_path, spec):
         assert set(before["decoded"]) == set(paths), set(paths) - set(before["decoded"])
         for path, stats in before["decoded"].items():
             assert stats["duration"] > 0 and stats["peak"] > .0001, (path, stats)
-        page.mouse.click(480, 270)
+        # A click in the arena is now an attack, which can suppress the roll
+        # through the native one-channel priority gate. Unlock via the menu.
+        page.mouse.click(898, 25)
+        menu = page.locator("dialog.vx-loadout")
+        menu.wait_for(timeout=5000)
+        page.keyboard.press("Escape")
+        menu.wait_for(state="detached", timeout=5000)
         page.wait_for_function("path=>audioProbe.starts.some(s=>s.path===path)",
                                arg=spec["music"]["combat"])
         page.keyboard.press("c")

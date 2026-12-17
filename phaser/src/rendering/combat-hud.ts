@@ -17,7 +17,11 @@ export class CombatHud{
  private slots:Phaser.GameObjects.Image[]=[];
  private reload:Phaser.GameObjects.Rectangle[]=[];
  private reloadBack:Phaser.GameObjects.Rectangle[]=[];
- constructor(scene:Phaser.Scene,readonly f:Fixture){
+ private skillValues:Phaser.GameObjects.Text[]=[];
+ private flask?:Phaser.GameObjects.Text;
+ private shield?:Phaser.GameObjects.Text;
+ private ending?:Phaser.GameObjects.Text;
+ constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void){
   this.root=scene.add.container(0,0).setScale(f.width/960,f.height/540).setDepth(11);
   const add=<T extends Phaser.GameObjects.GameObject>(node:T):T=>{this.root.add(node);return node};
   const rect=(x:number,y:number,w:number,h:number,c:number)=>add(scene.add.rectangle(x,y,w,h,c).setOrigin(0));
@@ -47,9 +51,33 @@ export class CombatHud{
   this.names=[label(58,509,13),label(338,509,13)];
   this.ammo=[label(276,509,13,'#ffe6a0').setOrigin(1,0),label(556,509,13,'#ffe6a0').setOrigin(1,0)];
   label(58,492,12,'#a09dac').setText('ESQ. · J');label(338,492,12,'#a09dac').setText('DRET · K');
-  label(948,473,12,'#e5d7b4').setOrigin(1,0).setText('A/D · ESPAI · C/MAJ · R reinici');
-  label(948,493,12,'#e5d7b4').setOrigin(1,0).setText('1/2/3 · Equipar arma');
-  label(948,513,10,'#9b9ba8').setOrigin(1,0).setText('VORTEX · SALA DE PROVES');
+  if(choose){
+   const menu=label(946,10,14,'#f3d9a1').setOrigin(1,0).setText('B   Equipament')
+     .setPadding(14,8).setBackgroundColor('#29231f').setInteractive({useHandCursor:true});
+   menu.on('pointerdown',choose);
+   menu.on('pointerover',()=>menu.setColor('#fff2d6').setBackgroundColor('#56412b'));
+   menu.on('pointerout',()=>menu.setColor('#f3d9a1').setBackgroundColor('#29231f'));
+   this.shield=label(76,45,12,'#8bd6ff');
+   this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
+    .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
+   label(942,467,12,'#e5d7b4').setOrigin(1,0).setText('A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   Retorn Reinicia');
+   for(let i=0;i<2;i++){
+    const x=576+137*i,id=f.classInfo.skills?.[i];
+    rect(x,488,130,40,0x443f54);
+    rect(x+1,489,128,38,0x181422);
+    label(x+8,492,12,'#f5c979').setText(i===0?'E':'R');
+    label(x+8,508,12).setText(id?f.skills?.[id]?.name??id:'');
+    this.skillValues.push(label(x+121,492,11).setOrigin(1,0));
+   }
+   rect(851,488,95,40,0x3e615b);
+   rect(852,489,93,38,0x101f22);
+   label(859,492,12,'#8de6bd').setText('F   Mantén');
+   this.flask=label(859,508,12);
+  }else{
+   label(948,473,12,'#e5d7b4').setOrigin(1,0).setText('A/D · ESPAI · C/MAJ · R reinici');
+   label(948,493,12,'#e5d7b4').setOrigin(1,0).setText('1/2/3 · Equipar arma');
+   label(948,513,10,'#9b9ba8').setOrigin(1,0).setText('VORTEX · SALA DE PROVES');
+  }
   this.icons=[add(scene.add.image(35,508,'hud-weapon_'+f.kit[0]).setDisplaySize(36,36)),add(scene.add.image(315,508,'hud-weapon_'+f.kit[1]).setDisplaySize(36,36))];
  }
  private text(node:Phaser.GameObjects.Text,value:string,color?:string){if(node.text!==value)node.setText(value);if(color&&node.style.color!==color)node.setColor(color)}
@@ -60,6 +88,19 @@ export class CombatHud{
   const w=Math.floor(frac*270),low=frac<=.3;
   this.bar(this.health[0],w,low?0x7d252a:0x226649);this.bar(this.health[1],w,low?0xae343a:0x2f8e66);this.bar(this.health[2],w,low?0xfc4b54:0x44ce94);
   this.text(this.hp,Math.max(0,Math.trunc(p.hp))+' / '+p.maxHp);
+  if(this.ending){
+   const win=e.dead&&a.enemies.every(enemy=>enemy.dead);
+   this.ending.setVisible(p.hp<=0||win);
+   if(this.ending.visible)this.text(this.ending,(p.hp<=0?'Has caigut':'Sala superada')+'\nRetorn · Torna-hi     B · Equipament');
+  }
+  if(this.flask){
+   this.text(this.flask,p.healT>0?'Cura '+Math.round(p.healT/.6*100)+'%':'Flascó × '+p.flasks,p.flasks?'#dfefe9':'#967b7c');
+   this.text(this.shield!,p.shield>0?'Barrera  '+Math.ceil(p.shield)+'  ·  '+Math.ceil(p.shieldT)+' s':'');
+   this.skillValues.forEach((value,i)=>{
+    const cd=a.skills.cooldowns[i];
+    this.text(value,cd>0?Math.ceil(cd)+' s':'A punt',cd>0?'#dca76e':'#87d9b2');
+   });
+  }
   for(const node of this.bossNodes)(node as Phaser.GameObjects.Rectangle).setVisible(!e.dead);
   if(!e.dead){this.text(this.boss,'OGRE ANCESTRAL · Fase '+a.ogre.phase());this.bar(this.bossFill,Math.floor(336*bossFrac))}
   for(let i=0;i<2;i++){
@@ -69,7 +110,7 @@ export class CombatHud{
    this.text(this.names[i],weapon.name,selected?(ranged?'#ebcd8c':'#e1e1f0'):'#9696a0');
    const icon='hud-weapon_'+id;if(this.icons[i].texture.key!==icon)this.icons[i].setTexture(icon).setDisplaySize(36,36);
    this.ammo[i].setVisible(!!weapon.ammo);this.reloadBack[i].setVisible(!!weapon.ammo);
-   if(weapon.ammo){const max=weapon.ammo[0],amt=Math.max(0,p.ammo[id]??max);this.text(this.ammo[i],Math.floor(amt)+'/'+max,amt>=1?'#ffe6a0':'#ff6e64');this.bar(this.reload[i],Math.floor(120*(amt>=max?1:amt-Math.floor(amt))))}
+   if(weapon.ammo){const max=p.ammoMax(id),amt=Math.max(0,p.ammo[id]??max);this.text(this.ammo[i],Math.floor(amt)+'/'+Math.floor(max),amt>=1?'#ffe6a0':'#ff6e64');this.bar(this.reload[i],Math.floor(120*(amt>=max?1:amt-Math.floor(amt))))}
    else this.reload[i].setVisible(false);
   }
  }

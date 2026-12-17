@@ -1,4 +1,4 @@
-name: VORTEX · Migració Phaser bloc 0–2 (sense desplegar)
+name: VORTEX · Migració Phaser i proves de combat (sense desplegar)
 on:
   push:
     branches: [migration-phaser]
@@ -112,6 +112,8 @@ jobs:
             phaser/phaser-audit/native-initial.png
             phaser/phaser-audit/ambient-traces.json
             phaser/phaser-audit/audio-traces.json
+            phaser/phaser-audit/combat-traces.json
+            phaser/phaser-audit/modifier-traces.json
             phaser/phaser-audit/native-traces.json
             phaser/phaser-audit/ogre-traces.json
             phaser/phaser-audit/patched-python-source.zip

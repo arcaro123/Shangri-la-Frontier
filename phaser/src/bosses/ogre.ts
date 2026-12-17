@@ -123,11 +123,11 @@ export class OgreController{
     if(!s.zones.length){s.chain=0;s.cool=2;return}
     s.warning=1.10;this.fx.cue?.('trap_warning');
   }
-  step(dt:number,p:Player,tiles:Tiles){
+  step(dt:number,p:Player,tiles:Tiles,worldDt=dt){
     const e=this.e;
     e.age+=dt;e.time+=dt;e.flash=Math.max(0,e.flash-dt);
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
-    this.tickSpecial(dt,p,tiles);
+    this.tickSpecial(worldDt,p,tiles);
     this.tickScript(dt,p);
     e.vy=Math.min(this.f.maxFall,e.vy+this.f.gravity*dt);tiles.move(e,dt);
     const [left,right]=this.arena;e.x=clamp(e.x,left+4,right-e.w-4);

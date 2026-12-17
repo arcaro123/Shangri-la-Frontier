@@ -1,2 +1,3 @@
-# weapons
-Contracte de mòdul reservat per a les fases posteriors. Els valors i recursos originals s'auditen amb l'exportador. No es declara una implementació completa en aquest bloc. Cap accés als desaments existents.
+# Armes
+
+Les dades de les 19 armes provenen de `scripts/export_fixture.py`. Els mòduls de `src/combat/` preparen una còpia per atac quan hi ha modificadors i resolen els contactes, els projectils, les habilitats i les bonificacions.

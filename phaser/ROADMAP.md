@@ -7,7 +7,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F0 Auditoria | Tancada a nivell d'inventari | Font candidata identificada, hashes, inventari i benchmark de combat. No implica revisió semàntica de cada línia. |
 | F1 Arquitectura | Tancada | TypeScript strict, Vite, WebGL, separació de motor i render, tests de motor sense navegador. |
 | F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
-| F3 Combat | Pendent | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
+| F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Pendent | Reutilitzar art i animacions aprovades amb els timings originals. |
 | F5 Enemics i guardians | Pendent | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
 | F6 Generació del món | Pendent | Mapes, biomes, sales, secrets i exploració. |
@@ -16,6 +16,18 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F9 Rendiment | Pendent | Campanya completa, càrrega, memòria i objectiu 60 FPS. |
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
+
+## Combat F3
+
+El motor de combat permet jugar amb totes les armes, classes i habilitats exportades. El selector i els controls es documenten a [Sala de combat F3](README.md#sala-de-combat-f3). Les proves de l’exportació executen les rutines de Pygame abans de comparar els resultats amb TypeScript.
+
+| Prova diferencial | Casos | Què es compara |
+|---|---:|---|
+| Atacs | 420 | Durada, trajectòria de l’estocada, àrea d’impacte, dany, sons, guarda, càrregues i llançament |
+| Habilitats | 14 | Les dues ranures de cada classe, repetició durant la recàrrega, bombes, trampes, curació, protecció i fum |
+| Modificadors | 154 | Preparació, gravats, mestratge, qualitat, efectes llegendaris, atributs condicionals, ressonàncies, mutacions, gremis i impactes |
+
+Les proves específiques comproven també l’esquiva, el cop aeri, els flascons, les resistències, els efectes de gel i verí i les recompenses de les baixes. Els modificadors d’expedició s’apliquen a partir de dades de combat. La generació del botí, l’adquisició dels avantatges, la persistència i la resta de la campanya queden per a les seves fases. La mesura de GPU de F2 correspon exclusivament a la revisió comprovada.
 
 ## Validació de la sala F2
 

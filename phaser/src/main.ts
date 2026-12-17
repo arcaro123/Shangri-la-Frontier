@@ -1,12 +1,14 @@
 import Phaser from 'phaser';
-import {loadFixture} from './core/fixture';
+import {fromQuery} from './classes/loadout';
+import {loadFixture,offline} from './core/fixture';
 import {CombatScene} from './rendering/scene';
 const message=document.getElementById('message')!;
 const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
 async function start(){
   if(mobile){message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
   try{
-    const f=await loadFixture();
+    const base=await loadFixture();
+    const f=offline?base:fromQuery(base,new URLSearchParams(location.search));
     if(!f.actors.length||!f.art.player_idle)throw Error('Fixture incomplet');
     const probe=document.createElement('canvas');
     if(!probe.getContext('webgl')&&!probe.getContext('experimental-webgl'))throw Error('WebGL no disponible');

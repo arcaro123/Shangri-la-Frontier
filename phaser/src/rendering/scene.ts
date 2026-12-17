@@ -9,12 +9,15 @@ import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {BackdropPipeline,LightPipeline} from './world-pipelines';
 import {ArenaLighting} from './lighting';
+import {drawCombatEffects} from './combat-effects';
+import {openLoadout} from '../ui/loadout-dialog';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
 import {offline,imageURL} from '../core/fixture';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  private choosing=false;
   private interrupted=false;
   private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
@@ -65,10 +68,38 @@ export class CombatScene extends Phaser.Scene{
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     this.audio=new ArenaAudio(this,this.f.audio,this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=new CombatHud(this,this.f);
-    const map:Record<string,Action>={KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
-    this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{this.audio.unlock();if(ev.code==='KeyR'){location.reload();return}
-      if(!this.bench&&!this.arena.p.attack){if(ev.code==='Digit1')this.arena.p.kit[0]='espasa';if(ev.code==='Digit2')this.arena.p.kit[0]='llanca';if(ev.code==='Digit3')this.arena.p.kit[0]='arc'}
+    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit());
+    if(!this.bench){
+      this.input.mouse?.disableContextMenu();
+      this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
+        if(this.choosing||objects.length||pointer.button>2||pointer.button===1)return;
+        const key=pointer.button===2?'attack2':'attack';
+        this.held.add(key);this.edges.add(key);
+      });
+      const release=(pointer:Phaser.Input.Pointer)=>{
+        if(!pointer.leftButtonDown())this.held.delete('attack');
+        if(!pointer.rightButtonDown())this.held.delete('attack2');
+      };
+      this.input.on('pointerup',release);
+      this.input.on('pointerupoutside',release);
+    }
+    const map:Record<string,Action>={KeyX:'spring',KeyZ:'brace',KeyE:'skill1',KeyR:'skill2',KeyF:'heal',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
+    this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
+      if(this.choosing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
+      this.audio.unlock();
+      if(ev.code==='Enter'||(this.bench&&ev.code==='KeyR')){location.reload();return}
+      if(this.bench)return;
+      if(ev.code==='KeyB'){this.chooseKit();return}
+      const p=this.arena.p;
+      if(!p.attack){
+        const quick:Record<string,string>={Digit1:'espasa',Digit2:'llanca',Digit3:'arc'};
+        const id=quick[ev.code];
+        if(id&&id!==p.kit[0]){
+          if(p.kit[1]===id)p.kit[1]=p.kit[0];
+          p.kit[0]=id;p.comboT=0;
+          if(this.f.modifiers?.gear)this.f.modifiers.gear=p.kit.map(id=>({id,q:4,mods:[]}));
+        }
+      }
       const a=map[ev.code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
     });
     this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[ev.code];if(a)this.held.delete(a)});
@@ -91,6 +122,25 @@ export class CombatScene extends Phaser.Scene{
       this.game.events.on(Phaser.Core.Events.HIDDEN,()=>{this.interrupted=true});
     }
     this.last=performance.now();
+  }
+  private chooseKit(){
+    if(this.bench||this.choosing)return;
+    this.choosing=true;
+    this.held.clear();this.edges.clear();
+    openLoadout({...this.f,kit:this.arena.p.kit},(id,kit,skills,mode)=>{
+      const url=new URL(location.href);
+      url.searchParams.set('classe',id);
+      url.searchParams.set('j',kit[0]);
+      url.searchParams.set('k',kit[1]);
+      url.searchParams.set('e',skills[0]);
+      url.searchParams.set('r',skills[1]);
+      if(mode==='base')url.searchParams.delete('mode');
+      else url.searchParams.set('mode',mode);
+      location.replace(url.href);
+    },()=>{
+      this.choosing=false;
+      this.last=performance.now();
+    });
   }
   private showReport(report:unknown){
     const r=report as {fps:number|null;steady:{fps:number|null;p95:number|null};stalls50:number};
@@ -123,7 +173,7 @@ export class CombatScene extends Phaser.Scene{
     const held=new Set(this.f.script[this.arena.ticks]??[]);const pressed=new Set([...held].filter(a=>!this.previous.has(a)));this.previous=held;return{held,pressed}
   }
   update(){
-    if(!this.arena||this.finished)return;
+    if(!this.arena||this.finished||this.choosing)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
     const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){this.arena.step(DT,this.inputForTick());if(this.bench){const a=this.arena,o=a.ogre,e=o.e,pose=enemyPose(this.f,e,o),p=a.p,player=playerPose(this.f,p);this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,shownHp:a.p.shownHp,enemyPoses:a.enemies.flatMap((actor,j)=>{if(actor===e)return [];const pose=enemyPose(this.f,actor),opacity=enemyAlpha(this.f,actor);return [{actor:j,kind:actor.spec.sheet,pose:opacity===0?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(actor,pose),alpha:Math.round(255*opacity)},visual:{time:actor.time,state:actor.state,vx:actor.vx,vy:actor.vy,face:actor.face,hp:actor.hp,age:actor.age,timer:actor.timer,walkPhase:actor.walkPhase,hurtUntil:actor.hurtUntil,shotAt:Number.isFinite(actor.shotAt)?actor.shotAt:null}}]}),playerPose:{sheet:player.sheet,index:player.index,face:p.face},playerVisual:{ground:p.ground,vx:p.vx,vy:p.vy,anim:p.time,roll:p.roll,stun:p.stun,hurt:p.visual.hurt,jump:p.visual.jump,land:p.visual.land,stride:p.visual.stride,transition:p.visual.transition,attack:p.attack?{id:p.attack.weapon.id,t:p.attack.t,combo:p.attack.combo}:null},bossPose:e.dead?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(e,pose)},bossVisual:{time:e.time,tele:o.tele,swing:o.swing,actionAge:Number.isFinite(o.actionAt)?o.time-o.actionAt:100+e.time,stateAge:e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt)},enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
     const alpha=this.captureTick===this.arena.ticks?1:interp;
@@ -141,7 +191,7 @@ export class CombatScene extends Phaser.Scene{
     // Attach the original weapon cell to the authored hand position.
     const id=p.attack?.weapon.id??p.kit[p.lastSlot],art=this.f.weaponArt[id];
     const grip=weaponGrip(pose,...pos,p.face,this.f.weapons[id],p.attack,art.fixed);
-    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&grip!==null);
+    this.weapon.setVisible(p.hp>0&&p.roll<=0&&p.stun<=0&&(p.throwT<=0||!!p.attack)&&grip!==null);
     if(this.weapon.visible&&grip){
       const drawn=art.drawn!==undefined&&p.attack!==null&&p.attack.t<p.attack.weapon.startup+.03;
       const key=id+':'+Number(drawn)+':'+p.face+':'+grip.angle;
@@ -204,11 +254,12 @@ export class CombatScene extends Phaser.Scene{
     for(const h of this.arena.hazards){const b=h.box();this.effects.fillStyle(0xffc878,.28).fillRect(b.x,b.y,b.w,b.h).lineStyle(1,0xffc878).strokeRect(b.x,b.y,b.w,b.h)}
     for(const s of this.arena.shots)if(s.active){
       if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(0xff965a).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2).fillStyle(0xfff0c8).fillTriangle(s.x-s.w/6,s.y+s.h/2,s.x,s.y,s.x+s.w/6,s.y+s.h/2)}
-      else if(s.kind==='arrow'){
+      else if(s.kind==='arrow'||s.kind==='quarrel'){
         const n=Math.hypot(s.vx,s.vy)||1,dx=s.vx/n,dy=s.vy/n,x=s.x,y=s.y;
         this.effects.lineStyle(3,0x5a3c28).lineBetween(x-dx*12,y-dy*12,x+dx*8,y+dy*8).lineStyle(1,s.hostile?0xe6dcbe:0xf0dda0).lineBetween(x-dx*12,y-dy*12,x+dx*8,y+dy*8).fillStyle(0xebebf5).fillTriangle(x+dx*13,y+dy*13,x+dx*6-dy*3,y+dy*6+dx*3,x+dx*6+dy*3,y+dy*6-dx*3);
-      }else this.effects.fillStyle(s.hostile?0xdd9064:0xf0dda0).fillRect(s.x-7,s.y-2,14,4)
+      }
     }
+    if(!this.bench)drawCombatEffects(this.effects,this.arena,grip);
     for(const s of this.arena.sparks)if(s.active)this.effects.fillStyle(0xe9b276,Math.min(1,s.life/.15)).fillRect(s.x,s.y,2,2);
     // Native benchmark disables flashing; do not draw an extra invulnerability ring.
     this.air.clear();

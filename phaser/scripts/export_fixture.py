@@ -9,8 +9,9 @@ from arena_reference import configure,REV,SEED,SCRIPT
 from deepcells import sprites as SPR,pixel_enemies as PX,player_attack_art as PA,full_enemy_animation as FA,ui_polish
 from deepcells.settings import TILE,GRAVITY,MAX_FALL
 from deepcells.entities import UNIT
-from deepcells.weapons import WEAPONS,ART
-from deepcells.classes import CLASSES,CLASS_BY_ID
+from deepcells.weapons import WEAPONS,ART,SKILLS
+from deepcells import ascension,combat_polish,progression,weapon_mastery,vortex_gear,vortex_legends
+from deepcells.classes import CLASSES
 from deepcells.levels import LEVELS,NEXT
 old=pygame.display.set_mode
 pygame.display.set_mode=lambda size,flags=0,*a,**kw:old(size,0)
@@ -115,7 +116,7 @@ for name in sorted({"player",*(a["sheet"] for a in actors)}):
         dst=out/source.name;shutil.copyfile(source,dst)
         im=pygame.image.load(str(dst));assert im.get_height()==128 and im.get_width()%128==0,source
         art[source.stem]=im.get_width()//128;hashes[source.name]=hashlib.sha256(dst.read_bytes()).hexdigest()
-for name in sorted({PA.clip_name(w) for w in ("espasa","llanca","arc") if PA.clip_name(w)}):
+for name in sorted({PA.clip_name(w) for w in WEAPONS if PA.clip_name(w)}):
     source=SPR.ASSETS/"pixel"/f"player_atac_{name}.png";assert source.is_file(),source
     dst=out/source.name;shutil.copyfile(source,dst);art[source.stem]=pygame.image.load(str(dst)).get_width()//128;hashes[source.name]=hashlib.sha256(dst.read_bytes()).hexdigest()
 # Fail if mandatory authored clips are absent. No substitute art.
@@ -124,7 +125,7 @@ portrait=out/'hud-portrait.png'
 pygame.image.save(ui_polish.portrait(),str(portrait))
 hashes[portrait.name]=hashlib.sha256(portrait.read_bytes()).hexdigest()
 weapons={};weapon_art={}
-for wid in ("espasa","llanca","arc"):
+for wid in WEAPONS:
     icon_path=out/('hud-weapon_'+wid+'.png')
     pygame.image.save(SPR.weapon_icon(wid,36,[]),str(icon_path))
     hashes[icon_path.name]=hashlib.sha256(icon_path.read_bytes()).hexdigest()
@@ -144,12 +145,19 @@ for wid in ("espasa","llanca","arc"):
     weapons[wid]=jsonval(dict(p.atk["w"],id=wid,clip=PA.clip_name(wid)))
 p.weapons=["espasa","arc"];p.atk=None
 grid=["".join(g.room.tile(x+ox//TILE,y+oy//TILE) for x in range(20)) for y in range(12)]
-c=CLASS_BY_ID["espadatxi"]
+# Class data always comes from the prepared native build. Preserve the custom
+# sword/bow script independently of the swordsman's normal starting loadout.
+classes={row["id"]:dict({"atk_speed":1.,"speed":1.,"dmg":1.,"combo":1.,"roll_cd":1.},**jsonval(row))
+         for row in CLASSES}
+for row in classes.values():
+    assert all(w in weapons for w in row["weapons"]) and all(k in SKILLS for k in row["skills"])
+c=classes["espadatxi"]
 # Preserve the actual sound catalogue, native priorities, gains and limits.
 from deepcells import sound as SND, browser_audio
 audio_events={}
 audio_durations={}
-for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning"):
+for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning",
+             "shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
     variants=[]
     for suffix in ("","_2","_3") if name!="roll" else ("",):
         path=SPR.ASSETS/"audio"/(name+suffix+".ogg")
@@ -168,7 +176,14 @@ for name in ("combat","coves"):
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
     music[name]=rel
 audio=dict(events=audio_events,durations=audio_durations,music=music,musicGain=g.opts["music"]*SND.MUSIC_GAIN)
-fixture=dict(lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo={k:c.get(k,1.) for k in ("atk_speed","speed","dmg","combo","roll_cd")},gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+# Combat properties are read after the native patches have been installed.
+rules=dict(floors={w:combat_polish.FLOORS[combat_polish.FAMILIES[w]] for w in weapons},
+           incomingDamage=[[ascension.factors(tier,act2)[0] for tier in range(5)] for act2 in (False,True)],
+           masteryXp=weapon_mastery.XP,signatures=weapon_mastery.SIGNATURES,
+           legends=vortex_legends.SPECS,affixes=vortex_gear.AFFIXES,
+           engravings={book:[node.effect for node in progression.nodes(book)] for book in [*weapons,"paths"]})
+assert set(weapons)==set(rules['legends'])==set(rules['signatures'])
+fixture=dict(rules=rules,lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo=c,classes=classes,skills=jsonval(SKILLS),gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips=PX.INDEX,geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
@@ -217,3 +232,9 @@ print("Audited",len(inventory),"patched modules;",len(WEAPONS),"weapons;",len(CL
 from audio_traces import export_audio_traces
 export_audio_traces(audit_dir)
 pygame.quit()
+
+from combat_traces import export_combat_traces
+export_combat_traces(audit_dir)
+
+from modifier_traces import export_modifier_traces
+export_modifier_traces(audit_dir)
