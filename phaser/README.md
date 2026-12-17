@@ -3,7 +3,7 @@ Base immòbil: 6af885aeef09fc68950e85125dc11a7aba9579fd. No és la substitució 
 
 ## Prova de rendiment F2
 
-L'[estat de la sala i les mesures](ROADMAP.md) recull la validació actual. Els apartats d'iteracions de més avall conserven resultats històrics.
+La fase 2 s’ha tancat per a la [sala comparativa](ROADMAP.md#resultat-final-de-f2). Els apartats d'iteracions de més avall conserven resultats històrics.
 
 Per mesurar la GPU de l'ordinador, descarrega l'artefacte **VORTEX-F2** de la migració a GitHub Actions. Extreu el ZIP i obre `VORTEX-F2.html` en un navegador de sobretaula amb acceleració gràfica. Mantén la pestanya visible durant els 600 passos i prem **Descarrega informe JSON**. L'HTML funciona sense connexió i no envia cap dada. El fitxer conté la revisió, el dispositiu que declara WebGL, els intervals de fotograma, el temps descartat i la traça de combat. Si el navegador oculta el dispositiu, l'absència d'un avís de renderització per programari no acredita que s'hagi utilitzat una GPU física.
 
@@ -20,7 +20,7 @@ python phaser/scripts/compare_browser.py
 python phaser/scripts/check_benchmark.py
 ```
 
-Per a la comparativa local es pot indicar l'executable amb `VORTEX_CHROMIUM` i activar el compositor per CPU amb `VORTEX_CPU_COMPOSITOR=1`. Els dos motors comparteixen els paràmetres de Chromium. El dispositiu WebGL continua sent SwiftShader. Les regressions de la simulació o de les poses fan fallar la prova. L'informe `phaser-results/comparison.json` separa la paritat mesurada de la sala (`arenaParity`) de l'aprovació final (`gate`). La comprovació de l'HTML descarregable desactiva la xarxa i compara els seus 600 passos amb la traça de Phaser.
+Per a la comparativa local es pot indicar l'executable amb `VORTEX_CHROMIUM` i activar el compositor per CPU amb `VORTEX_CPU_COMPOSITOR=1`. Els dos motors comparteixen els paràmetres de Chromium. El dispositiu WebGL continua sent SwiftShader. Les regressions de la simulació o de les poses fan fallar la prova. L'informe `phaser-results/comparison.json` separa la paritat mesurada de la sala (`arenaParity`) de la decisió que pot prendre la CI per si sola (`gate`). La CI utilitza SwiftShader i deixa pendent la prova de maquinari. La decisió final de la revisió comprovada consta al pla de migració. La comprovació de l'HTML descarregable desactiva la xarxa i compara els seus 600 passos amb la traça de Phaser.
 
 ## Auditoria
 - Publicat: a48d32ce4bcb1500e230699558733978ce768830, Actions 49752307377 (success).

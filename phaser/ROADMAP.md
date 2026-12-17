@@ -1,12 +1,12 @@
 # VORTEX — Pla de migració seqüencial
 No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovacions intermèdies; el desplegament que substitueixi la versió original requereix aprovació de l'usuari.
 
-## Estat a 16/12/2026
+## Estat de la migració
 | Fase | Estat | Criteri de tancament |
 |---|---|---|
 | F0 Auditoria | Tancada a nivell d'inventari | Font candidata identificada, hashes, inventari i benchmark de combat. No implica revisió semàntica de cada línia. |
 | F1 Arquitectura | Tancada | TypeScript strict, Vite, WebGL, separació de motor i render, tests de motor sense navegador. |
-| F2 Prototip | Pendent de prova amb GPU física | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
+| F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
 | F3 Combat | Pendent | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Pendent | Reutilitzar art i animacions aprovades amb els timings originals. |
 | F5 Enemics i guardians | Pendent | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
@@ -23,7 +23,32 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 2. [x] **Animacions i revisió visual.** 600 de 600 mostres de selecció de fotograma i orientació per al jugador, l'ogre, l'esquelet, l'arquer i el ratpenat. L'arquer es dibuixa durant 309 passos, inclosa la derrota. Després se'n comprova l'absència. La comparació de les captures 90 i 180 a 960 × 540 confirma la ubicació dels actors, els avisos, les ones, la barra de vida i els impactes. Hi ha petites diferències de mostreig dels píxels, text, esvaïment i llum d'impacte. La interfície de campanya, inclosos el minimapa i el progrés, queda per a F8.
 3. [x] **Àudio de combat.** Les 64 peticions, els 34 efectes admesos i els 38 canvis de guany coincideixen en la prova determinista. S'exclouen dos sons de recollida de monedes del botí aleatori. Chromium descodifica els 48 OGG originals i es verifica senyal a la sortida de Web Audio després de la interacció. Vegeu [la prova d'àudio](src/audio/README.md).
 4. [x] **Comparativa per programari.** S'han superat les 58 proves, la compilació TypeScript/Vite i la comparació dels dos motors. La llum optimitzada manté la mateixa traça de simulació que la llum a freqüència completa.
-5. [ ] **GPU física i decisió final.** Cal comprovar la fluïdesa a 60 FPS en un ordinador amb acceleració gràfica. La prova per programari no ho pot establir. F3 continua pendent.
+5. [x] **GPU física i decisió final.** La sala assoleix l’objectiu de 60 FPS en el tram estable de la prova amb acceleració gràfica. La paritat del combat, les proves d’àudio, la revisió visual i la comparació dels dos motors justifiquen continuar amb F3.
+
+### Resultat final de F2
+
+La revisió [4106632](https://github.com/arcaro123/Shangri-la-Frontier/commit/410663286f99fea957f12fb904cce7d21b9b663f) va superar les 58 proves a [GitHub Actions](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/49864999606). La comparació en Chromium amb SwiftShader, amb la mateixa entrada i a 960 × 540, va donar els resultats següents.
+
+| Mesura de la comparativa de CI | Pygame | Phaser |
+|---|---:|---:|
+| FPS durant tota la prova | 40,56 | 59,16 |
+| FPS després del primer segon de simulació | 42,09 | 60,00 |
+| Interval P95 en aquest tram | 38,8 ms | 18,0 ms |
+| Intervals de més de 50 ms en aquest tram | 1 | 0 |
+| Última mostra PSS dels processos | 740,08 MiB | 376,92 MiB |
+
+La prova independent de Phaser amb GPU física va utilitzar la mateixa compilació, resolució i llavor. La pestanya es va mantenir visible, amb l’àudio silenciat. Van coincidir els 600 estats de combat i les 3.000 mostres de posició d’animació o absència. El rellotge va descartar 0 ms.
+
+| Mesura amb acceleració gràfica | Prova sencera | Després del primer segon |
+|---|---:|---:|
+| Fotogrames | 600 | 540 |
+| FPS mitjans | 59,90 | 60,00 |
+| Interval P95 | 17,4 ms | 17,4 ms |
+| Interval P99 | 17,8 ms | 17,8 ms |
+| Interval màxim | 68,4 ms | 18,2 ms |
+| Intervals de més de 50 ms | 1 | 0 |
+
+L’única pausa superior a 50 ms es va produir durant el primer segon. Aquesta prova de deu segons valida la sala en un ordinador. La comparació entre motors i la reducció del 49,1 % de memòria PSS provenen de la prova per programari. El rendiment sostingut de tota la campanya correspon a F9. L’acceptació tècnica de F2 no autoritza la publicació.
 
 ### Mostra local de rendiment
 
@@ -40,23 +65,3 @@ Chromium 156.0.8078.79 en processos separats, SwiftShader, compositor per CPU, �
 | Última mostra PSS dels processos | 724,28 MiB | 486,04 MiB |
 
 En aquesta execució, Phaser ha obtingut un 14,2 % més de FPS i ha utilitzat un 32,9 % menys de memòria PSS. El P95 ha empitjorat i el rellotge de Phaser ha descartat 50 ms en total. Els resultats varien amb la càrrega de la màquina. La freqüència de simulació de 60 Hz per si sola no indica quants fotogrames es presenten per segon.
-
-## Historial de comparatives anteriors
-
-Referència validada anterior: Actions 49795306220, 14 tests; 8/8 contactes, 92/92 dany, 68,8/68,8 vida final. FPS estables (després del primer segon de simulació) 39,51/29,74; PSS final 747,64/387,56 MiB (Pygame/Phaser). SwiftShader per programari; no prova de GPU física. F2 NOT_APPROVED.
-
-## Seguiment visual
-Actions 49806937556: compilació correcta, 21 tests superats, 74 primitives ambientals comparades i firstDivergence={} durant els 600 ticks. Captures sincronitzades 90/180 revisades: les poses, HUD i avisos no són encara equivalents, i faltaven números d'impacte. S'han incorporat etiquetes de combat de 0,8 s amb desplaçament de 40 px/s, pool de 32, panell de preparació/recuperació del guardià i indicador de preparació dels enemics. Nova CI pendent. No es declara paritat gràfica ni rendiment suficient; F2 continua en curs. FPS totals del benchmark SwiftShader 38,85/24,44 (Pygame/Phaser).
-
-## Seguiment seqüencial
-- F2.1: tancada per a la sala comparativa, no per a tota la campanya.
-- F2.2: en curs. Punts d'agafada de les armes i cicles originals de cursa, frenada, gir, salt, aterratge i parpelleig incorporats. El mòdul independent player-motion.ts ha compilat localment amb TypeScript strict i ha superat sis assercions de Node. La integració i els tests de GitHub encara requereixen comprovació. No s'inicia F2.3 fins a revisar la compilació i les captures.
-- F2.3: fidelitat sonora pendent. F2.4: rendiment pendent. F2.5: validació final pendent. Les fases F3–F11 no han començat.
-
-## F2.2 — Evidència validada i pas següent
-- Actions 49838041373: 49/49 tests, 600/600 fotogrames del guardià (sheet/index/face), firstDivergence={}, firstShownHpDivergence=null. Les quatre discrepàncies de frontera s'han resolt amb el rellotge absolut de canvi d'estat. Aquesta validació correspon només a l'escenari i seqüència comparats.
-- Següent subpunt: comparar la selecció real de cel·la del jugador, incloent el fallback de fotogrames transparents, amb diagnòstic de locomoció i atac. Després, enemics normals. No es declara paritat gràfica global.
-- Rendiment CI per programari: 46,13 FPS Pygame / 24,76 FPS Phaser; PSS final 724,33/408,77 MiB. No s'ha demostrat el benefici de rendiment ni 60 FPS en GPU real. F2 NOT_APPROVED; main i publicació intactes.
-
-## F2.2 — Jugador validat
-Actions 49847542165: 50/50 proves, jugador i guardià 600/600 fotogrames cadascun (sheet/index/face), firstDivergence={}, firstShownHpDivergence=null. L'última diferència del jugador al tick 557 queda resolta amb el rellotge de cursa en coordenades del món. Següent subpunt: registre individual dels fotogrames dibuixats pels enemics normals i comparació amb els selectors TypeScript. Pendent de CI. No implica paritat gràfica completa ni 60 FPS.
