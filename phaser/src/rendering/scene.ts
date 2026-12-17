@@ -124,6 +124,7 @@ export class CombatScene extends Phaser.Scene{
       this.game.events.on(Phaser.Core.Events.HIDDEN,()=>{this.interrupted=true});
     }
     this.last=performance.now();
+    if(this.f.duel)this.lastEntry=this.f.duel.id;
     const entry=new URLSearchParams(location.search).get('bestiari');
     if(!this.bench&&entry!==null)this.bestiary(entry);
   }
@@ -219,7 +220,18 @@ export class CombatScene extends Phaser.Scene{
     }
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
-    for(let i=0;i<this.arena.enemies.length;i++){const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===this.arena.ogre.e?this.arena.ogre:undefined);this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);const opacity=enemyAlpha(this.f,e);
+    // Slime children join after collision resolution. Allocate a sprite once
+    // per child, in the same order used for poses, shadows and warnings.
+    for(let i=this.warnings.length;i<this.arena.enemies.length;i++){
+      const e=this.arena.enemies[i];
+      this.warnings.push(this.add.image(0,0,'warning-direct').setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
+      this.shadows.push(this.add.ellipse(0,0,Math.floor(e.w*1.15/4)*4||8,8,0x000000,90/255));
+      this.sprites.push(this.add.sprite(0,0,'player_idle',0).setDepth(1));
+    }
+    const ogre=this.arena.guardian;
+    for(let i=0;i<this.arena.enemies.length;i++){
+      const e=this.arena.enemies[i],pos=xy(e),pose=enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
+      this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);const opacity=enemyAlpha(this.f,e);
       this.drawActor(this.sprites[i+1],pose,...pos,enemyFacing(e,pose),opacity>0);
       this.sprites[i+1].setAlpha(opacity);
       const warning=!e.dead&&!e.spec.boss&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
@@ -241,32 +253,33 @@ export class CombatScene extends Phaser.Scene{
         }
       }
     }
-    const ogre=this.arena.ogre;
-    const special=ogre.special,active=special.phase===ogre.phase();
-    let status='',progress:number|null=null,color=0xd79e67;
-    if(!ogre.e.dead){
-      if(active&&special.warning>0){status='Resplendor del gegant';progress=special.warning/1.10}
-      else if(active&&special.chain>0)status='Segona pulsació';
-      else if(active&&special.rest>0){status='Recuperació';progress=special.rest/1.5;color=0x8fcfa8}
-      else if(ogre.tele>0){status='Preparació';progress=ogre.tele/Math.max(ogre.tele,ogre.tell)}
-      else if(!ogre.script&&ogre.history.length&&ogre.idle>0){status='Recuperació';color=0x8fcfa8}
-    }
-    const sy=Math.round(ogre.e.y-36),visible=!!status&&sy>=0&&sy<this.f.height&&ogre.e.cx>=0&&ogre.e.cx<this.f.width;
-    this.statusPlate.clear();this.bossStatus.setVisible(visible);
-    if(visible){
-      if(this.bossStatus.text!==status)this.bossStatus.setText(status);
-      const textColor='#'+color.toString(16).padStart(6,'0');
-      if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
-      const w=Math.max(90,Math.ceil(this.bossStatus.width)+16),x=Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(ogre.e.cx)));
-      this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
-      if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
-      this.bossStatus.setPosition(x,sy+2);
+    if(ogre){
+      const special=ogre.special,active=special.phase===ogre.phase();
+      let status='',progress:number|null=null,color=0xd79e67;
+      if(!ogre.e.dead){
+        if(active&&special.warning>0){status='Resplendor del gegant';progress=special.warning/1.10}
+        else if(active&&special.chain>0)status='Segona pulsació';
+        else if(active&&special.rest>0){status='Recuperació';progress=special.rest/1.5;color=0x8fcfa8}
+        else if(ogre.tele>0){status='Preparació';progress=ogre.tele/Math.max(ogre.tele,ogre.tell)}
+        else if(!ogre.script&&ogre.history.length&&ogre.idle>0){status='Recuperació';color=0x8fcfa8}
+      }
+      const sy=Math.round(ogre.e.y-36),visible=!!status&&sy>=0&&sy<this.f.height&&ogre.e.cx>=0&&ogre.e.cx<this.f.width;
+      this.statusPlate.clear();this.bossStatus.setVisible(visible);
+      if(visible){
+        if(this.bossStatus.text!==status)this.bossStatus.setText(status);
+        const textColor='#'+color.toString(16).padStart(6,'0');
+        if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
+        const w=Math.max(90,Math.ceil(this.bossStatus.width)+16),x=Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(ogre.e.cx)));
+        this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
+        if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
+        this.bossStatus.setPosition(x,sy+2);
+      }
     }
     for(let i=0;i<this.combatLabels.length;i++){
       const label=this.arena.labels[i],node=this.combatLabels[i];node.setVisible(!!label);
       if(label){if(node.text!==label.text)node.setText(label.text);if(node.style.color!==label.color)node.setColor(label.color);node.setPosition(label.x,label.y)}
     }
-    if(!ogre.e.dead&&ogre.special.warning>0){
+    if(ogre&&!ogre.e.dead&&ogre.special.warning>0){
       for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
     }
     for(const h of this.arena.hazards){const b=h.box();this.effects.fillStyle(0xffc878,.28).fillRect(b.x,b.y,b.w,b.h).lineStyle(1,0xffc878).strokeRect(b.x,b.y,b.w,b.h)}
@@ -288,7 +301,7 @@ export class CombatScene extends Phaser.Scene{
       else this.air.lineBetween(a.x-2,a.y,a.x+2,a.y).lineBetween(a.x,a.y-2,a.x,a.y+2)}
     }
     this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1,this.captureTick===this.arena.ticks);
-    this.audio.update(Math.min(.25,this.frameDt/1000),!this.arena.ogre.e.dead,this.arena.cues.splice(0));
+    this.audio.update(Math.min(.25,this.frameDt/1000),(ogre?!ogre.e.dead:this.arena.enemies.some(e=>!e.dead)),this.arena.cues.splice(0));
     this.hud.update(this.arena);
     window.vortexPreview!.tick=this.arena.ticks;
   }

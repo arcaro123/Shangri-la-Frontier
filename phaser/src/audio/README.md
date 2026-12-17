@@ -1,6 +1,6 @@
 # Àudio de la sala de combat
 
-El prototip reutilitza els OGG originals de 26 esdeveniments i dues pistes, amb 78 fitxers en total. `export_fixture.py` llegeix els guanys, volums predeterminats, prioritats, intervals i durades de la versió Pygame preparada. La durada codificada evita que les diferències de descodificació Vorbis alterin el moment en què s’admet l’efecte següent.
+El prototip reutilitza els OGG originals de 27 esdeveniments i dues pistes, amb 81 fitxers en total. `export_fixture.py` llegeix els guanys, volums predeterminats, prioritats, intervals i durades de la versió Pygame preparada. La durada codificada evita que les diferències de descodificació Vorbis alterin el moment en què s’admet l’efecte següent.
 
 La música i els efectes tenen un canal cadascun. El primer clic o la primera tecla activa el so. El mode de mesura de rendiment manté l’àudio desactivat. En acabar el combat es mantenen dos segons de música de combat i es comprova l’estabilitat del canvi de tema durant 350 ms.
 

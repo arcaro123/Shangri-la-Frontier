@@ -50,6 +50,15 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
           <select aria-label="Velocitat"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
         </div>
         <p class="description"></p><p class="tip"></p>
+        <div class="duel">
+          <div class="training">
+            <label>Mida <select aria-label="Mida"><option value="petit">Petita</option><option value="mitja" selected>Mitjana</option><option value="gran">Gran</option></select></label>
+            <label><input type="checkbox" class="elite"> Elit</label>
+            <label><input type="checkbox" class="pair"> Amb reforç</label>
+            <button class="challenge">Lluita</button>
+          </div>
+          <button class="original">Sala original</button>
+        </div>
       </article>
     </div>`;
   const get=<T extends HTMLElement=HTMLElement>(s:string)=>dialog.querySelector<T>(s)!;
@@ -57,7 +66,14 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
   const roster=get('.roster'),loading=get('.loading');
   const normal=get<HTMLButtonElement>('nav button'),boss=get<HTMLButtonElement>('nav button:last-child');
   const aspect=get<HTMLSelectElement>('.identity select'),motion=get<HTMLSelectElement>('.playback select');
-  const speed=get<HTMLSelectElement>('.playback select:last-child'),slider=get<HTMLInputElement>('input');
+  const speed=get<HTMLSelectElement>('.playback select:last-child'),slider=get<HTMLInputElement>('.playback input');
+  const size=get<HTMLSelectElement>('.training select');
+  const elite=get<HTMLInputElement>('.elite'),pair=get<HTMLInputElement>('.pair');
+  const challenge=get<HTMLButtonElement>('.challenge');
+  const original=get<HTMLButtonElement>('.original');
+  size.value=f.duel?.size??'mitja';
+  elite.checked=f.duel?.elite??false;
+  pair.checked=f.duel?.pair??false;
   const play=get<HTMLButtonElement>('.play');
   get('.theatre').style.setProperty('--stage','url("'+imageURL('arena')+'")');
   let generation=0,request=0,paused=matchMedia('(prefers-reduced-motion: reduce)').matches,mirror=false;
@@ -148,8 +164,34 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
         loading.textContent='';render(0);playback();
       }).catch(()=>{if(version===generation)failure()});
     }
+    function start(originalRoom:boolean){
+      const url=new URL(location.href),params=url.searchParams;
+      for(const key of ['bestiari','duel','mida','aspecte','elit','parella'])params.delete(key);
+      if(!originalRoom){
+        if(active.boss)return;
+        params.set('duel',active.id);
+        params.set('mida',size.value);
+        const appearance=editions(lib,active)[aspect.selectedIndex].prefix.replace(/_$/,'');
+        if(appearance)params.set('aspecte',appearance);
+        if(!elite.disabled&&elite.checked)params.set('elit','1');
+        if(pair.checked)params.set('parella','1');
+      }
+      location.replace(url.href);
+    }
+    challenge.onclick=()=>start(false);
+    original.onclick=()=>start(true);
     function changeAppearance(){
       const ed=editions(lib,active)[aspect.selectedIndex];
+      get('.training').hidden=active.boss;
+      get('.duel').hidden=active.boss&&!f.duel;
+      original.hidden=!f.duel;
+      elite.disabled=!!ed.prefix;
+      if(elite.disabled)elite.checked=false;
+      // The bat's palette exists in the gallery, but the campaign only
+      // assigns Ascension powers to grounded species.
+      challenge.disabled=active.sheet==='bat'&&!!ed.prefix;
+      challenge.title=challenge.disabled?'Aquest aspecte del ratpenat només és al bestiari':'Comença un combat nou';
+      challenge.textContent=challenge.disabled?'Només vista prèvia':'Lluita';
       const choices=sequences(active,ed),previous=motion.value;
       motion.replaceChildren(...Object.entries(choices).map(([key,title])=>new Option(title,key)));
       motion.value=previous in choices?previous:'attack';
@@ -164,6 +206,7 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
       for(const row of Array.from(roster.children))row.setAttribute('aria-pressed',String((row as HTMLElement).dataset.id===id));
       const variants=editions(lib,entry);
       aspect.replaceChildren(...variants.map(ed=>new Option(ed.label)));
+      if(f.duel?.id===entry.id)aspect.selectedIndex=Math.max(0,variants.findIndex(v=>v.prefix.replace(/_$/,'')===f.duel!.appearance));
       aspect.hidden=variants.length<2;
       changeAppearance();
     }

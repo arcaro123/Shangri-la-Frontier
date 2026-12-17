@@ -38,9 +38,9 @@ def check(url):
         assert any(p.endswith("/dragon_3_phase.png") for p in requests)
         book.locator(".mirror").click()
         book.locator(".play").click()
-        still = book.locator("input").input_value()
+        still = book.locator(".playback input").input_value()
         page.wait_for_timeout(150)
-        assert book.locator("input").input_value() == still
+        assert book.locator(".playback input").input_value() == still
         book.locator("nav button").first.click()
         assert book.locator(".roster button").count() == 10
         book.locator('[data-id="Mage"]').click()
@@ -53,9 +53,22 @@ def check(url):
         page.keyboard.press("Escape")
         book.wait_for(state="detached")
         page.wait_for_function("t=>vortexPreview.tick>t", arg=tick)
+        page.keyboard.press("n")
+        book.wait_for()
+        page.get_by_label("Mida", exact=True).select_option("gran")
+        page.get_by_label("Amb reforç", exact=True).check()
+        page.get_by_role("button", name="Lluita", exact=True).click()
+        page.wait_for_url("**/*duel=Mage*")
+        page.wait_for_function("window.vortexPreview?.tick>=30", timeout=60000)
+        assert "parella=1" in page.url and "mida=gran" in page.url
+        page.keyboard.press("n")
+        book.wait_for()
+        page.get_by_role("button", name="Sala original", exact=True).click()
+        page.wait_for_url(url)
+        page.wait_for_function("window.vortexPreview?.tick>=5", timeout=60000)
         assert not errors, errors
         browser.close()
-        print("Bestiary: deferred art, phase, exceptional variant, pause and resume passed")
+        print("Bestiary: deferred art, phase, exceptional variant, pause, resume and duel passed")
 
 
 if __name__ == "__main__":

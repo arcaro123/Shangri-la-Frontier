@@ -1,6 +1,8 @@
 import {Fixture,Input,overlap} from '../core/types';
 import {Tiles} from '../physics/tiles';
 import {Player} from '../player/player';
+import {heavyTouch} from '../enemies/heavy';
+import {hangSpider,jumperTouch,splitSlime} from '../enemies/jumpers';
 import {Enemy} from '../enemies/enemy';
 import {Attack,contact,strikeBox,activeContact,attackDamage,attackCue} from '../combat/attack';
 import {OgreController} from '../bosses/ogre';
@@ -13,22 +15,32 @@ export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export class Arena{
-  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];readonly ogre:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:{box:()=>Box;life:number;dmg:number}[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
+  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];readonly guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:{box:()=>Box;life:number;dmg:number}[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
   readonly labels:CombatLabel[]=[];
   readonly shots=shotPool();
   readonly skills:SkillSystem;
   readonly bolts:{points:{x:number;y:number}[];life:number}[]=[];
   readonly blasts:{x:number;y:number;radius:number;life:number;kind:string}[]=[];
   readonly sparks:Spark[]=Array.from({length:128},()=>({x:0,y:0,vx:0,vy:0,life:0,active:false}));
+  // The comparison scene always has a guardian. Duels only create real actors.
+  get ogre(){
+    if(!this.guardian)throw Error('No hi ha cap guardià en aquest duel');
+    return this.guardian;
+  }
+  private pending:Enemy[]=[];
   constructor(readonly f:Fixture){
     this.skills=new SkillSystem(this);
-    this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player,name=>this.cues.push(name));this.enemies=f.actors.map(x=>new Enemy(x));const boss=this.enemies.find(e=>e.spec.boss);if(!boss)throw Error('Missing native arena guardian');this.ogre=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
+    this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player,name=>this.cues.push(name));this.enemies=f.actors.map(x=>new Enemy(x,f.seed));
+    for(const enemy of this.enemies)if(enemy.spec.sheet==='spider')hangSpider(enemy,this);
+    const boss=this.enemies.find(e=>e.spec.boss);
+    if(boss)this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
   shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean,w=16,h=8,life=1.2,kind='arrow'){
     return shoot(this,x,y,vx,vy,dmg,kb,hostile,w,h,life,kind);
   }
   impact(x:number,y:number){if(this.lights.length<8)this.lights.push({x,y,life:.18});for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
   label(x:number,y:number,text:string,color:string){if(this.labels.length>=32)this.labels.shift();this.labels.push({x,y,text,color,life:.8})}
   private defeated(e:Enemy){
+    if(e.spec.sheet==='slime')this.pending.push(...splitSlime(e,this));
     rewardKill(this,e.lastWeapon);
     this.cues.push(e.spec.boss?'die':'hit');
     if(!e.spec.boss){
@@ -39,12 +51,12 @@ export class Arena{
   hit(e:Enemy,dmg:number,face:number,kb:number,tags:readonly string[]=[],spent?:Set<string>){
     const before=e.hp;
     if(e.lastWeapon)dmg=modifiedDamage(this,e,e.lastWeapon,dmg);
-    if(!e.hit(dmg,face,kb,tags))return false;
+    if(!e.hit(dmg,face,kb,tags,this))return false;
     if(e.hp<before){
       this.contacts++;
       this.damageDealt+=before-e.hp;
-      const amount=dmg*e.vulnerability*(tags.includes('crush')&&e.armor?1.4:1);
-      this.label(e.cx,e.y-4,String(Math.trunc(amount)),amount>=20?'#ffeca0':'#ffffff');
+      const amount=before-e.hp;
+      this.label(e.cx,e.y-4,String(Math.trunc(amount+1e-8)),amount>=20?'#ffeca0':'#ffffff');
     }
     this.cues.push(e.armor?'hit_armor':'hit');
     if(e.dead)this.defeated(e);
@@ -78,7 +90,7 @@ export class Arena{
       // Native hit_targets also intercepts hostile bullets/arrows during a
       // melee contact window. Waves are intentionally excluded.
       for(const s of this.shots){
-        if(!s.active||!s.hostile||!['arrow','bullet'].includes(s.kind)||!overlap(box,{x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h}))continue;
+        if(!s.active||!s.hostile||!['arrow','bullet','magic'].includes(s.kind)||!overlap(box,{x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h}))continue;
         if(w.tags.includes('parry')){s.hostile=false;s.vx*=-1.4;s.vy*=-1.4;s.dmg*=3;s.life=2;reflect(this,a);this.label(s.x,s.y-12,'PARAT!','#ffffc8')}
         else s.active=false;
         this.impact(s.x,s.y);
@@ -107,16 +119,16 @@ export class Arena{
     const budget={remaining:1};
     for(const e of this.enemies){
       const alive=!e.dead;
-      if(e===this.ogre.e){
-        this.ogre.step(alive?e.advanceEffects(dt):dt,this.p,this.tiles,dt);
+      if(this.guardian&&e===this.guardian.e){
+        this.guardian.step(alive?e.advanceEffects(dt):dt,this.p,this.tiles,dt);
       }else{
-        const nearby=this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack')
+        const nearby=this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack'||x.state==='charge'||x.state==='air'||x.state==='leap'||x.state==='slam'||x.state==='drop'||x.state==='land_attack')
           &&Math.abs(x.cx-e.cx)<520&&Math.abs(x.cy-e.cy)<200).length;
         e.step(dt,this.p,this.f,this.tiles,enemy=>{
           this.cues.push('shoot');
           const dx=this.p.cx-enemy.cx,dy=this.p.cy-enemy.cy-4,n=Math.hypot(dx,dy)||1;
           this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true,16,6,2.5);
-        },nearby<2,budget);
+        },nearby<2,budget,this);
       }
       if(alive&&e.dead)this.defeated(e);
     }
@@ -125,7 +137,9 @@ export class Arena{
     this.skills.step(dt);
     // Pygame also updates newly defeated actors on the projectile impact tick.
     for(const e of this.enemies)if(e.dead&&!e.spec.boss)e.age+=dt;
-    for(const e of this.enemies){if(e.dead||e.stun>0)continue;const dmg=e.spec.boss&&e.state==='charge'?e.spec.dmg:e.flying&&e.state==='attack'?(e.spec.contact??0):0;if(dmg&&overlap(e.hurtbox(),this.p.hurtbox())&&this.tiles.clear(e.cx,e.cy,this.p.cx,this.p.cy))this.p.damage(dmg,e.cx)}
+    for(const e of this.enemies){if(e.dead||e.stun>0)continue;const dmg=e.spec.boss&&e.state==='charge'?e.spec.dmg:e.spec.sheet==='bat'&&e.state==='attack'?(e.spec.contact??0):jumperTouch(e)||heavyTouch(e);if(dmg&&overlap(e.hurtbox(),this.p.hurtbox())&&this.tiles.clear(e.cx,e.cy,this.p.cx,this.p.cy))this.p.damage(dmg,e.cx)}
+    // A defeat triggered by an area hit must not add children to that hit's iteration.
+    if(this.pending.length){this.enemies.push(...this.pending);this.pending.length=0}
     if(this.p.hp<hp){this.cues.push('hurt');if(this.p.hp<=0)this.cues.push('die');this.label(this.p.cx,this.p.y-6,'-'+Math.trunc(hp-this.p.hp+1e-8),'#ff5a5a')}
     for(let i=this.labels.length-1;i>=0;i--){const label=this.labels[i];label.life-=dt;label.y-=40*dt;if(label.life<=0)this.labels.splice(i,1)}
     for(let i=this.lights.length-1;i>=0;i--){this.lights[i].life-=dt;if(this.lights[i].life<=0)this.lights.splice(i,1)}

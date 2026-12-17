@@ -1,10 +1,22 @@
+import type {Arena} from '../world/arena';
+import {guardDamage,defenderAI} from './defenders';
+import {heavyAI,heavyCrush} from './heavy';
+import {jumperAI} from './jumpers';
+import {rareArcher,variantTick} from './variants';
+import {social} from './social';
 import {ActorSpec,Fixture,approach,overlap} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
 import {Pursuit} from './pursuit';
 import {Player} from '../player/player';
-export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack';
+export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack'|'slam'|'chase'|'air'|'hang'|'drop'|'stagger'|'fade'|'appear'|'n3_channel'|'n3_reposition';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
+  private rng=1;
+  random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296}
+  anchorY=32;recoverAt=-Infinity;jumpingAttack=false;
+  previousState:EnemyState|null=null;
+  ogreJumpCooldown=0;ogreAttack:'swing'|'jump'='jump';
+  alpha?:number;ascension?:number;variant?:'archer'|'mage'|'knight';
   slow=0;blind=0;poison=0;alert=0;
   lastWeapon:string|null=null;
   poisonWeapon:string|null=null;
@@ -13,13 +25,21 @@ export class Enemy implements Body{
   walkPhase:number|null=null;flightPhase:number|null=null;moved:number|null=null;
   shotAt=-Infinity;shotFace=1;hurtUntil=0;
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;visualDuration=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
-  constructor(readonly spec:ActorSpec){this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=spec.home?spec.home[0]-this.w/2:this.x;this.homeY=spec.home?spec.home[1]-this.h/2:this.y;this.ground=spec.ground??false;this.stepUp=spec.stepUp??true;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
+  constructor(readonly spec:ActorSpec,seed=31749){
+    this.state=spec.state??(spec.sheet==='spider'?'chase':'idle');
+    this.variant=spec.variant;this.ascension=spec.ascension;
+    this.rng=Array.from(spec.id).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,seed);
+    this.x=this.prevX=spec.x;this.y=this.prevY=spec.y;this.w=spec.w;this.h=spec.h;this.hp=spec.hp;this.maxHp=spec.maxHp;this.face=spec.face||1;this.homeX=spec.home?spec.home[0]-this.w/2:this.x;this.homeY=spec.home?spec.home[1]-this.h/2:this.y;this.ground=spec.ground??false;this.stepUp=spec.stepUp??true;this.cool=spec.cool;this.flying=spec.flying;this.armor=spec.armor;this.vulnerability=spec.vulnerability;this.time=spec.initialTime??0;this.patrolDir=spec.patrolDir??1;}
   get cx(){return this.x+this.w/2}get cy(){return this.y+this.h/2}
   get dead(){return this.state==='dead'}
   hurtbox(){return this.state==='bones'?{x:this.x-4,y:this.y+this.h-16,w:this.w+8,h:16}:this}
-  hit(dmg:number,face:number,kb:number,tags:readonly string[]=[]){
+  hit(dmg:number,face:number,kb:number,tags:readonly string[]=[],a?:Arena){
     if(this.dead)return false;
     if(this.state==='bones'){this.enter('dead',.8);return true}
+    if(!this.spec.boss){
+      if(this.spec.sheet==='knight'||this.spec.sheet==='mage')dmg=guardDamage(this,dmg,face,tags,a);
+      if(tags.includes('crush'))dmg*=heavyCrush(this);
+    }
     dmg*=this.vulnerability;
     // Skeleton.hit handles the first lethal strike before Enemy.hit applies tags.
     if(this.spec.sheet==='skeleton'&&!this.revived&&this.hp-dmg<=0){
@@ -38,7 +58,7 @@ export class Enemy implements Body{
         this.stun=.12;this.stunGuard=.48;
         this.vx=face*kb;this.vy=this.flying?0:-100;
         // The bat's attack represents native "swoop", which is not cancelled.
-        if(this.state==='windup'||(this.state==='attack'&&!this.flying))this.enter('idle',0);
+        if(this.state==='windup'||(this.state==='attack'&&!this.flying))this.enter(this.spec.sheet==='spider'?'chase':'idle',0);
       }
     }
     if(this.hp<=0){this.enter('dead',.8);this.vx=0;return true}
@@ -68,29 +88,42 @@ export class Enemy implements Body{
     }
     return dt;
   }
-  enter(state:EnemyState,timer:number){if(this.state!==state){this.visualStateAt=this.time;this.visualDuration=Math.max(.01,timer)}this.state=state;this.timer=timer;this.age=0;this.struck=false}
-  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1}){
+  enter(state:EnemyState,timer:number){if(this.state!==state){this.previousState=this.state;this.visualStateAt=this.time;this.visualDuration=Math.max(.01,timer)}this.state=state;this.timer=timer;this.age=0;this.struck=false}
+  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1},a?:Arena){
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const startTime=this.time;
+    variantTick(this,dt);
     dt=this.advanceEffects(dt);
     this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.flash=Math.max(0,this.flash-dt);
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     this.age+=dt;
     // The native jump cooldown runs even while an attack occupies the AI.
     this.pursuit.jumpCd=Math.max(0,this.pursuit.jumpCd-dt);
-    const dx=p.cx-this.cx,dy=p.cy-this.cy,bat=this.spec.flying,archer=this.spec.sheet==='archer',boss=this.spec.boss;
+    const dx=p.cx-this.cx,dy=p.cy-this.cy,name=this.spec.sheet,bat=name==='bat',archer=name==='archer',boss=this.spec.boss;
     // Native can_see (swoop, arrow release) tests geometry even in smoke.
     // sees_player and the pack pathfinder cannot acquire a new target in it.
     const seen=(bat||this.blind<=0)&&Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
     const oldState=this.state,oldVx=this.vx,oldVy=this.vy,wasStunned=this.stun>0;
-    if(this.stun>0||this.state!=='idle')this.pursuit.reset();
-    const pursuing=this.stun<=0&&this.state==='idle'&&!bat&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer,this.blind>0?{remaining:0}:budget);
-    const flyingPursuit=this.blind<=0&&this.stun<=0&&this.state==='idle'&&bat&&Math.abs(dx)<480&&Math.abs(dy)<240&&Math.hypot(dx,dy)>250&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
+    const mobile=this.state==='idle'||this.state==='chase';
+    if(this.stun>0||!mobile)this.pursuit.reset();
+    const visible=p.hp>0&&this.blind<=0&&Math.abs(dx)<480&&Math.abs(dy)<240&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
+    const tactic=!!a&&!this.flying&&social(this,a,dt,visible,budget);
+    const pursuing=!tactic&&this.stun<=0&&mobile&&!this.flying&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer||name==='mage',this.blind>0?{remaining:0}:budget);
+    const reach=name==='ogre'?360:name==='golem'?420:name==='knight'?340:Infinity;
+    const approachTarget=visible&&!tactic&&!pursuing&&this.stun<=0&&mobile&&this.ground&&Math.abs(dx)>reach
+      &&Math.abs(p.y+p.h-this.y-this.h)<95&&tiles.safeStep(this,Math.sign(dx));
+    const flyingPursuit=visible&&this.stun<=0&&this.state==='idle'&&bat&&Math.hypot(dx,dy)>250;
     if(pursuing&&this.vx)this.face=this.vx>0?1:-1;
-    if(pursuing){}else if(flyingPursuit){this.vx=Math.max(-150,Math.min(150,dx*1.3));this.vy=Math.max(-130,Math.min(130,(dy-30)*1.3))}
+    if(approachTarget){
+      this.face=this.patrolDir=Math.sign(dx);this.vx=this.face*(this.h>=100?72:110);
+    }else if(pursuing||tactic){}else if(flyingPursuit){this.vx=Math.max(-150,Math.min(150,dx*1.3));this.vy=Math.max(-130,Math.min(130,(dy-30)*1.3))}
     else if(this.stun>0){this.stun-=dt;this.vx=approach(this.vx,0,900*dt)}
     else if(this.state==='bones'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.hp=this.maxHp*.5;this.enter('idle',0);this.cool=.5}}
     else if(this.state==='hurt'){if(this.timer<=0)this.enter('idle',0)}
+    else if(a&&(name==='slime'||name==='spider'))jumperAI(this,a,dt,canStart);
+    else if(a&&(name==='knight'||name==='mage'))defenderAI(this,a,dt,canStart);
+    else if(a&&(name==='minotaur'||name==='ogre'||name==='golem'))heavyAI(this,a,dt,canStart);
+    else if(archer&&rareArcher(this,p,tiles,dt)){}
     else if(this.state==='idle'){
       if(archer&&seen)this.face=dx<0?-1:1;
       if(bat){this.vx=approach(this.vx,(this.homeX-this.x)*1.5+Math.sin(this.time*1.5)*40,400*dt);this.vy=approach(this.vy,(this.homeY-this.y)*1.5+Math.cos(this.time*2.2)*40,400*dt);this.face=this.vx>=0?1:-1}
@@ -135,9 +168,9 @@ export class Enemy implements Body{
       if(this.timer<=0||(bat&&(this.hitWall||this.ground||this.hitCeiling))){this.enter(bat?'return':'recover',.55);if(!bat)this.vx=0}
     }else if(this.state==='recover'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.enter('idle',0);this.cool=1}}
     else if(this.state==='return'){const dx=this.homeX-this.x,dy=this.homeY-this.y,d=Math.hypot(dx,dy);if(d<14){this.enter('idle',0);this.cool=1.4}else{const v=Math.min(170,d*3.5);this.vx=dx/d*v;this.vy=dy/d*v}}
-    const loco=(v:EnemyState)=>v==='idle'||v==='return';if(!pursuing&&!flyingPursuit&&!wasStunned&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
-    if(!bat)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
-    tiles.move(this,dt,pursuing&&this.pursuit.drop);
+    const loco=(v:EnemyState)=>v==='idle'||v==='chase'||v==='return';if(!tactic&&!approachTarget&&!pursuing&&!flyingPursuit&&!wasStunned&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
+    if(!this.flying)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
+    tiles.move(this,dt,(tactic||pursuing)&&this.pursuit.drop);
     // full_enemy_animation advances the stride by the actual displacement
     // after collision resolution, including motion during non-walk poses.
     this.moved=bat?Math.hypot(this.x-this.prevX,this.y-this.prevY):Math.abs(this.x-this.prevX);

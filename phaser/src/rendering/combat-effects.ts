@@ -1,4 +1,6 @@
 import type Phaser from 'phaser';
+import {wardActive} from '../enemies/variants';
+import {packIndicator} from '../enemies/social';
 import type {Arena} from '../world/arena';
 
 type Graphics=Phaser.GameObjects.Graphics;
@@ -67,6 +69,10 @@ export function drawCombatEffects(g:Graphics,a:Arena,grip:Point|null){
       }
       g.fillStyle(0xca2818).fillCircle(x,y,r).fillStyle(0xff7926).fillCircle(x,y,r*.79)
         .fillStyle(0xffef9c).fillCircle(x+d*5,y,r*.46);
+    }else if(s.kind==='magic'){
+      const color=s.hostile?0xb46eff:0x74cfff;
+      g.fillStyle(color,.23).fillCircle(x,y,12).fillStyle(color).fillCircle(x,y,7)
+        .fillStyle(0xfdeaff).fillCircle(x-1,y-2,3);
     }else if(s.kind==='bomb'){
       g.fillStyle(0x251d25).fillCircle(x,y,8).fillStyle(s.skill==='gel'?0x94dafe:0xff913c)
         .fillCircle(x,y,6).fillStyle(0xffedb5).fillRect(x-2,y-4,3,3).fillRect(x+3,y-10,3,4);
@@ -77,7 +83,21 @@ export function drawCombatEffects(g:Graphics,a:Arena,grip:Point|null){
     }
   }
   for(const e of a.enemies){
-    if(e.dead||(!e.poison&&!e.slow&&!e.blind))continue;
+    if(e.dead)continue;
+    const x=e.cx,y=e.y-16,tactic=packIndicator(e);
+    if(e.spec.sheet==='spider'&&(e.state==='hang'||e.state==='drop'))
+      g.lineStyle(1,0xb7b5ca).lineBetween(x,e.anchorY,x,e.y+2);
+    if(wardActive(e))g.lineStyle(1,0x92cbff,.9).strokeEllipse(x,e.cy,e.w+16,e.h+12);
+    if(e.ascension!==undefined){
+      const color=[0x7ee0be,0xefae58,0x92cbff,0xdf84eb][e.ascension];
+      g.fillStyle(color).fillTriangle(x-18,y-5,x-23,y+4,x-13,y+4);
+    }
+    if(tactic==='heal'||e.state==='n3_channel'){
+      g.fillStyle(0x172b22).fillRect(x-7,y-7,14,14).fillStyle(0x7cdba1).fillRect(x-4,y-1,8,2).fillRect(x-1,y-4,2,8);
+      if(e.state==='n3_channel')g.fillRect(x-18,y-11,36*(1-e.timer/.95),2);
+    }else if(tactic==='retreat')g.fillStyle(0xefc879).fillTriangle(x-5,y-3,x+5,y-3,x,y+4);
+    else if(tactic==='rally')g.lineStyle(2,0xefc879).strokeCircle(x,y,5);
+    if(!e.poison&&!e.slow&&!e.blind)continue;
     const tint=e.poison>0?0x85e269:e.blind>0?0xb7adc7:0x8cdfeb;
     for(let i=0;i<4;i++){
       g.fillStyle(tint,.8).fillRect(e.cx+Math.cos(i*1.6+t*3)*e.w*.42,e.y+e.h*(1-(t+i*.25)%1),3,3);

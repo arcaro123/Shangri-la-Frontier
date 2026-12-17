@@ -165,7 +165,7 @@ from deepcells import sound as SND, browser_audio
 audio_events={}
 audio_durations={}
 for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning",
-             "shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
+             "pickup","shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
     variants=[]
     for suffix in ("","_2","_3") if name!="roll" else ("",):
         path=SPR.ASSETS/"audio"/(name+suffix+".ogg")
@@ -192,6 +192,10 @@ rules=dict(floors={w:combat_polish.FLOORS[combat_polish.FAMILIES[w]] for w in we
            engravings={book:[node.effect for node in progression.nodes(book)] for book in [*weapons,"paths"]})
 assert set(weapons)==set(rules['legends'])==set(rules['signatures'])
 fixture=dict(rules=rules,lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo=c,classes=classes,skills=jsonval(SKILLS),gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips={**PX.INDEX,"player":{**PX.INDEX["player"],"social":8}},geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
+from enemy_roster import export_roster
+fixture["roster"]=export_roster(g,actor,cam)
+from deepcells import exceptional_enemies
+fixture["variants"]={"rare":{k:data[0] for k,data in exceptional_enemies.SPECS.items()},"ascension":list(ascension.NAMES)}
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
@@ -234,6 +238,12 @@ from guardian_traces import export_guardians
 export_player_art(g,audit_dir)
 export_creatures(g,audit_dir)
 export_guardians(g,audit_dir)
+from heavy_traces import export_heavy
+export_heavy(g,audit_dir)
+from defender_traces import export_defenders
+from jumper_traces import export_jumpers
+export_defenders(g,audit_dir)
+export_jumpers(g,audit_dir)
 from native_traces import export_traces
 export_traces(g,audit_dir)
 # Immutable source evidence for parity reviews; not packaged into preview.

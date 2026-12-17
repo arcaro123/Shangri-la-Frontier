@@ -88,7 +88,7 @@ export class CombatHud{
  private text(node:Phaser.GameObjects.Text,value:string,color?:string){if(node.text!==value)node.setText(value);if(color&&node.style.color!==color)node.setColor(color)}
  private bar(node:Phaser.GameObjects.Rectangle,w:number,color?:number){if(node.displayWidth!==w)node.displayWidth=w;if(color!==undefined&&node.fillColor!==color)node.setFillStyle(color);node.setVisible(w>0)}
  update(a:Arena){
-  const p=a.p,e=a.ogre.e,frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=Math.max(0,Math.min(1,e.hp/e.maxHp)),shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
+  const p=a.p,e=a.guardian?.e??a.enemies.find(enemy=>!enemy.dead)??a.enemies[0],frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=Math.max(0,Math.min(1,e.hp/e.maxHp)),shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
   this.bar(this.shown,Math.floor(shown*270));
   const w=Math.floor(frac*270),low=frac<=.3;
   this.bar(this.health[0],w,low?0x7d252a:0x226649);this.bar(this.health[1],w,low?0xae343a:0x2f8e66);this.bar(this.health[2],w,low?0xfc4b54:0x44ce94);
@@ -107,7 +107,7 @@ export class CombatHud{
    });
   }
   for(const node of this.bossNodes)(node as Phaser.GameObjects.Rectangle).setVisible(!e.dead);
-  if(!e.dead){this.text(this.boss,'OGRE ANCESTRAL · Fase '+a.ogre.phase());this.bar(this.bossFill,Math.floor(336*bossFrac))}
+  if(!e.dead){this.text(this.boss,a.guardian?'OGRE ANCESTRAL · Fase '+a.guardian.phase():e.spec.name.toLocaleUpperCase('ca')+(e.spec.elite?' · Elit':''));this.bar(this.bossFill,Math.floor(336*bossFrac))}
   for(let i=0;i<2;i++){
    const id=p.kit[i],weapon=this.f.weapons[id],selected=i===p.lastSlot;
    const ranged=weapon.kind==='ranged',key='hud-slot-'+(selected?(ranged?'ranged':'melee'):'off');

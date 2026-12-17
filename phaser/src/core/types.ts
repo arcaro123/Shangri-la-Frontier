@@ -3,7 +3,12 @@ export type Box={x:number;y:number;w:number;h:number};
 export interface Weapon{ id:string;name:string;kind:string;style:string;
   proj?:string;color?:number[];range?:number;chain?:number;arts?:string[];signature?:string;legend?:string;desc?:string;
   dmg:number;reach:[number,number];startup:number;active:number;recovery:number;kb:number;move:number;combo:number;speed?:number;ammo?:[number,number];tags:string[];lunge?:number;clip?:string|null; }
-export interface ActorSpec extends Box {id:string;name:string;sheet:string;category?:string;elite?:boolean;hp:number;maxHp:number;dmg:number;face:number;flying:boolean;boss:boolean;speed:number;artHeight:number;cool:number;armor:boolean;vulnerability:number;tint?:number;arena?:[number,number];idle?:number;contact?:number;initialTime?:number;patrolDir?:number;ground?:boolean;stepUp?:boolean;home?:[number,number]; }
+export type EnemySize='petit'|'mitja'|'gran';
+export type Exceptional='archer'|'mage'|'knight';
+export type ProfileGroup={sizes:Record<EnemySize,ActorSpec>;elites:Record<EnemySize,ActorSpec>;children?:Partial<Record<EnemySize,ActorSpec>>};
+export interface ActorSpec extends Box {
+  size?:EnemySize;split?:boolean;state?:'idle'|'chase';ascension?:number;variant?:Exceptional;
+  id:string;name:string;sheet:string;category?:string;elite?:boolean;hp:number;maxHp:number;dmg:number;face:number;flying:boolean;boss:boolean;speed:number;artHeight:number;cool:number;armor:boolean;vulnerability:number;tint?:number;arena?:[number,number];idle?:number;contact?:number;initialTime?:number;patrolDir?:number;ground?:boolean;stepUp?:boolean;home?:[number,number]; }
 export interface CueSpec{clips:string[];group:string;gain:number;cooldown:number;gap:number;priority:number}
 export interface AudioSpec{events:Record<string,CueSpec>;durations:Record<string,number>;music:Record<string,string>;musicGain:number}
 export interface ClassInfo{
@@ -28,6 +33,9 @@ export interface CombatRules{
   engravings:Record<string,string[]>;
 }
 export interface Fixture{
+  roster?:Record<string,ProfileGroup>;
+  variants?:{rare:Record<string,string>;ascension:string[]};
+  duel?:{id:string;size:EnemySize;elite:boolean;pair:boolean;appearance:string};
   modifiers?:CombatModifiers;rules?:CombatRules;
   classes?:Record<string,ClassInfo>;skills?:Record<string,SkillSpec>;
   lightBase:{initial:[number,number,number];target:[number,number,number]};ambient?:{theme:string;kind:string;color:[number,number,number]}|null;torchHeight:number;torches:{x:number;y:number;phase:number}[];initialTime:number;lightSize:[number,number];audio:AudioSpec;revision:string;seed:number;tile:number;grid:string[];camera:[number,number];width:number;height:number;floor:number;player:ActorSpec;actors:ActorSpec[];weapons:Record<string,Weapon>;kit:[string,string];classInfo:ClassInfo;gravity:number;maxFall:number;unit:number;clips:Record<string,Record<string,number>>;geometry:Record<string,{x:number;y:number;height:number}>;art:Record<string,number>;weaponArt:Record<string,{grip:[number,number];fixed:boolean;drawn?:number}>;weaponScale:number;script:Action[][];tint?:number}

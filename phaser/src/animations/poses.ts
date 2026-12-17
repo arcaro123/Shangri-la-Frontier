@@ -5,9 +5,10 @@ import {Player} from '../player/player';
 import {Enemy} from '../enemies/enemy';
 import type {OgreController} from '../bosses/ogre';
 export type Pose={sheet:string;index:number;anchor:[number,number];scale:number};
-function pose(f:Fixture,name:string,role:string,index:number,height:number):Pose{
+function pose(f:Fixture,name:string,role:string,index:number,height:number,prefix=''):Pose{
   let key=name+'_'+role;const geo=f.geometry[name];
-  if(!f.art[key])key=name+'_idle';
+  if(prefix||!f.art[key])key='motion/'+prefix+key;
+  if(!f.art[key])throw Error('Falta el full '+key);
   const n=f.art[key]??1;
   return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*height/geo.height))/128}
 }
@@ -65,5 +66,6 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
     tele:boss.tele,tell:boss.tell,warning:boss.special.warning,
     pulse:boss.special.warning>0?1.10:0
   }):creaturePose(n,c,e);
-  return pose(f,n,frame.role,frame.index,e.spec.artHeight);
+  const prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
+  return pose(f,n,frame.role,frame.index,e.spec.artHeight,prefix);
 }

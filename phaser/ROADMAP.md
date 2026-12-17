@@ -9,7 +9,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
 | F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
-| F5 Enemics i guardians | Pendent | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
+| F5 Enemics i guardians | En curs, 10 espècies en combat i un guardià jugable | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
 | F6 Generació del món | Pendent | Mapes, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
 | F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
@@ -17,9 +17,23 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
 
+## Enemics F5
+
+L’opció [Lluita](README.md#duels-de-la-fase-5) del bestiari permet practicar contra les 10 espècies normals. S’han exportat 62 perfils de nivell 0 amb les mides, la vida, el dany, l’armadura i les col·lisions dels constructors originals. Es poden provar també les tres variants excepcionals i les quatre d’ascensió. Els combats poden incloure un segon enemic per comprovar la coordinació.
+
+| Prova amb el codi original | Mostres | Comportaments observats |
+|---|---:|---|
+| Gòlem, ogre i minotaure | 1.408 | Onades, salts, càrregues, impactes, protecció i recuperació |
+| Cavaller i mag | 956 | Gir, bloqueig, encanteris, teletransport, curació i interrupció |
+| Aranya i llimac | 813 | Caigudes, salts, contacte i aterratge. Hi ha sis casos addicionals de divisió |
+
+Aquestes comparacions aïllen decisions de la IA. La sala de referència manté l’esquelet, l’arquer, el ratpenat i l’Ogre ancestral. Les proves de la sala i dels duels comproven també la integració amb la física, els estats i els recursos carregats.
+
+Queden pendents els patrons jugables dels altres set guardians, les invocacions i els ajustos de dificultat de campanya. Les proves de nivell 0, de variants i de reforços no cobreixen encara totes les combinacions d’una expedició.
+
 ## Animacions F4
 
-Els selectors de fotogrames comparteixen el rellotge de simulació amb el combat. El [bestiari de proves](README.md#bestiari-i-animacions-f4) permet veure els 18 personatges aprovats sense canviar la partida. L’exportador comprova les dimensions dels fulls i en registra els hashes. La sala descarrega els recursos de la fitxa seleccionada quan s’obre el bestiari.
+La [validació de F4](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50186385409) va superar les 365 proves i les comprovacions de navegador. Els selectors de fotogrames comparteixen el rellotge de simulació amb el combat. El [bestiari de proves](README.md#bestiari-i-animacions-f4) permet veure els 18 personatges aprovats sense canviar la partida. L’exportador comprova les dimensions dels fulls i en registra els hashes. La sala descarrega els recursos de la fitxa seleccionada quan s’obre el bestiari.
 
 | Mostres del motor de referència | Quantitat | Comparació |
 |---|---:|---|

@@ -2,6 +2,17 @@
 
 La branca `migration-phaser` conté la sala jugable i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
 
+## Duels de la fase 5
+
+Prem **N**, obre **Criatures** i tria un rival. Pots canviar-ne la mida, activar **Elit** amb l’aspecte original o escollir una variant. **Amb reforç** afegeix un esquelet o, si ja lluites contra un esquelet, un arquer. Prem **Lluita** per començar amb el teu equipament. **Retorn** repeteix el duel. Per tornar a l’enfrontament de grup amb l’Ogre ancestral, obre el bestiari i prem **Sala original**.
+
+- `?bestiari=Minotaur` obre el selector amb la simulació en pausa.
+- `?duel=Slime&mida=gran` permet combatre el llimac que es divideix dues vegades.
+- `?duel=Mage&aspecte=rare&parella=1` combina el Teixidor del refugi amb un aliat al qual pot curar.
+- `?duel=Knight&aspecte=2` activa la protecció cíclica del Guardià de Cristall.
+
+Els perfils són de nivell 0. En triar una variant d’ascensió s’apliquen els factors del segon acte per al grau corresponent. El ratpenat manté els colors alternatius a la galeria. A la partida original els poders d’ascensió es reserven a enemics terrestres. Les fitxes dels guardians mostren les animacions. El primer guardià ja es pot combatre a la sala original.
+
 ## Bestiari i animacions F4
 
 Obre **Bestiari** amb **N** o amb el botó de la sala. El combat queda en pausa fins que premis **Esc** o **N**. Les fletxes amunt i avall canvien de fitxa quan la llista té el focus. Tria un moviment i fes servir la barra de reproducció per examinar-lo a poc a poc. Pots canviar l’orientació, la velocitat i, en el cas del Drac i del Rei, la fase. L’enllaç `?bestiari=DragonBoss` obre directament la fitxa del Drac.
