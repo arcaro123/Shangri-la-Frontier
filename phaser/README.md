@@ -6,12 +6,16 @@ La branca `migration-phaser` conté la sala jugable i les comparacions amb Pygam
 
 Prem **N**, obre **Criatures** i tria un rival. Pots canviar-ne la mida, activar **Elit** amb l’aspecte original o escollir una variant. **Amb reforç** afegeix un esquelet o, si ja lluites contra un esquelet, un arquer. Prem **Lluita** per començar amb el teu equipament. **Retorn** repeteix el duel. Per tornar a l’enfrontament de grup amb l’Ogre ancestral, obre el bestiari i prem **Sala original**.
 
+Amb **Guardians** pots reptar qualsevol dels vuit rivals a la sala d’entrenament sense plataformes. Tria la fase inicial per començar amb el 100 %, el 66 % o el 33 % de la vida del guardià. **Pols extra** activa els atacs d’àrea de la cinquena fractura. Fixa’t en l’avís al costat de la barra de vida i busca un espai lliure entre les marques del terra.
+
+- `?bestiari=DragonBoss` obre la fitxa del Drac ancestral amb la partida en pausa.
+- `?guardia=KingBoss&fase=3&pols=1` comença la tercera fase del Rei podrit amb pulsacions addicionals.
 - `?bestiari=Minotaur` obre el selector amb la simulació en pausa.
 - `?duel=Slime&mida=gran` permet combatre el llimac que es divideix dues vegades.
 - `?duel=Mage&aspecte=rare&parella=1` combina el Teixidor del refugi amb un aliat al qual pot curar.
 - `?duel=Knight&aspecte=2` activa la protecció cíclica del Guardià de Cristall.
 
-Els perfils són de nivell 0. En triar una variant d’ascensió s’apliquen els factors del segon acte per al grau corresponent. El ratpenat manté els colors alternatius a la galeria. A la partida original els poders d’ascensió es reserven a enemics terrestres. Les fitxes dels guardians mostren les animacions. El primer guardià ja es pot combatre a la sala original.
+Els perfils són de nivell 0. En triar una variant d’ascensió s’apliquen els factors del segon acte per al grau corresponent. El ratpenat manté els colors alternatius a la galeria. A la partida original els poders d’ascensió es reserven a enemics terrestres.
 
 ## Bestiari i animacions F4
 

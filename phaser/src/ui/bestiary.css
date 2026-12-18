@@ -97,17 +97,17 @@
   .vx-book canvas {max-height:39dvh}
 }
 
-.vx-book .duel:not([hidden]),.vx-book .training:not([hidden]),.vx-book .training label {
+.vx-book .duel:not([hidden]),.vx-book :is(.training,.guardian-training):not([hidden]),.vx-book :is(.training,.guardian-training) label {
   display:flex;
   align-items:center;
   gap:12px;
 }
 .vx-book .duel:not([hidden]) {margin-top:13px;border-top:1px solid var(--line);padding-top:12px;justify-content:flex-end}
-.vx-book .training:not([hidden]) {flex:1}
-.vx-book .training label {gap:5px;font-size:13px;white-space:nowrap}
-.vx-book .training select {max-width:none}
-.vx-book .training input {accent-color:#e6bc76;cursor:pointer}
-.vx-book .training label:has(:disabled) {opacity:.55}
+.vx-book :is(.training,.guardian-training):not([hidden]) {flex:1}
+.vx-book :is(.training,.guardian-training) label {gap:5px;font-size:13px;white-space:nowrap}
+.vx-book :is(.training,.guardian-training) select {max-width:none}
+.vx-book :is(.training,.guardian-training) input {accent-color:#e6bc76;cursor:pointer}
+.vx-book :is(.training,.guardian-training) label:has(:disabled) {opacity:.55}
 .vx-book .challenge {margin-left:auto;background:#efc37d;color:#181616;border-color:#ffc976;padding-inline:22px}
 .vx-book .challenge:enabled:hover {background:#ffe0a2;color:#151414}
 .vx-book .challenge:disabled {background:#293342;color:#d4c7b1;border-color:#4b5465;cursor:default}
@@ -116,5 +116,5 @@
   .vx-book .duel:not([hidden]) {padding-top:7px;margin-top:8px}
 }
 @media(max-width:850px) {
-  .vx-book .duel:not([hidden]),.vx-book .training:not([hidden]) {flex-wrap:wrap;gap:6px}
+  .vx-book .duel:not([hidden]),.vx-book :is(.training,.guardian-training):not([hidden]) {flex-wrap:wrap;gap:6px}
 }

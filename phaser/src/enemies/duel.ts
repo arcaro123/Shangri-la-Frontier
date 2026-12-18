@@ -1,4 +1,5 @@
 import type {ActorSpec,EnemySize,Fixture} from '../core/types';
+import {challenge} from '../bosses/challenge';
 import {ascensionHealth} from './variants';
 
 function place(spec:ActorSpec,x:number):ActorSpec{
@@ -7,8 +8,11 @@ function place(spec:ActorSpec,x:number):ActorSpec{
 
 /** Build an independent training encounter. Never change the comparison room. */
 export function encounter(f:Fixture,query:URLSearchParams):Fixture{
+  if(query.has('bench'))return f;
+  const guard=query.get('guardia');
+  if(guard)return challenge(f,guard,Number(query.get('fase')),query.get('pols')==='1');
   const id=query.get('duel'),r=f.roster;
-  if(query.has('bench')||!id||!r||!Object.hasOwn(r,id))return f;
+  if(!id||!r||!Object.hasOwn(r,id))return f;
   const requested=query.get('mida');
   const size:EnemySize=requested==='gran'||requested==='petit'?requested:'mitja';
   const ask=query.get('aspecte')??'';

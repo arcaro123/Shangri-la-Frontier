@@ -9,7 +9,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
 | F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
-| F5 Enemics i guardians | En curs, 10 espècies en combat i un guardià jugable | Catàleg, IA, patrons, variants i escalat de dificultat complet. |
+| F5 Enemics i guardians | 10 espècies i 8 guardians jugables a la sala | Catàleg, IA, patrons, variants i escalat de dificultat del combat. |
 | F6 Generació del món | Pendent | Mapes, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
 | F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
@@ -29,7 +29,16 @@ L’opció [Lluita](README.md#duels-de-la-fase-5) del bestiari permet practicar 
 
 Aquestes comparacions aïllen decisions de la IA. La sala de referència manté l’esquelet, l’arquer, el ratpenat i l’Ogre ancestral. Les proves de la sala i dels duels comproven també la integració amb la física, els estats i els recursos carregats.
 
-Queden pendents els patrons jugables dels altres set guardians, les invocacions i els ajustos de dificultat de campanya. Les proves de nivell 0, de variants i de reforços no cobreixen encara totes les combinacions d’una expedició.
+La [validació dels duels de criatures](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50187561280) va superar les 435 proves i la comparació dels motors. Els vuit guardians es poden combatre en una sala de 640 × 360 sense plataformes. La Reina aranya i la Maga arcana poden invocar reforços. Quan mor el guardià desapareixen les seves invocacions, els projectils hostils i els atacs d’àrea pendents.
+
+| Prova de guardians | Abast |
+|---|---|
+| Ogre ancestral | 6 seqüències independents de càrrega, salt i escombrada |
+| Altres set guardians | 25 atacs en 3 fases. Els 75 casos cobreixen 10.753 passos i 657 punts de comparació amb Pygame |
+| Atacs d’àrea dels set guardians | 1.596 mostres de les fractures 0 i 5 amb avisos, encadenaments, impactes i recuperacions |
+| Integració | 24 simulacions dels vuit guardians en les tres fases amb comprovacions de les animacions i la derrota |
+
+Per comparar un atac aïllat es reprodueixen les decisions aleatòries de Pygame. Durant el joc TypeScript utilitza un generador propi amb llavor i pot canviar l’ordre dels atacs. La sala de pràctica no representa la geografia ni la progressió de cada trobada de campanya.
 
 ## Animacions F4
 

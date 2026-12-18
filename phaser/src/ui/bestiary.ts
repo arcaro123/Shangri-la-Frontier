@@ -57,6 +57,11 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
             <label><input type="checkbox" class="pair"> Amb reforç</label>
             <button class="challenge">Lluita</button>
           </div>
+          <div class="guardian-training">
+            <label>Inici <select aria-label="Fase inicial"><option value="1">Fase 1</option><option value="2">Fase 2</option><option value="3">Fase 3</option></select></label>
+            <label title="Activa els patrons d’àrea de fractura 5"><input type="checkbox" class="pulse"> Pols extra</label>
+            <button class="challenge fight-boss">Lluita</button>
+          </div>
           <button class="original">Sala original</button>
         </div>
       </article>
@@ -71,6 +76,9 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
   const elite=get<HTMLInputElement>('.elite'),pair=get<HTMLInputElement>('.pair');
   const challenge=get<HTMLButtonElement>('.challenge');
   const original=get<HTMLButtonElement>('.original');
+  const phase=get<HTMLSelectElement>('.guardian-training select'),pulse=get<HTMLInputElement>('.pulse');
+  pulse.checked=!!f.fracture;
+  phase.value=String(f.startPhase??1);
   size.value=f.duel?.size??'mitja';
   elite.checked=f.duel?.elite??false;
   pair.checked=f.duel?.pair??false;
@@ -166,9 +174,12 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
     }
     function start(originalRoom:boolean){
       const url=new URL(location.href),params=url.searchParams;
-      for(const key of ['bestiari','duel','mida','aspecte','elit','parella'])params.delete(key);
-      if(!originalRoom){
-        if(active.boss)return;
+      for(const key of ['bestiari','duel','mida','aspecte','elit','parella','guardia','fase','pols'])params.delete(key);
+      if(!originalRoom&&active.boss){
+        params.set('guardia',active.id);
+        params.set('fase',phase.value);
+        if(pulse.checked)params.set('pols','1');
+      }else if(!originalRoom){
         params.set('duel',active.id);
         params.set('mida',size.value);
         const appearance=editions(lib,active)[aspect.selectedIndex].prefix.replace(/_$/,'');
@@ -179,12 +190,14 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
       location.replace(url.href);
     }
     challenge.onclick=()=>start(false);
+    get('.fight-boss').onclick=()=>start(false);
     original.onclick=()=>start(true);
     function changeAppearance(){
       const ed=editions(lib,active)[aspect.selectedIndex];
       get('.training').hidden=active.boss;
-      get('.duel').hidden=active.boss&&!f.duel;
-      original.hidden=!f.duel;
+      get('.guardian-training').hidden=!active.boss;
+      if(ed.phase)phase.value=String(ed.phase);
+      original.hidden=!f.duel&&!f.guardianId;
       elite.disabled=!!ed.prefix;
       if(elite.disabled)elite.checked=false;
       // The bat's palette exists in the gallery, but the campaign only
@@ -206,6 +219,7 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
       for(const row of Array.from(roster.children))row.setAttribute('aria-pressed',String((row as HTMLElement).dataset.id===id));
       const variants=editions(lib,entry);
       aspect.replaceChildren(...variants.map(ed=>new Option(ed.label)));
+      if(entry.size)aspect.selectedIndex=Number(phase.value)-1;
       if(f.duel?.id===entry.id)aspect.selectedIndex=Math.max(0,variants.findIndex(v=>v.prefix.replace(/_$/,'')===f.duel!.appearance));
       aspect.hidden=variants.length<2;
       changeAppearance();
@@ -231,6 +245,9 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
       const i=buttons.indexOf(event.target as HTMLButtonElement);
       const node=buttons[(i+direction+buttons.length)%buttons.length];
       node.focus();node.click();
+    };
+    phase.onchange=()=>{
+      if(active.size){aspect.selectedIndex=Number(phase.value)-1;changeAppearance()}
     };
     aspect.onchange=changeAppearance;motion.onchange=changeAction;
     normal.onclick=()=>group(false);boss.onclick=()=>group(true);

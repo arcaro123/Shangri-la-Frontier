@@ -66,9 +66,21 @@ def check(url):
         page.get_by_role("button", name="Sala original", exact=True).click()
         page.wait_for_url(url)
         page.wait_for_function("window.vortexPreview?.tick>=5", timeout=60000)
+        page.keyboard.press("n")
+        book.wait_for()
+        book.locator("nav button").last.click()
+        book.locator('[data-id="KingBoss"]').click()
+        page.get_by_label("Fase inicial", exact=True).select_option("3")
+        page.get_by_label("Pols extra", exact=True).check()
+        book.locator(".fight-boss").click()
+        page.wait_for_url("**/*guardia=KingBoss*")
+        page.wait_for_function("window.vortexPreview?.tick>=100", timeout=60000)
+        assert "fase=3" in page.url and "pols=1" in page.url
+        assert any("/king_3_" in path for path in requests), requests
+        assert any(path.endswith("/chamber.png") for path in requests), requests
         assert not errors, errors
         browser.close()
-        print("Bestiary: deferred art, phase, exceptional variant, pause, resume and duel passed")
+        print("Bestiary: deferred art, phase, exceptional variant, pause, resume, duel and guardian passed")
 
 
 if __name__ == "__main__":

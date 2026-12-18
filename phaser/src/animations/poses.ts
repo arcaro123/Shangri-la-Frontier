@@ -4,7 +4,7 @@ import {Fixture,clamp} from '../core/types';
 import {Player} from '../player/player';
 import {Enemy} from '../enemies/enemy';
 import type {OgreController} from '../bosses/ogre';
-export type Pose={sheet:string;index:number;anchor:[number,number];scale:number};
+export type Pose={sheet:string;index:number;anchor:[number,number];scale:number;scaleY?:number};
 function pose(f:Fixture,name:string,role:string,index:number,height:number,prefix=''):Pose{
   let key=name+'_'+role;const geo=f.geometry[name];
   if(prefix||!f.art[key])key='motion/'+prefix+key;

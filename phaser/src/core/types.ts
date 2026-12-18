@@ -34,6 +34,10 @@ export interface CombatRules{
 }
 export interface Fixture{
   roster?:Record<string,ProfileGroup>;
+  bosses?:Record<string,ActorSpec>;
+  guardianId?:string;
+  startPhase?:number;
+  fracture?:number;
   variants?:{rare:Record<string,string>;ascension:string[]};
   duel?:{id:string;size:EnemySize;elite:boolean;pair:boolean;appearance:string};
   modifiers?:CombatModifiers;rules?:CombatRules;

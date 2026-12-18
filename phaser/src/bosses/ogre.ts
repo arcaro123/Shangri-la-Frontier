@@ -105,7 +105,7 @@ export class OgreController{
   tickSpecial(dt:number,p:Player,tiles:Tiles){
     const s=this.special,phase=this.phase();
     if(s.phase!==phase)Object.assign(s,{phase,cool:2.6,warning:0,zones:[],chain:0,rest:0});
-    if(phase===1)return;
+    if(phase===1&&(this.f.fracture??0)<5)return;
     if(s.rest>0){s.rest=Math.max(0,s.rest-dt);return}
     if(s.warning>0){
       s.warning=Math.max(0,s.warning-dt);if(s.warning>0)return;
@@ -113,7 +113,7 @@ export class OgreController{
       for(const x of s.zones)this.fx.impact(x,y-20);
       if(s.zones.some(x=>Math.abs(p.cx-x)<34&&y-92<p.cy&&p.cy<y+4&&tiles.clear(x,y-32,p.cx,p.cy)))p.damage((10+phase*2)/12,this.e.cx);
       s.zones=[];this.idle=Math.max(this.idle,.65);
-      if(phase===3&&!s.chain){s.chain=1;s.cool=.65}
+      if((phase===3||((this.f.fracture??0)>=5&&phase>=2))&&!s.chain){s.chain=1;s.cool=.65}
       else{s.chain=0;s.rest=1.5;s.cool=5.5;s.cycle++}
       return;
     }

@@ -87,7 +87,30 @@ def capture_lighting(cam,theme):
 g.enemies=[];g.boss=None;p.draw=lambda *a,**kw:None
 SPR._web_low_detail=g._web_low_detail
 g.screen=g.world;g.apply_lighting=capture_lighting;SPR.glow=capture_glow;SPR.strip=capture_strip;biome_living.air=lambda *args:None;SPR.set_light_target(g.world)
-try:g.draw_world(cam)
+try:
+    g.draw_world(cam)
+    # Flying guardians need solid footing for the entire dive. Bake a
+    # second training chamber from the same world, without one-way ledges.
+    motion_out=out/'motion'
+    motion_out.mkdir(exist_ok=True)
+    old_grid=g.room.grid
+    g.room.grid=[list(row) for row in old_grid]
+    try:
+        g.chunks.clear()
+        for row in range(12):
+            for col in range(20):
+                g.room.grid[oy//TILE+row][ox//TILE+col]='#' if row>=9 else '.'
+        def chamber_light(*args):
+            pygame.image.save(g.screen,str(motion_out/'chamber.png'))
+            SPR.pop_lights()
+        g.apply_lighting=chamber_light
+        g.draw_world(cam)
+    finally:
+        g.chunks.clear()
+        g.room.grid=old_grid
+    from deepcells import boss_art
+    for phase in (1,2,3):
+        pygame.image.save(boss_art.monument(phase),str(motion_out/f'monument_{phase}.png'))
 finally:
     g.screen=screen;g.enemies=enemy_list;g.boss=boss;p.draw=draw
     g.apply_lighting=original_apply;SPR.glow=original_glow;SPR.strip=original_strip;biome_living.air=original_air
@@ -127,6 +150,9 @@ art[social.stem]=8
 hashes[social.name]=hashlib.sha256(social.read_bytes()).hexdigest()
 from motion_library import export_library
 export_library(out,hashes,art)
+for name in ['chamber','monument_1','monument_2','monument_3']:
+    path=motion_out/(name+'.png')
+    hashes['motion/'+path.name]=hashlib.sha256(path.read_bytes()).hexdigest()
 # Fail if mandatory authored clips are absent. No substitute art.
 for name in ["player_idle","player_run","player_jump","player_roll","player_atac_espasa","player_atac_llanca",*(a["sheet"]+"_attack" for a in actors)]:assert name in art,name
 portrait=out/'hud-portrait.png'
@@ -165,7 +191,7 @@ from deepcells import sound as SND, browser_audio
 audio_events={}
 audio_durations={}
 for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning",
-             "pickup","shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
+             "dash","pickup","shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
     variants=[]
     for suffix in ("","_2","_3") if name!="roll" else ("",):
         path=SPR.ASSETS/"audio"/(name+suffix+".ogg")
@@ -178,7 +204,7 @@ for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","dj
     group=SND.EVENT_GROUP[name]
     audio_events[name]=dict(clips=variants,group=group,gain=g.opts["vol"]*(.40 if name=="roll" else SND.GAIN[group]),cooldown=SND.COOLDOWNS.get(name,.18),gap=SND.GROUP_GAP[group],priority=SND.PRIORITY.get(name,1))
 music={}
-for name in ("combat","coves"):
+for name in ("combat","coves","final_guardian"):
     path=SPR.ASSETS/"music"/(name+".ogg")
     rel="sound/music_"+name+".ogg";dst=out/rel
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()
@@ -194,6 +220,11 @@ assert set(weapons)==set(rules['legends'])==set(rules['signatures'])
 fixture=dict(rules=rules,lightBase=light_base,ambient=ambient,torchHeight=th,torches=torches,initialTime=g.real_t,lightSize=list(light),audio=audio,revision=REV,seed=SEED,tile=TILE,grid=grid,camera=list(cam),width=640,height=360,floor=g.boss.floor_px-oy,player=actor(p,"player",p.SPRITE_H),actors=actors,weapons=weapons,kit=["espasa","arc"],classInfo=c,classes=classes,skills=jsonval(SKILLS),gravity=GRAVITY,maxFall=MAX_FALL,unit=UNIT,clips={**PX.INDEX,"player":{**PX.INDEX["player"],"social":8}},geometry=PX.GEOMETRY,art=art,weaponArt=weapon_art,weaponScale=SPR.WEAPON_SCALE,script=SCRIPT)
 from enemy_roster import export_roster
 fixture["roster"]=export_roster(g,actor,cam)
+from boss_roster import export_bosses
+from deepcells import boss_motion
+fixture["bosses"]=export_bosses(g,actor,cam)
+for key in boss_motion.CELL:
+    fixture["clips"][key]={role:boss_motion.N for role in boss_motion.ROLES}
 from deepcells import exceptional_enemies
 fixture["variants"]={"rare":{k:data[0] for k,data in exceptional_enemies.SPECS.items()},"ascension":list(ascension.NAMES)}
 (out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
@@ -244,6 +275,10 @@ from defender_traces import export_defenders
 from jumper_traces import export_jumpers
 export_defenders(g,audit_dir)
 export_jumpers(g,audit_dir)
+from special_traces import export_special
+export_special(g,audit_dir)
+from boss_roster import export_openings
+export_openings(g,audit_dir)
 from native_traces import export_traces
 export_traces(g,audit_dir)
 # Immutable source evidence for parity reviews; not packaged into preview.

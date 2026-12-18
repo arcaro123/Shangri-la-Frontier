@@ -11,6 +11,7 @@ import {Player} from '../player/player';
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack'|'slam'|'chase'|'air'|'hang'|'drop'|'stagger'|'fade'|'appear'|'n3_channel'|'n3_reposition';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
+  summoner?:Enemy;
   private rng=1;
   random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296}
   anchorY=32;recoverAt=-Infinity;jumpingAttack=false;

@@ -122,6 +122,8 @@ jobs:
             phaser/phaser-audit/heavy-traces.json
             phaser/phaser-audit/defender-traces.json
             phaser/phaser-audit/jumper-traces.json
+            phaser/phaser-audit/special-traces.json
+            phaser/phaser-audit/boss-openings.json
             phaser/phaser-audit/patched-python-source.zip
           if-no-files-found: error
       - uses: actions/setup-node@v4
