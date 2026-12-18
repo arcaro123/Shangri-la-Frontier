@@ -46,6 +46,14 @@ function capture(muted=false){
 
 afterEach(()=>vi.restoreAllMocks());
 describe('F2 combat audio',()=>{
+  it('switches to the final theme and restores combat music after leaving the king',()=>{
+    const {mixer,tracks}=capture();
+    mixer.unlock();
+    for(const king of [false,true,false])for(let i=0;i<30;i++)mixer.update(1/60,true,[],king);
+    const {combat,final_guardian}=fixture.audio.music;
+    expect(tracks).toEqual([combat,final_guardian,combat]);
+  });
+
   it('matches the native combat requests, admitted effects and ducking over the same 600 ticks',()=>{
     const arena=new Arena(fixture),device=capture(),requests:Event[]=[];
     device.mixer.unlock();

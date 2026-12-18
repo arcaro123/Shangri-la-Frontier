@@ -22,10 +22,10 @@ export function difficulty(f:Fixture,q:URLSearchParams,variantTier?:number):Fixt
 
 /** All input templates are unscaled. Newly summoned enemies and slime
  * children go through the same path as the initial group, exactly once. */
-export function combatProfile(f:Fixture,base:ActorSpec):ActorSpec{
+export function combatProfile(f:Fixture,base:ActorSpec,spawnLevel?:number):ActorSpec{
   const settings=f.practice,rules=f.difficultyRules,act=f.modifiers?.ascension;
   if(!settings||!rules||!act)return {...base};
-  const level=settings.level??0;
+  const level=spawnLevel??settings.level??0;
   const major=base.sheet==='dragon'||base.sheet==='king';
   // levels.place_enemies uses the level index, while the maze supplies its
   // tier to minibosses. The two final guardians have no constructor level.

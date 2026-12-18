@@ -6,6 +6,8 @@ import {PlayerVisualMotion} from '../animations/player-motion';
 
 type SlamImpact=(x:number,y:number,radius:number,damage:number)=>void;
 export class Player implements Body{
+  safePosition?:[number,number];
+  biomeSpeed=1;
   readonly visual=new PlayerVisualMotion();hitWall=0;
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;stepUp=true;
   hp:number;shownHp:number;maxHp:number;face=1;invuln=0;stun=0;

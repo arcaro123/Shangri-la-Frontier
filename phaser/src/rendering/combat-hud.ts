@@ -17,11 +17,12 @@ export class CombatHud{
  private slots:Phaser.GameObjects.Image[]=[];
  private reload:Phaser.GameObjects.Rectangle[]=[];
  private reloadBack:Phaser.GameObjects.Rectangle[]=[];
+ private skillNames:Phaser.GameObjects.Text[]=[];
  private skillValues:Phaser.GameObjects.Text[]=[];
  private flask?:Phaser.GameObjects.Text;
  private shield?:Phaser.GameObjects.Text;
  private ending?:Phaser.GameObjects.Text;
- constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void,journal?:()=>void){
+ constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void,journal?:()=>void,travel?:()=>void){
   this.root=scene.add.container(0,0).setScale(f.width/960,f.height/540).setDepth(11);
   const add=<T extends Phaser.GameObjects.GameObject>(node:T):T=>{this.root.add(node);return node};
   const rect=(x:number,y:number,w:number,h:number,c:number)=>add(scene.add.rectangle(x,y,w,h,c).setOrigin(0));
@@ -61,17 +62,18 @@ export class CombatHud{
     return node;
    };
    const menu=menuButton(946,'B   Equipament',choose);
-   if(journal)menuButton(938-menu.width,'N   Bestiari',journal);
+   const bestiary=journal?menuButton(938-menu.width,'N   Bestiari',journal):undefined;
+   if(travel)menuButton(930-menu.width-(bestiary?.width??0),f.exploring?'M   Mapa':'V   Explora',travel);
    this.shield=label(76,45,12,'#8bd6ff');
    this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
     .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
-   label(942,467,12,'#e5d7b4').setOrigin(1,0).setText('A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   Retorn Reinicia');
+   label(942,467,12,'#e5d7b4').setOrigin(1,0).setText(f.exploring?'A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   G Interactua   ·   M Mapa':'A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   Retorn Reinicia');
    for(let i=0;i<2;i++){
     const x=576+137*i,id=f.classInfo.skills?.[i];
     rect(x,488,130,40,0x443f54);
     rect(x+1,489,128,38,0x181422);
     label(x+8,492,12,'#f5c979').setText(i===0?'E':'R');
-    label(x+8,508,12).setText(id?f.skills?.[id]?.name??id:'');
+    this.skillNames.push(label(x+8,508,12).setText(id?f.skills?.[id]?.name??id:''));
     this.skillValues.push(label(x+121,492,11).setOrigin(1,0));
    }
    rect(851,488,95,40,0x3e615b);
@@ -87,15 +89,16 @@ export class CombatHud{
  }
  private text(node:Phaser.GameObjects.Text,value:string,color?:string){if(node.text!==value)node.setText(value);if(color&&node.style.color!==color)node.setColor(color)}
  private bar(node:Phaser.GameObjects.Rectangle,w:number,color?:number){if(node.displayWidth!==w)node.displayWidth=w;if(color!==undefined&&node.fillColor!==color)node.setFillStyle(color);node.setVisible(w>0)}
- update(a:Arena){
+ update(a:Arena,left=0,top=0){
+  this.root.setPosition(left,top);
   const boss=a.guardian??a.director;
-  const p=a.p,e=boss?.e??a.enemies.find(enemy=>!enemy.dead)??a.enemies[0],frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=Math.max(0,Math.min(1,e.hp/e.maxHp)),shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
+  const p=a.p,e=boss?.e??(this.f.exploring?undefined:a.enemies.find(enemy=>!enemy.dead)??a.enemies[0]),frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=e?Math.max(0,Math.min(1,e.hp/e.maxHp)):0,shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
   this.bar(this.shown,Math.floor(shown*270));
   const w=Math.floor(frac*270),low=frac<=.3;
   this.bar(this.health[0],w,low?0x7d252a:0x226649);this.bar(this.health[1],w,low?0xae343a:0x2f8e66);this.bar(this.health[2],w,low?0xfc4b54:0x44ce94);
   this.text(this.hp,Math.max(0,Math.trunc(p.hp))+' / '+p.maxHp);
   if(this.ending){
-   const win=e.dead&&a.enemies.every(enemy=>enemy.dead);
+   const win=!this.f.exploring&&!!e?.dead&&a.enemies.every(enemy=>enemy.dead);
    this.ending.setVisible(p.hp<=0||win);
    if(this.ending.visible)this.text(this.ending,(p.hp<=0?'Has caigut':'Sala superada')+'\nRetorn · Torna-hi     B · Equipament');
   }
@@ -103,12 +106,13 @@ export class CombatHud{
    this.text(this.flask,p.healT>0?'Cura '+Math.round(p.healT/.6*100)+'%':'Flascó × '+p.flasks,p.flasks?'#dfefe9':'#967b7c');
    this.text(this.shield!,p.shield>0?'Barrera  '+Math.ceil(p.shield)+'  ·  '+Math.ceil(p.shieldT)+' s':'');
    this.skillValues.forEach((value,i)=>{
-    const cd=a.skills.cooldowns[i];
+    const cd=a.skills.cooldowns[i],id=this.f.classInfo.skills?.[i];
+    if(id)this.text(this.skillNames[i],this.f.skills?.[id]?.name??id);
     this.text(value,cd>0?Math.ceil(cd)+' s':'A punt',cd>0?'#dca76e':'#87d9b2');
    });
   }
-  for(const node of this.bossNodes)(node as Phaser.GameObjects.Rectangle).setVisible(!e.dead);
-  if(!e.dead){this.text(this.boss,boss?(this.f.guardianId?e.spec.name.toLocaleUpperCase('ca'):'OGRE ANCESTRAL')+' · Fase '+boss.phase():e.spec.name.toLocaleUpperCase('ca')+(e.spec.elite?' · Elit':''));this.bar(this.bossFill,Math.floor(336*bossFrac))}
+  for(const node of this.bossNodes)(node as Phaser.GameObjects.Rectangle).setVisible(!!e&&!e.dead);
+  if(e&&!e.dead){this.text(this.boss,boss?(this.f.guardianId?e.spec.name.toLocaleUpperCase('ca'):'OGRE ANCESTRAL')+' · Fase '+boss.phase():e.spec.name.toLocaleUpperCase('ca')+(e.spec.elite?' · Elit':''));this.bar(this.bossFill,Math.floor(336*bossFrac))}
   for(let i=0;i<2;i++){
    const id=p.kit[i],weapon=this.f.weapons[id],selected=i===p.lastSlot;
    const ranged=weapon.kind==='ranged',key='hud-slot-'+(selected?(ranged?'ranged':'melee'):'off');

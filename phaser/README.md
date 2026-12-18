@@ -1,6 +1,26 @@
 # VORTEX · Migració a Phaser
 
-La branca `migration-phaser` conté la sala jugable i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
+La branca `migration-phaser` conté l’exploració, la sala de combat i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
+
+## Exploració F6
+
+Obre la versió de prova en un ordinador amb teclat, ratolí i WebGL. Prem **V** a la sala de combat o obre `?mon=0&llavor=31749` per començar a les Profunditats. Per visitar les Coves de Cristall amb un altre traçat, prova `?mon=4&llavor=31751`.
+
+| Acció | Controls |
+|---|---|
+| Avançar, saltar i esquivar | A/D, espai i C |
+| Atacar i activar habilitats | J/K i E/R |
+| Descansar, obrir un cofre, llegir pistes o travessar el portal | G o Retorn |
+| Cridar l’ascensor, pujar o baixar | G, X o Z. Si la cabina és lluny, espera que arribi abans de triar la direcció |
+| Tornar a l’última foguera després de morir | Retorn |
+| Obrir el mapa i posar el joc en pausa | M. Mou el mapa arrossegant, amplia amb 1, redueix amb 2 i centra amb 3 |
+| Obrir l’equipament o el bestiari | B o N |
+
+El mapa es descobreix a mesura que avances. Cerca els passadissos secrets i llegeix la pista per resoldre el segell de cada bioma. Quan la zona de color canviï i aparegui un rombe, acosta-t’hi per recollir la reserva. Derrota tots els guardians del bioma per obrir el portal. El portal conserva la ruta, la llavor, la classe, les armes i les habilitats.
+
+Al mapa pots triar entre vuit biomes i les llavors 31749, 31750 i 31751. **Explora** inicia una visita nova i **Sala de combat** torna a la pràctica. Prem **M** o **Esc** per reprendre la visita actual. Aplicar una configuració d’equipament nova reinicia el mapa. Començar un duel des del bestiari surt de l’exploració.
+
+La foguera, els cors, les cel·les i els descobriments duren la visita al mapa. Les recompenses dels cofres i les reserves s’apliquen directament. Tornar a carregar la pàgina reinicia la visita. Aquesta versió no accedeix als desaments de la campanya.
 
 ## Duels de la fase 5
 
@@ -67,6 +87,7 @@ La preparació completa dels ZIP, els pegats i els recursos es troba a [phaser-m
 python phaser/scripts/pack_benchmark.py
 python phaser/scripts/check_audio.py
 python phaser/scripts/check_bestiary.py
+python phaser/scripts/check_world.py
 python phaser/scripts/compare_browser.py
 python phaser/scripts/check_benchmark.py
 ```

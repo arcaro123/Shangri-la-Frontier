@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import {readRegion,regionChoice} from './world/region';
+import {worldFixture} from './world/expedition';
 import {encounter} from './enemies/duel';
 import {fromQuery} from './classes/loadout';
 import {loadFixture,offline} from './core/fixture';
@@ -10,13 +12,16 @@ async function start(){
   try{
     const base=await loadFixture();
     const query=new URLSearchParams(location.search);
-    const f=offline?base:encounter(fromQuery(base,query),query);
+    const choice=offline?undefined:regionChoice(query);
+    const region=choice?await readRegion(choice.id,choice.seed):undefined;
+    const setup=fromQuery(base,query);
+    const f=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
     if(!f.actors.length||!f.art.player_idle)throw Error('Fixture incomplet');
     const probe=document.createElement('canvas');
     if(!probe.getContext('webgl')&&!probe.getContext('experimental-webgl'))throw Error('WebGL no disponible');
     new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*1.5),height:Math.round(f.height*1.5),pixelArt:true,roundPixels:true,
       disablePreFX:true,disablePostFX:true,clearBeforeRender:false,maxTextures:2,
-      backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f)],banner:false});
+      backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f,region)],banner:false});
   }catch(e){message.textContent='No s’ha pogut obrir el prototip: '+String(e)}
 }
 void start();

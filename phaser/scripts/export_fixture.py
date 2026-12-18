@@ -292,6 +292,12 @@ g.draw();pygame.image.save(g.screen,str(audit_dir/"native-initial.png"))
 print("Audited",len(inventory),"patched modules;",len(WEAPONS),"weapons;",len(CLASSES),"classes;",len(LEVELS),"biomes;",len(art),"original sheets")
 from audio_traces import export_audio_traces
 export_audio_traces(audit_dir)
+from world_export import export_worlds
+from world_art import export_landscapes
+from world_objects import export_objects
+export_worlds(g,out)
+export_landscapes(g,out)
+export_objects(g,out)
 pygame.quit()
 
 from combat_traces import export_combat_traces

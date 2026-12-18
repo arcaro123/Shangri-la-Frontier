@@ -1,0 +1,166 @@
+import type Phaser from 'phaser';
+import {overlap} from '../core/types';
+import type {Body} from '../physics/tiles';
+import type {Arena} from './arena';
+import type {Point,Region} from './region';
+
+type Graphics=Phaser.GameObjects.Graphics;
+type Trap={
+  kind:'spikes'|'fire'|'dart';x:number;y:number;dir:number;
+  t:number;warning:number;flash:number;
+};
+
+// SpikeTrap.state and FireVent.state share three states, but have different
+// periods. Both the renderer and collisions sample the same local clock.
+function stage(tr:Trap){
+  if(tr.kind==='spikes'){
+    const k=tr.t%3;
+    return k<1.9?0:k<2.4?1:2;
+  }
+  const k=tr.t%4.4;
+  return k<2.8?0:k<3.5?1:2;
+}
+
+/** Generated level hazards. Call after the arena advances projectiles, so a
+ * newly launched dart is still at the muzzle on its first rendered frame. */
+export class Pitfalls{
+  readonly traps:Trap[]=[];
+  // Tiles.move's embedded-body recovery point is updated even in flight.
+  // Pits instead remember the last supported, spike-free place to stand.
+  private checkpoint?:Point;
+
+  constructor(private readonly region:Region){
+    for(const {kind,id,x,y,dir,phase} of region.objects){
+      if(kind!=='trap'||(id!=='spikes'&&id!=='fire'&&id!=='dart'))continue;
+      this.traps.push({kind:id,x,y,dir:dir===-1?-1:1,t:id==='dart'?0:phase??0,warning:0,flash:0});
+    }
+  }
+
+  private terrain(a:Arena){
+    const {p,tiles}=a,t=tiles.size,feet=p.y+p.h;
+    // Native covered_tiles excludes a cell touched only along an edge.
+    for(let ty=Math.floor(p.cy/t);ty<Math.ceil((feet-1)/t);ty++){
+      for(let tx=Math.floor((p.x+4)/t);tx<Math.ceil((p.x+p.w-4)/t);tx++){
+        if(tiles.tile(tx,ty)!=='S')continue;
+        p.damage(2,p.cx);
+        const [cx,base]=this.region.start;
+        const [x,y]=this.checkpoint??[cx-p.w/2,base-p.h];
+        p.x=p.prevX=x;p.y=p.prevY=y;p.vx=p.vy=0;
+        (p as Body).safePosition=[x,y];
+        p.invuln=Math.max(p.invuln,1);
+        return;
+      }
+    }
+    if(!p.ground)return;
+    const tx=Math.floor(p.cx/t),ty=Math.floor((feet-1)/t);
+    for(let i=tx-2;i<=tx+2;i++){
+      if(tiles.tile(i,ty)==='S'||tiles.tile(i,ty+1)==='S')return;
+    }
+    const supported=(x:number)=>{
+      const tile=tiles.tile(Math.floor(x/t),Math.floor((feet+2)/t));
+      return tile==='#'||tile==='=';
+    };
+    if(supported(p.x+2)&&supported(p.x+p.w-2))this.checkpoint=[p.x,p.y];
+  }
+
+  private dart(tr:Trap,a:Arena,dt:number){
+    const {p,tiles}=a,x=tr.x+tr.dir*13,y=tr.y-28;
+    tr.flash=Math.max(0,tr.flash-dt);
+    // Recheck the horizontal line of fire on release. Losing the target
+    // consumes the warning, but still starts a fresh cooldown.
+    const target=Math.abs(p.cx-x)<440&&Math.abs(p.cy-y)<65&&(p.cx-x)*tr.dir>0&&tiles.clear(x,y,p.cx,y);
+    if(tr.warning>0){
+      tr.warning=Math.max(0,tr.warning-dt);
+      if(tr.warning>0)return;
+      tr.t=0;
+      if(!target)return;
+      tr.flash=.25;
+      a.cues.push('shoot');
+      const s=a.shot(x,y,tr.dir*350,0,1.4,160,true,18,8,2,'arrow');
+      if(s)s.color=[215,215,235];
+    }else if(tr.t>2.8&&target){
+      tr.warning=.7;
+      a.cues.push('trap_warning');
+    }
+  }
+
+  step(a:Arena,dt:number){
+    const {p}=a,before=p.hp;
+    if(before<=0)return;
+    this.terrain(a);
+    for(const tr of this.traps){
+      const {x,y}=tr;
+      if(Math.abs(x-p.cx)>=700||Math.abs(y-p.cy)>=500)continue;
+      tr.t+=dt;
+      if(tr.kind==='dart'){this.dart(tr,a,dt);continue}
+      if(stage(tr)!==2)continue;
+      const spikes=tr.kind==='spikes';
+      const box=spikes?{x:x-14,y:y-22,w:28,h:24}:{x:x-40,y:y-130,w:80,h:130};
+      if(overlap(box,p.hurtbox()))p.damage(spikes?1.5:1.8,x);
+    }
+    if(p.hp<before){
+      a.cues.push('hurt');
+      if(p.hp<=0)a.cues.push('die');
+      a.label(p.cx,p.y-6,'-'+Math.trunc(before-p.hp+1e-8),'#ff5a5a');
+    }
+  }
+
+  draw(g:Graphics,left:number,top:number,_time:number){
+    for(const tr of this.traps){
+      const {x,y}=tr;
+      if(x<=left-80||x>=left+720||y<=top-200||y>=top+480)continue;
+      if(tr.kind==='dart')rune(g,tr);
+      else if(tr.kind==='spikes')plate(g,tr);
+      else vent(g,tr);
+    }
+  }
+}
+
+function glow(g:Graphics,x:number,y:number,color:number,r:number,strength:number){
+  for(let i=4;i>=1;i--)g.fillStyle(color,strength*(5-i)*.035).fillCircle(x,y,r*i/4);
+}
+
+function rune(g:Graphics,tr:Trap){
+  const x=tr.x,y=tr.y-28,cx=x-tr.dir*4,left=tr.dir>0?x-12:x-4;
+  const lit=tr.warning>0||tr.flash>0,col=lit?0xffbe73:0x695879;
+  g.fillStyle(0x302c3a).fillRoundedRect(left,y-17,16,34,3)
+    .lineStyle(1,0x81747e).strokeRoundedRect(left,y-17,16,34,3)
+    .lineStyle(2,col).lineBetween(cx,y-10,cx+5,y).lineBetween(cx+5,y,cx,y+10)
+    .lineBetween(cx,y+10,cx-5,y).lineBetween(cx-5,y,cx,y-10);
+  if(lit)glow(g,x,y,col,32,.65+.2*Math.sin(tr.warning*20));
+}
+
+function plate(g:Graphics,tr:Trap){
+  const {x,y,t}=tr,st=stage(tr);
+  g.fillStyle(0x4a4448).fillRoundedRect(x-16,y-8,32,7,2)
+    .lineStyle(1,0x887a76).strokeRoundedRect(x-16,y-8,32,7,2)
+    .lineStyle(1,0x2a262c).lineBetween(x-13,y-5,x+13,y-5);
+  for(let i=0;i<4;i++){
+    const cx=x-9+6*i;
+    if(!st)g.lineStyle(2,0x9e9492).lineBetween(cx,y-7,cx,y-3);
+    else if(st===1)g.fillStyle(0xc6b6ae).fillTriangle(cx,y-16,cx-3,y-6,cx+3,y-6);
+    else{
+      const tip=y-[20,24,22,18][i];
+      g.fillStyle(0xdcd4cd).fillTriangle(cx-1,tip,cx-5,y-6,cx+3,y-6)
+        .lineStyle(1,0xfff0e8).lineBetween(cx-1,tip+3,cx-1,y-8);
+    }
+  }
+  if(st===1&&Math.floor(t*14)%2)glow(g,x,y-10,0xffbe5a,26,.6);
+  if(st===2)g.lineStyle(1,0x5c5458).lineBetween(x-14,y-7,x+14,y-7);
+}
+
+function vent(g:Graphics,tr:Trap){
+  const {x,y,t}=tr,st=stage(tr);
+  g.fillStyle(0x33262b).fillRect(x-40,y-9,80,10)
+    .lineStyle(1,0x8c7977).strokeRect(x-40,y-9,80,9);
+  for(let i=0;i<9;i++){
+    const left=x-36+i*9;
+    g.fillStyle(st?0xff8832:0x754836).fillRect(left,y-7,5,4);
+    if(st===2){
+      const h=126*(.55+.45*Math.sin(t*30+i*1.3));
+      g.fillStyle(0xff6e28+i*0xe00).fillTriangle(left,y-4,left+4,y-h,left+10,y-4);
+    }
+  }
+  if(st===1&&Math.floor(t*16)%2)glow(g,x,y-6,0xff963c,44,.8);
+  if(st===2)glow(g,x,y-60,0xff963c,120,.95*(1-.3*(t%4.4-3.5)/.9));
+}

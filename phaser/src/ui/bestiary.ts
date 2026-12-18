@@ -202,7 +202,7 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
     }
     function start(originalRoom:boolean){
       const url=new URL(location.href),params=url.searchParams;
-      for(const key of ['bestiari','duel','mida','aspecte','elit','parella','guardia','fase','pols','bioma','prova','fractura','retorn'])params.delete(key);
+      for(const key of ['mon','ruta','llavor','bestiari','duel','mida','aspecte','elit','parella','guardia','fase','pols','bioma','prova','fractura','retorn'])params.delete(key);
       if(!originalRoom&&active.boss){
         params.set('guardia',active.id);
         params.set('fase',phase.value);

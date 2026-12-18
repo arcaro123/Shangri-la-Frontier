@@ -1,0 +1,73 @@
+.vx-chart {
+  --gold:#f2c77f;
+  --line:#4a4239;
+  width:min(1250px,calc(100vw - 24px));
+  height:min(850px,calc(100dvh - 24px));
+  max-width:none;
+  max-height:none;
+  padding:clamp(14px,2.4dvh,26px);
+  border:1px solid #b09261;
+  box-shadow:inset 0 0 0 4px #10141c,inset 0 0 0 5px #514431,0 16px 70px #000a;
+  box-sizing:border-box;
+  background:radial-gradient(ellipse at 75% 0,#223040,transparent 58%),#121821;
+  color:#f6eedc;
+  font:500 14px/1.35 system-ui,sans-serif;
+  scrollbar-color:#9c794c #11161e;
+  user-select:none;
+}
+.vx-chart[open]{display:grid;grid-template-rows:auto minmax(150px,1fr) auto auto}
+.vx-chart::backdrop{background:#04080ed6}
+.vx-chart *{box-sizing:border-box}
+.vx-chart header,.vx-chart footer,.vx-chart .legend,.vx-chart .legend span,.vx-chart .zoom,.vx-chart label{
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.vx-chart header{padding:0 6px clamp(8px,2dvh,20px)}
+.vx-chart h2{margin:2px 0 0;font:600 clamp(21px,3.8dvh,30px)/1.1 Georgia,serif;color:#ffe7b5}
+.vx-chart small{font:bold 10px system-ui;letter-spacing:2px;text-transform:uppercase;color:#b9c9d6}
+.vx-chart .survey{margin-left:auto;text-align:right;font-size:13px;font-weight:600;color:#f5d49b}
+.vx-chart progress{display:block;width:135px;height:7px;accent-color:var(--gold);margin-top:5px}
+.vx-chart button,.vx-chart select{
+  border-radius:3px;
+  border:1px solid #425261;
+  padding:8px 12px;
+  font:600 13px/1.3 system-ui,sans-serif;
+  color:#e4e6ed;
+  background:#1b2633;
+  cursor:pointer;
+}
+.vx-chart select{padding:7px}
+.vx-chart button:hover:enabled,.vx-chart select:hover{border-color:var(--gold);color:#fff4dc}
+.vx-chart button:disabled{opacity:.5;cursor:default}
+.vx-chart :focus-visible{outline:2px solid #ffdc8d;outline-offset:2px}
+.vx-chart kbd{color:#ebc990;margin-right:4px;font:600 12px monospace}
+.vx-chart .viewport{
+  min-height:0;
+  position:relative;
+  border:1px solid #675a46;
+  background:linear-gradient(#819fc80d 1px,transparent 1px),linear-gradient(90deg,#819fc80d 1px,transparent 1px),radial-gradient(#17202c,#0d141e);
+  background-size:24px 24px,24px 24px,auto;
+}
+.vx-chart canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+.vx-chart canvas:active{cursor:grabbing}
+.vx-chart .zoom,.vx-chart .how{position:absolute;background:#0d141ee8;border:1px solid #354151;border-radius:4px}
+.vx-chart .zoom{gap:4px;right:9px;top:9px;padding:4px}
+.vx-chart .zoom button{padding:4px 8px;min-width:28px;height:28px;line-height:1;font-size:17px}
+.vx-chart .zoom output{min-width:35px;text-align:center;color:#ffdb97;font:600 13px monospace}
+.vx-chart .zoom .center{font-size:12px;margin-left:4px}
+.vx-chart .how{pointer-events:none;bottom:9px;left:9px;padding:5px 9px;color:#bccad7;font-size:12px}
+.vx-chart .legend{flex-wrap:wrap;gap:6px 16px;padding:clamp(9px,1.8dvh,16px) 2px;color:#d9dce2;font-size:13px}
+.vx-chart .legend span{gap:6px}
+.vx-chart .legend svg{width:17px;height:17px}
+.vx-chart footer{flex-wrap:wrap;padding-top:clamp(8px,2dvh,16px);border-top:1px solid var(--line)}
+.vx-chart label{font-size:13px;color:#c5ceda;gap:8px}
+.vx-chart .arena{margin-left:auto}
+.vx-chart .travel{background:#efc37d;color:#181616;border-color:#ffc976;padding-inline:22px}
+.vx-chart .travel:enabled:hover{background:#ffe0a2;color:#151414}
+@media(max-width:750px){
+  .vx-chart footer{gap:6px}
+  .vx-chart .survey{display:none}
+  .vx-chart .leave{margin-left:auto}
+  .vx-chart .arena{margin-left:0}
+}

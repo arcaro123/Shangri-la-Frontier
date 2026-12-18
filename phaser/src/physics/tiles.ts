@@ -1,5 +1,6 @@
 import type {Box} from '../core/types';
 export interface Body extends Box{
+  biomeSpeed?:number;
   vx:number;vy:number;ground:boolean;prevX:number;prevY:number;
   stepUp?:boolean;flying?:boolean;hitWall?:number;hitCeiling?:boolean;safePosition?:[number,number];
 }
@@ -36,7 +37,7 @@ export class Tiles{
     b.hitWall=0;b.hitCeiling=false;let grounded=b.ground;b.ground=false;
     const steps=Math.max(1,Math.ceil(Math.max(Math.abs(b.vx*dt),Math.abs(b.vy*dt))/(t/4))),step=dt/steps;
     for(let i=0;i<steps;i++){
-      const dx=b.vx*step;
+      const dx=b.vx*step*(b.biomeSpeed??1);
       if(dx&&!b.hitWall){
         const nx=b.x+dx;let hit=solids(nx,b.y);
         if(hit.length&&grounded&&b.stepUp){

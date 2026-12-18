@@ -1,6 +1,11 @@
 import Phaser from 'phaser';
 import {Fixture,Action,Input} from '../core/types';
 import {Arena} from '../world/arena';
+import {Expedition} from '../world/expedition';
+import {travelURL,type Region} from '../world/region';
+import {FieldView} from './field-view';
+import {loadLandscape} from './landscape';
+import {loadLandmarks} from './landmarks';
 import {DT,FixedClock} from '../core/clock';
 import {Metrics} from '../core/metrics';
 import {playerPose,enemyPose,enemyFacing,enemyAlpha,Pose} from '../animations/poses';
@@ -39,11 +44,15 @@ export class CombatScene extends Phaser.Scene{
   private rollGhosts:Phaser.GameObjects.Sprite[]=[];
   private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;shownHp:number;enemyPoses:{actor:number;kind:string;pose:{sheet:string;index:number;face:number;alpha:number}|null;visual:{time:number;state:string;vx:number;vy:number;face:number;hp:number;age:number;timer:number;walkPhase:number|null;hurtUntil:number;shotAt:number|null}}[];playerPose:{sheet:string;index:number;face:number};playerVisual:{ground:boolean;vx:number;vy:number;anim:number;roll:number;stun:number;hurt:number;jump:number;land:number;stride:number|null;transition:number;attack:{id:string;t:number;combo:number}|null};bossPose:{sheet:string;index:number;face:number}|null;bossVisual:{time:number;tele:number;swing:number;actionAge:number;stateAge:number};enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
-  constructor(readonly f:Fixture){super('combat')}
+  private run?:Expedition;
+  private field?:FieldView;
+  constructor(readonly f:Fixture,readonly region?:Region){super('combat')}
   preload(){
     const image=(name:string)=>this.load.image(name,imageURL(name));
-    this.load.image('arena',imageURL(this.f.guardianId?'motion/chamber':'arena'));
-    if(this.f.guardianId==='KingBoss')for(let phase=1;phase<=3;phase++)image('motion/monument_'+phase);
+    if(this.region){
+      loadLandscape(this,this.region);loadLandmarks(this,this.region);
+    }else this.load.image('arena',imageURL(this.f.guardianId?'motion/chamber':'arena'));
+    if(this.f.guardianId==='KingBoss'||this.region?.id===5)for(let phase=1;phase<=3;phase++)image('motion/monument_'+phase);
     for(const name of ['hud-portrait','vignette','static-light','player-direct','player-field','impact-direct','impact-field','warning-direct','wave-direct','wave-field'])image(name);
     this.load.spritesheet('torch',imageURL('torch'),{frameWidth:20,frameHeight:this.f.torchHeight});
     if(!this.bench)ArenaAudio.preload(this,this.f.audio);
@@ -61,9 +70,13 @@ export class CombatScene extends Phaser.Scene{
     const pipelines=(this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).pipelines;
     pipelines.add('BackdropPipeline',new BackdropPipeline(this.game));
     pipelines.add('LightPipeline',new LightPipeline(this.game));
-    this.arena=new Arena(this.f);
+    if(this.region){
+      this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'');
+      this.field=new FieldView(this,this.run);
+    }
+    this.arena=this.run?.arena??new Arena(this.f);
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
-    this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
+    if(!this.region)this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     if(this.arena.director){
       this.bossFrame=sampleGuardian(this.arena.director,this.flow);
       if(this.f.guardianId==='KingBoss'){
@@ -81,16 +94,18 @@ export class CombatScene extends Phaser.Scene{
     this.bossStatus=this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'10px',color:'#d79e67'}).setOrigin(.5,0).setVisible(false);
     this.combatLabels=Array.from({length:32},()=>this.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:'13px',color:'#ffffff',shadow:{offsetX:1.3,offsetY:1.3,color:'#000000',fill:true}}).setOrigin(.5,0).setDepth(10).setVisible(false));
     this.air=this.add.graphics().setDepth(5);
-    this.lighting=new ArenaLighting(this,this.f);
-    this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
-    this.lighting.overlay.setPipeline('LightPipeline');
+    if(!this.region){
+      this.lighting=new ArenaLighting(this,this.f);
+      this.lighting.direct.setDepth(6);this.lighting.flashes.forEach(s=>s.setDepth(6));this.lighting.overlay.setDepth(7);
+      this.lighting.overlay.setPipeline('LightPipeline');
+    }
     this.rollGhosts=Array.from({length:16},()=>this.add.sprite(0,0,'player_roll',0).setDepth(1.9).setVisible(false));
     this.sprites.forEach((s,i)=>s.setDepth(i===0?2:1));this.weapon.setDepth(3);this.effects.setDepth(4);this.bossStatus.setDepth(9.1);
     const audio=this.f.audio;
     const music=this.f.guardianId==='KingBoss'?{...audio.music,combat:audio.music.final_guardian}:audio.music;
     this.audio=new ArenaAudio(this,{...audio,music},this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit(),this.bench?undefined:()=>this.bestiary());
+    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit(),this.bench?undefined:()=>this.bestiary(),this.bench?undefined:()=>this.explore());
     if(!this.bench){
       this.input.mouse?.disableContextMenu();
       this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
@@ -109,6 +124,19 @@ export class CombatScene extends Phaser.Scene{
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
       if(this.choosing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
       this.audio.unlock();
+      if(this.run){
+        if(ev.code==='KeyM'){this.explore();return}
+        if(ev.code==='Enter'&&this.arena.p.hp<=0){
+          this.run.retry();this.arena=this.run.arena;
+          this.flow=new GuardianFlow();this.bossFrame=undefined;
+          this.statusPlate.clear();this.bossStatus.setVisible(false);
+          this.previousBoss?.setVisible(false);this.monument?.setVisible(false);
+          return;
+        }
+        if(ev.code==='KeyG'||ev.code==='Enter'){this.run.use();return}
+        if(ev.code==='KeyX'&&this.run.use(-1))return;
+        if(ev.code==='KeyZ'&&this.run.use(1))return;
+      }else if(!this.bench&&ev.code==='KeyV'){this.explore();return}
       if(ev.code==='Enter'||(this.bench&&ev.code==='KeyR')){location.reload();return}
       if(this.bench)return;
       if(ev.code==='KeyN'){this.bestiary();return}
@@ -149,6 +177,12 @@ export class CombatScene extends Phaser.Scene{
     if(this.f.guardianId)this.lastEntry=this.f.guardianId;
     const entry=new URLSearchParams(location.search).get('bestiari');
     if(!this.bench&&entry!==null)this.bestiary(entry);
+  }
+  private explore(){
+    if(this.bench||this.choosing)return;
+    if(!this.field){location.replace(travelURL(location.href,0));return}
+    this.choosing=true;this.held.clear();this.edges.clear();
+    this.field.openMap(()=>{this.last=performance.now();this.choosing=false});
   }
   private lastEntry='DragonBoss';
   private bestiary(entry=this.lastEntry){
@@ -218,13 +252,27 @@ export class CombatScene extends Phaser.Scene{
   update(){
     if(!this.arena||this.finished||this.choosing)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
-    const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){this.arena.step(DT,this.inputForTick());
+    const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){const input=this.inputForTick();
+      if(this.run){
+        const previous=this.arena.director;
+        this.run.step(DT,input);
+        if(this.arena.director!==previous){
+          this.flow=new GuardianFlow();this.bossFrame=undefined;
+          if(this.arena.director?.major&&!this.previousBoss)this.previousBoss=this.add.sprite(0,0,'player_idle',0).setDepth(.95).setVisible(false);
+          if(this.f.guardianId==='KingBoss'&&!this.monument){
+            const boss=this.arena.director!.e;
+            this.monument=this.add.image(boss.cx,this.f.floor,'motion/monument_1').setOrigin(.5,1).setDepth(.5);
+          }
+        }
+      }else this.arena.step(DT,input);
       if(this.arena.director)this.bossFrame=sampleGuardian(this.arena.director,this.flow);
       if(this.bench){const a=this.arena,o=a.ogre,e=o.e,pose=enemyPose(this.f,e,o),p=a.p,player=playerPose(this.f,p);this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,shownHp:a.p.shownHp,enemyPoses:a.enemies.flatMap((actor,j)=>{if(actor===e)return [];const pose=enemyPose(this.f,actor),opacity=enemyAlpha(this.f,actor);return [{actor:j,kind:actor.spec.sheet,pose:opacity===0?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(actor,pose),alpha:Math.round(255*opacity)},visual:{time:actor.time,state:actor.state,vx:actor.vx,vy:actor.vy,face:actor.face,hp:actor.hp,age:actor.age,timer:actor.timer,walkPhase:actor.walkPhase,hurtUntil:actor.hurtUntil,shotAt:Number.isFinite(actor.shotAt)?actor.shotAt:null}}]}),playerPose:{sheet:player.sheet,index:player.index,face:p.face},playerVisual:{ground:p.ground,vx:p.vx,vy:p.vy,anim:p.time,roll:p.roll,stun:p.stun,hurt:p.visual.hurt,jump:p.visual.jump,land:p.visual.land,stride:p.visual.stride,transition:p.visual.transition,attack:p.attack?{id:p.attack.weapon.id,t:p.attack.t,combo:p.attack.combo}:null},bossPose:e.dead?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(e,pose)},bossVisual:{time:e.time,tele:o.tele,swing:o.swing,actionAge:Number.isFinite(o.actionAt)?o.time-o.actionAt:100+e.time,stateAge:e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt)},enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
     const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
     const pose=playerPose(this.f,p),pos=xy(p);
+    this.field?.draw(...pos,this.frameDt);
+    const left=this.field?.left??0,top=this.field?.top??0;
     this.drawActor(this.sprites[0],pose,...pos,p.face);
     const geo=this.f.geometry.player;
     for(let i=0;i<this.rollGhosts.length;i++){
@@ -253,8 +301,17 @@ export class CombatScene extends Phaser.Scene{
       this.sprites.push(this.add.sprite(0,0,'player_idle',0).setDepth(1));
     }
     const ogre=this.arena.guardian,director=this.arena.director;
+    for(let i=this.arena.enemies.length;i<this.warnings.length;i++){
+      this.sprites[i+1].setVisible(false);this.shadows[i].setVisible(false);this.warnings[i].setVisible(false);
+    }
     for(let i=0;i<this.arena.enemies.length;i++){
       const e=this.arena.enemies[i],pos=xy(e);
+      if(this.field&&(pos[0]<left-160||pos[0]>left+800||pos[1]<top-90||pos[1]>top+600)){
+        this.sprites[i+1].setVisible(false);this.shadows[i].setVisible(false);this.warnings[i].setVisible(false);
+        if(e===director?.e)this.previousBoss?.setVisible(false);
+        continue;
+      }
+      if(this.field&&!e.spec.tint&&this.sprites[i+1].isTinted)this.sprites[i+1].clearTint();
       const frame=director?.e===e?this.bossFrame:undefined;
       const pose=frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
       this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);
@@ -313,7 +370,7 @@ export class CombatScene extends Phaser.Scene{
       // Solo fights have a dedicated warning area next to the phase bar.
       // Keep damage numbers and the silhouettes clear even for flying bosses.
       const solo=!!this.f.guardianId;
-      const sy=solo?42:Math.round(boss.e.y-36);
+      const sy=solo?top+42:Math.round(boss.e.y-36);
       const visible=!!status&&(solo||(sy>=0&&sy<this.f.height&&boss.e.cx>=0&&boss.e.cx<this.f.width));
       this.statusPlate.clear();this.bossStatus.setVisible(visible);
       if(visible){
@@ -321,7 +378,7 @@ export class CombatScene extends Phaser.Scene{
         const textColor='#'+color.toString(16).padStart(6,'0');
         if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
         const w=Math.max(90,Math.ceil(this.bossStatus.width)+16);
-        const x=solo?this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
+        const x=solo?left+this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
         this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
         if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
         this.bossStatus.setPosition(x,sy+2);
@@ -357,9 +414,14 @@ export class CombatScene extends Phaser.Scene{
       else if(a.shape==='ember')this.air.lineBetween(a.x,a.y,a.x,a.y-2);
       else this.air.lineBetween(a.x-2,a.y,a.x+2,a.y).lineBetween(a.x,a.y-2,a.x,a.y+2)}
     }
-    this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1,this.captureTick===this.arena.ticks);
-    this.audio.update(Math.min(.25,this.frameDt/1000),(ogre?!ogre.e.dead:this.arena.enemies.some(e=>!e.dead)),this.arena.cues.splice(0));
-    this.hud.update(this.arena);
+    if(!this.field)this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1,this.captureTick===this.arena.ticks);
+    this.audio.update(Math.min(.25,this.frameDt/1000),this.run?.fighting??(ogre?!ogre.e.dead:this.arena.enemies.some(e=>!e.dead)),
+      this.arena.cues.splice(0),this.run?.active?.id==='KingBoss');
+    this.hud.update(this.arena,left,top);
+    if(this.run?.departure&&this.field&&!this.choosing){
+      this.choosing=true;this.held.clear();this.edges.clear();
+      this.field.exit(()=>{this.last=performance.now();this.choosing=false});
+    }
     window.vortexPreview!.tick=this.arena.ticks;
   }
 }

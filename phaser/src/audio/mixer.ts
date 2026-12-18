@@ -33,7 +33,7 @@ export class ArenaAudio{
     if(!s){s=this.scene.sound.add(path);this.sounds.set(path,s)}
     return s;
   }
-  update(dt:number,combat:boolean,cues:string[]){
+  update(dt:number,combat:boolean,cues:string[],finalGuardian=false){
     if(!this.enabled||this.muted||this.scene.sound.locked)return;
     const now=performance.now()/1000;
     if(this.gate.active&&now>=this.gate.active.until){this.effect?.stop();this.gate.active=null}
@@ -57,7 +57,7 @@ export class ArenaAudio{
     }
     dt=Math.max(0,Math.min(.25,dt));
     this.tail=combat?2:Math.max(0,this.tail-dt);
-    const target=this.tail>0?'combat':'coves';
+    const target=this.tail>0?(finalGuardian?'final_guardian':'combat'):'coves';
     if(target!==this.pending){this.pending=target;this.pendingTime=0}else this.pendingTime+=dt;
     const gain=this.spec.musicGain*(this.gate.active?.65:1);
     if(this.track!==target&&(!this.track||this.pendingTime>=.35)){

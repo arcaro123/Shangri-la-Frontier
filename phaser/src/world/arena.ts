@@ -18,9 +18,9 @@ export interface CombatLabel{x:number;y:number;text:string;color:string;life:num
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
 export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[]};
 export class Arena{
-  readonly director?:Director;
+  director?:Director;
   private spawnIndex=0;
-  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];readonly guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
+  readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
   readonly labels:CombatLabel[]=[];
   readonly shots=shotPool();
   readonly skills:SkillSystem;
@@ -38,13 +38,18 @@ export class Arena{
     this.tiles=new Tiles(f.grid,f.tile);this.p=new Player(f,f.player,name=>this.cues.push(name));this.enemies=f.actors.map(x=>new Enemy(x,f.seed));
     for(const enemy of this.enemies)if(!enemy.spec.boss&&enemy.spec.sheet==='spider')hangSpider(enemy,this);
     const boss=this.enemies.find(e=>e.spec.boss);
-    if(boss&&f.guardianId&&f.guardianId!=='CapitaBoss'){
+    if(boss)this.bindGuardian(boss);
+  }
+  bindGuardian(boss:Enemy){
+    const f=this.f;
+    this.guardian=undefined;this.director=undefined;
+    if(f.guardianId&&f.guardianId!=='CapitaBoss'){
       this.director=new Director(this,boss,f.guardianId);
-    }else if(boss)this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
+    }else this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
   summon(key:string,x:number,bottom:number,size:EnemySize='petit'){
     const spec=this.f.roster?.[key]?.sizes[size];
     if(!spec||!this.director||this.director.e.dead)return;
-    const cx=Math.max(spec.w/2,Math.min(this.f.width-spec.w/2,x));
+    const cx=Math.max(spec.w/2,Math.min(this.f.grid[0].length*this.f.tile-spec.w/2,x));
     // Flyer.__init__ starts 40 px above the argument before resizing a 22 px body.
     const y=Math.max(0,bottom-(spec.flying?18:0)-spec.h);
     const child=new Enemy({...combatProfile(this.f,spec),x:cx-spec.w/2,y,home:[cx,y+spec.h/2],
@@ -151,6 +156,7 @@ export class Arena{
     if(this.firstDashTick===null&&this.p.rolls>0)this.firstDashTick=tick;
     const budget={remaining:1};
     for(const e of this.enemies){
+      if(this.f.exploring&&!e.spec.boss&&(Math.abs(e.cx-this.p.cx)>=1150||Math.abs(e.cy-this.p.cy)>=800))continue;
       const alive=!e.dead;
       if(this.director&&e===this.director.e){
         this.director.step(alive?e.advanceEffects(dt):dt,dt);

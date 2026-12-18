@@ -1,0 +1,263 @@
+import {clamp,type ActorSpec,type Fixture,type Input} from '../core/types';
+import {Enemy} from '../enemies/enemy';
+import {combatProfile,difficulty} from '../enemies/difficulty';
+import {hangSpider} from '../enemies/jumpers';
+import {challenge} from '../bosses/challenge';
+import {Arena} from './arena';
+import {TILE,type Landmark,type Region,type Point,type Spawn} from './region';
+import {Transit} from './transit';
+import {Pitfalls} from './pitfalls';
+import {Sites} from './sites';
+
+function profile(f:Fixture,s:Spawn,key:string):ActorSpec{
+  const sheet=f.roster![s.id];
+  const base=(s.elite?sheet.elites:sheet.sizes)[s.size];
+  const spec=combatProfile(f,base,s.level);
+  const x=s.x-spec.w/2,y=s.y-spec.h;
+  return {...spec,id:key,x,y,home:[s.x,y+spec.h/2]};
+}
+
+/** Build combat data independently of the fixed benchmark and its RNG. */
+export function worldFixture(base:Fixture,r:Region,q:URLSearchParams):Fixture{
+  const params=new URLSearchParams(q);
+  params.set('bioma',String(r.id));
+  const f=difficulty(base,params);
+  const art={...base.art};
+  for(const group of Object.values(f.roster!)){
+    const sheet=group.sizes.mitja.sheet;
+    for(const [role,total] of Object.entries(f.clips[sheet])){
+      const key=sheet+'_'+role;
+      if(!art[key])art['motion/'+key]=total;
+    }
+  }
+  for(const o of r.objects)if(o.kind==='boss'&&o.id)Object.assign(art,challenge(f,o.id,1).art);
+  const [x,y]=r.start,player={...base.player,x:x-base.player.w/2,y:y-base.player.h,
+    face:r.points[r.main[1]][0]<x/TILE-1?-1:1};
+  const actors=r.enemies.map((s,i)=>profile(f,s,'field-'+i));
+  return {...f,player,actors,grid:r.grid,seed:r.seed,art,exploring:true,torches:[],ambient:null};
+}
+
+export function advanceSeal(m:NonNullable<Region['mystery']>,steps:number[],index:number){
+  const {rule,answer}=m;
+  if(rule==='switch'){
+    const next=new Set(steps);
+    if(!next.delete(index))next.add(index);
+    return {steps:[...next].sort(),solved:answer.length===next.size&&answer.every(v=>next.has(v)),wrong:false};
+  }
+  if(rule==='choice')return {steps:index===answer[0]?[index]:[],solved:index===answer[0],wrong:index!==answer[0]};
+  if(index!==answer[steps.length])return {steps:[],solved:false,wrong:true};
+  return {steps:[...steps,index],solved:steps.length+1===answer.length,wrong:false};
+}
+
+const idle:Input={held:new Set(),pressed:new Set()};
+export class Expedition{
+  readonly transit:Transit;
+  readonly pitfalls:Pitfalls;
+  readonly sites:Sites;
+  readonly cleared=new Set<number>();
+  readonly visited:number[];
+  private checkpoint:Point;
+  private initial:ActorSpec[];
+  arena:Arena;
+  notice='';noticeTime=0;
+  steps:number[]=[];solved=false;cells=0;
+  encounter=-1;departure=false;
+  private serial=0;
+  private vault?:Enemy;
+  private hearts=0;
+  private wave='';
+  constructor(readonly f:Fixture,readonly r:Region,history=''){
+    this.visited=[...new Set([...history.split(',').filter(s=>/^[0-7]$/.test(s)).map(Number),r.id])];
+    this.initial=f.actors;
+    this.arena=new Arena(f);
+    this.transit=new Transit(r);
+    this.pitfalls=new Pitfalls(r);
+    this.sites=new Sites(r,f.fracture??0);
+    this.checkpoint=r.start;
+    this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
+  }
+  get active(){return this.r.objects[this.encounter]}
+  get unlocked(){return this.r.objects.every((o,i)=>o.kind!=='boss'||this.cleared.has(i))}
+  get routes(){return this.r.next.filter(n=>!this.visited.includes(n))}
+  get fighting(){
+    const a=this.arena;
+    return !!this.active||a.enemies.some(e=>!e.dead&&Math.abs(e.cx-a.p.cx)<320&&Math.abs(e.cy-a.p.cy)<180);
+  }
+  say(message:string,time=3){this.notice=message;this.noticeTime=time}
+  private setPosition([x,y]:Point){
+    const p=this.arena.p;
+    p.prevX=p.x=x-p.w/2;p.prevY=p.y=y-p.h;
+    p.vx=p.vy=0;p.ground=true;p.safePosition=[p.x,p.y];
+  }
+  retry(){
+    const old=this.arena;
+    this.encounter=-1;this.transit.lock();
+    for(const l of this.transit.lifts)l.riding=false;
+    this.f.guardianId=undefined;
+    this.f.actors=this.initial;
+    this.f.kit=[...old.p.kit];
+    this.arena=new Arena(this.f);
+    const p=this.arena.p;
+    p.hp=p.shownHp=p.maxHp+=this.hearts*20;
+    this.vault=undefined;
+    this.setPosition(this.checkpoint);
+    this.say('Retorn a la foguera');
+  }
+  private spawn(s:Spawn,prefix:string){
+    const e=new Enemy(profile(this.f,s,prefix+(++this.serial)),this.f.seed);
+    if(e.spec.sheet==='spider')hangSpider(e,this.arena);
+    this.arena.enemies.push(e);
+    return e;
+  }
+  private enter(i:number){
+    const o=this.r.objects[i],a=this.arena;
+    this.encounter=i;
+    this.transit.lock({left:o.left!,right:o.right!,floor:o.y});
+    if(o.kind==='ambush'){
+      this.wave='wave-'+i+'-';
+      for(const s of o.wave??[])this.spawn(s,this.wave);
+      this.say('Emboscada',1.6);
+      return;
+    }
+    const spec=combatProfile(this.f,this.f.bosses![o.id!]);
+    const feet=o.y+spec.y+spec.h-288;
+    const x=clamp(o.x,o.left!+spec.w/2,o.right!-spec.w/2);
+    const e=new Enemy({...spec,x:x-spec.w/2,y:feet-spec.h,arena:[o.left!,o.right!],
+      home:[x,feet-spec.h/2],face:a.p.cx<x?-1:1},this.f.seed);
+    this.f.guardianId=o.id;this.f.floor=o.y;
+    a.enemies.push(e);a.bindGuardian(e);a.cues.push('boss');
+    this.say(o.name??'Guardià',1.5);
+  }
+  private encounters(){
+    const a=this.arena,p=a.p;
+    if(!this.active){
+      if(this.transit.riding)return;
+      const i=this.r.objects.findIndex((o,index)=>
+        (o.kind==='boss'||o.kind==='ambush')&&!this.cleared.has(index)&&
+        p.cx>o.left!+52&&p.cx<o.right!-52&&p.cy>o.y-290&&p.cy<o.y+32);
+      if(i>=0)this.enter(i);
+      return;
+    }
+    const o=this.active;
+    const boss=(a.director??a.guardian)?.e;
+    if(o.kind==='boss'?boss?.dead:!a.enemies.some(e=>!e.dead&&e.spec.id.startsWith(this.wave))){
+      this.cleared.add(this.encounter);this.encounter=-1;this.transit.lock();
+      this.say(o.kind==='boss'?(this.unlocked?'Guardià derrotat · Portal obert':'Guardià derrotat'):'Emboscada superada');
+    }else{
+      p.x=clamp(p.x,o.left!,o.right!-p.w);
+      if(p.y+p.h>o.y+3)this.setPosition([p.cx,o.y]);
+    }
+  }
+  private nearest(){
+    const {p,tiles}=this.arena;
+    let best=-1,score=Infinity;
+    for(const [i,o] of this.r.objects.entries()){
+      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||this.cleared.has(i))continue;
+      if(o.kind==='lore'&&(!this.transit.found.size||(!this.solved&&(o.id==='return'||o.id==='vault'))))continue;
+      const dx=Math.abs(p.cx-o.x),dy=Math.abs(p.cy-o.y+24);
+      if(dx>(o.kind==='lore'?38:55)||dy>48||dx+dy>=score||!tiles.clear(p.cx,p.cy,o.x,o.y-24))continue;
+      best=i;score=dx+dy;
+    }
+    return best;
+  }
+  private guarded(o:Landmark){
+    const key=o.reward?.vault_guard;
+    if(key===undefined)return false;
+    const index=this.r.enemies.findIndex(e=>e.key===key);
+    return index>=0&&this.arena.enemies.some(e=>e.spec.id==='field-'+index&&!e.dead);
+  }
+  get prompt(){
+    const p=this.arena.p;
+    if(p.hp<=0||this.transit.riding||this.active)return '';
+    const l=this.transit.near(p);
+    if(l){
+      if(Math.abs(l.y-p.y-p.h)>=12)return 'G   Crida l’ascensor';
+      return [this.transit.near(p,-1)?'X   Puja':'',this.transit.near(p,1)?'Z   Baixa':''].filter(Boolean).join('     ');
+    }
+    const o=this.r.objects[this.nearest()];
+    if(!o)return '';
+    if(o.kind==='bench')return 'G   Descansa a la foguera';
+    if(o.kind==='portal')return this.unlocked?'G   Travessa el portal':'Portal tancat · Derrota els guardians';
+    if(o.kind==='chest')return this.guarded(o)?'Cofre tancat · Derrota el guardià de la cambra':'G   Obre el cofre · '+o.name;
+    return 'G   '+(o.name??'Cor de vida');
+  }
+  private lore(i:number,o:Landmark){
+    const m=this.r.mystery!;
+    if(o.id==='clue')this.say(this.solved?m.story:m.clue,8);
+    else if(o.id==='return'){
+      const [x,y]=this.r.secrets[0].mouth;
+      this.setPosition([(x+.5)*TILE,y*TILE]);this.say('Entrada del passadís secret');
+    }else if(o.id==='vault'){
+      const id:Record<number,string>={1:'Golem',4:'Knight',7:'Skeleton'};
+      if(id[this.r.id]&&!this.vault&&m.spawn){
+        const [x,y]=m.spawn;
+        this.vault=this.spawn({id:id[this.r.id],x,y,level:0,elite:false,size:'mitja'},'vault-');
+        this.vault.cool=1.4;
+      }
+      if(this.vault&&!this.vault.dead)this.say('Guardià de la cambra interior');
+      else{this.cleared.add(i);this.say(m.story,7)}
+    }else if(this.solved)this.say(m.story,6);
+    else{
+      const answer=advanceSeal(m,this.steps,Number(o.id!.slice(-1)));
+      this.steps=answer.steps;this.solved=answer.solved;
+      this.say(this.solved?'Segell resolt · '+m.story:answer.wrong?'El segell es reinicia. Torna a llegir la pista.':
+        'Segell · '+(this.steps.map(j=>m.symbols[j]).join(' / ')||'Apagat'),this.solved?7:3);
+    }
+  }
+  use(dir=0){
+    const a=this.arena,p=a.p;
+    if(p.hp<=0||this.active||this.transit.riding||this.departure)return false;
+    if(this.transit.use(p,dir)){if(!this.transit.riding)this.say('L’ascensor és de camí',2);return true}
+    if(dir)return false;
+    const i=this.nearest(),o=this.r.objects[i];
+    if(!o)return false;
+    if(o.kind==='bench'){
+      this.checkpoint=[o.x,o.y];p.hp=p.maxHp;
+      p.flasks=Math.max(1,p.maxFlasks-((this.f.fracture??0)>=2?1:0));this.say('Foguera activada · Vida i flascons recuperats');
+    }else if(o.kind==='heart'){
+      this.hearts++;p.maxHp+=20;p.hp=Math.min(p.maxHp,p.hp+40);this.cleared.add(i);this.say('Vida màxima +20');
+    }else if(o.kind==='portal'){
+      if(this.unlocked)this.departure=true;
+      else this.say('Encara hi ha un guardià en peu');
+    }else if(o.kind==='chest'){
+      const item=o.reward;
+      if(this.guarded(o)){
+        this.say('Derrota el guardià de la cambra per obrir el cofre.');
+        return false;
+      }
+      if(item?.kind==='cells')this.cells+=item.n??0;
+      if(item?.id&&item.kind==='weapon'&&this.f.weapons[item.id]&&!p.kit.includes(item.id)){
+        p.kit[p.lastSlot]=item.id;p.comboT=0;
+      }
+      if(item?.id&&item.kind==='skill'&&this.f.skills?.[item.id]){
+        const slots=[...(this.f.classInfo.skills??['granada','trampa'])] as [string,string];
+        if(!slots.includes(item.id))slots[0]=item.id;
+        this.f.classInfo={...this.f.classInfo,skills:slots};
+      }
+      this.cleared.add(i);this.say('Cofre · '+o.name);
+      if(item?.curse&&item.guard){
+        const [x,y]=item.guard,level=this.f.difficultyRules!.tiers[this.r.id];
+        this.spawn({id:'Slime',x,y,level,size:'petit',elite:false},'chest-');
+        this.say('Cofre encantat · Un guardià de memòria s’ha despertat!',4);
+      }
+    }else if(o.kind==='lore')this.lore(i,o);
+    a.cues.push('pickup');
+    return true;
+  }
+  step(dt:number,input:Input){
+    this.noticeTime=Math.max(0,this.noticeTime-dt);
+    const a=this.arena,p=a.p,found=this.transit.found.size;
+    const site=this.sites.step(a,dt,!!this.active||this.transit.riding);
+    p.biomeSpeed=site.speed;
+    if(site.message)this.say(site.message,site.duration);
+    if(site.reward){this.cells+=site.reward;a.cues.push('pickup')}
+    if(this.transit.riding){
+      p.invuln=Math.max(.15,p.invuln);
+      a.step(dt,idle);
+    }else a.step(dt,input);
+    this.transit.step(p,dt);
+    if(this.transit.found.size>found)this.say('Passadís secret descobert');
+    if(!this.transit.riding)this.pitfalls.step(a,dt);
+    if(p.hp>0)this.encounters();
+  }
+}
