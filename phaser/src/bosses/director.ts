@@ -54,7 +54,7 @@ export class Director{
   get arena():[number,number]{return this.e.spec.arena??[0,this.a.f.width]}
   get floor(){return this.a.f.floor}
   get block(){return this.kind==='BlackKnight'&&this.tele<=0&&this.swing<=0&&this.e.state==='idle'}
-  phase(){const ratio=this.e.hp/this.e.maxHp;return ratio>.66?1:ratio>.33?2:3}
+  phase(){const {hp,maxHp}=this.e;return hp>maxHp*.66?1:hp>maxHp*.33?2:3}
   face(){this.e.face=this.a.p.cx>this.e.cx?1:-1}
   random(){return this.e.random()}
   range(lo:number,hi:number){return lo+(hi-lo)*this.random()}

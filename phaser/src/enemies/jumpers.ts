@@ -2,6 +2,7 @@ import {approach,clamp} from '../core/types';
 import type {Tiles} from '../physics/tiles';
 import type {Arena} from '../world/arena';
 import {Enemy} from './enemy';
+import {combatProfile} from './difficulty';
 
 const sign=(n:number)=>n<0?-1:1;
 
@@ -50,7 +51,7 @@ export function splitSlime(e:Enemy,a:Arena):Enemy[]{
     for(const offset of [w*.55,w,0]){
       const cx=e.cx+d*offset,x=cx-w/2;
       if(!free(a.tiles,x,y,w,h))continue;
-      const spawn=new Enemy({...child,id:e.spec.id+'/'+(d<0?'L':'R'),x,y,size,split:true,
+      const spawn=new Enemy({...combatProfile(a.f,child),id:e.spec.id+'/'+(d<0?'L':'R'),x,y,size,split:true,
         elite:false,face:1,ground:false,home:[cx,y+h/2],cool:1.2},a.f.seed);
       spawn.vx=d*120;spawn.vy=-200;
       result.push(spawn);

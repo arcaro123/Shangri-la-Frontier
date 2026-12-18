@@ -15,7 +15,14 @@ Amb **Guardians** pots reptar qualsevol dels vuit rivals a la sala d’entrename
 - `?duel=Mage&aspecte=rare&parella=1` combina el Teixidor del refugi amb un aliat al qual pot curar.
 - `?duel=Knight&aspecte=2` activa la protecció cíclica del Guardià de Cristall.
 
-Els perfils són de nivell 0. En triar una variant d’ascensió s’apliquen els factors del segon acte per al grau corresponent. El ratpenat manté els colors alternatius a la galeria. A la partida original els poders d’ascensió es reserven a enemics terrestres.
+### Dificultat dels duels
+
+**Força base** utilitza els perfils de nivell 0. Pots escollir un dels vuit biomes per aplicar-ne la força dels enemics i marcar **Acte II** per provar el retorn. La sala continua sent la mateixa. En triar una variant d’ascensió s’activa l’acte II i, si no has triat cap bioma, es fa servir el grau de la variant. Les variants del ratpenat són exclusives de la galeria perquè l’ascensió es reserva als enemics terrestres.
+
+El selector **Camí original** inclou dues proves del llegat i cinc fractures. Les proves donen més vida als rivals i acceleren la recuperació dels enemics normals. La primera fractura accelera la recuperació, la segona redueix els flascons recarregats i la cinquena afegeix pulsacions. La tercera i la quarta afecten la distribució de variants i les zones dinàmiques del mapa. A la sala tenen els mateixos efectes de combat que la segona. Les proves i les fractures són excloents. Amb el camí original, **Pols extra** permet aïllar els patrons del guardià.
+
+- `?duel=Slime&mida=gran&bioma=4&retorn=1&prova=2` aplica el nivell de les Coves de Cristall i el Llegat de la Fractura al llimac i les cries.
+- `?guardia=SpiderQueen&bioma=2&fractura=5` activa els efectes de combat acumulats de les cinc fractures contra la Reina aranya i les seves invocacions.
 
 ## Bestiari i animacions F4
 

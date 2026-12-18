@@ -1,6 +1,6 @@
 import type {ActorSpec,EnemySize,Fixture} from '../core/types';
 import {challenge} from '../bosses/challenge';
-import {ascensionHealth} from './variants';
+import {combatProfile,difficulty} from './difficulty';
 
 function place(spec:ActorSpec,x:number):ActorSpec{
   return {...spec,x:x-spec.w/2,home:[x,spec.y+spec.h/2]};
@@ -10,7 +10,12 @@ function place(spec:ActorSpec,x:number):ActorSpec{
 export function encounter(f:Fixture,query:URLSearchParams):Fixture{
   if(query.has('bench'))return f;
   const guard=query.get('guardia');
-  if(guard)return challenge(f,guard,Number(query.get('fase')),query.get('pols')==='1');
+  if(guard){
+    if(!f.bosses||!Object.hasOwn(f.bosses,guard))return f;
+    const session=difficulty(f,query);
+    const pulse=query.get('pols')==='1'&&!session.practice?.trial&&!session.practice?.fracture;
+    return challenge(session,guard,Number(query.get('fase')),pulse);
+  }
   const id=query.get('duel'),r=f.roster;
   if(!id||!r||!Object.hasOwn(r,id))return f;
   const requested=query.get('mida');
@@ -21,8 +26,8 @@ export function encounter(f:Fixture,query:URLSearchParams):Fixture{
   const ascending=/^[0-3]$/.test(ask)&&!r[id].sizes[size].flying;
   const appearance=rare||ascending?ask:'';
   const elite=query.get('elit')==='1'&&!appearance;
-  const selected={...(elite?r[id].elites:r[id].sizes)[size]};
-  let modifiers=f.modifiers;
+  f=difficulty(f,query,ascending?Number(ask):undefined);
+  const selected=combatProfile(f,(elite?r[id].elites:r[id].sizes)[size]);
   if(rare){
     selected.variant=species;
     selected.name=f.variants?.rare[species]??selected.name;
@@ -30,20 +35,15 @@ export function encounter(f:Fixture,query:URLSearchParams):Fixture{
     const tier=Number(ask);
     selected.ascension=tier;
     selected.name=f.variants?.ascension[tier]??selected.name;
-    modifiers={...modifiers,ascension:{tier,returning:true,gifts:[]}};
   }
   const actors=[selected];
   const pair=query.get('parella')==='1';
   if(pair){
     const support=id==='Skeleton'?r.Archer:r.Skeleton;
-    actors.push(place(support.sizes.mitja,332));
+    actors.push(place(combatProfile(f,support.sizes.mitja),332));
   }
   const art=Object.fromEntries(Object.entries(f.art).filter(([key])=>key.startsWith('player_')));
   for(const actor of actors){
-    if(modifiers?.ascension){
-      const {tier,returning}=modifiers.ascension;
-      actor.maxHp*=ascensionHealth(tier,returning);actor.hp=actor.maxHp;
-    }
     const prefix=actor.variant?'rare_':actor.ascension!==undefined?actor.ascension+'_':'';
     for(const [role,count] of Object.entries(f.clips[actor.sheet])){
       const stem=actor.sheet+'_'+role;
@@ -53,5 +53,5 @@ export function encounter(f:Fixture,query:URLSearchParams):Fixture{
       if(prefix)art['motion/'+prefix+stem]=count;
     }
   }
-  return {...f,art,actors,modifiers,duel:{id,size,appearance,elite,pair}};
+  return {...f,art,actors,duel:{id,size,appearance,elite,pair}};
 }

@@ -227,7 +227,6 @@ for key in boss_motion.CELL:
     fixture["clips"][key]={role:boss_motion.N for role in boss_motion.ROLES}
 from deepcells import exceptional_enemies
 fixture["variants"]={"rare":{k:data[0] for k,data in exceptional_enemies.SPECS.items()},"ascension":list(ascension.NAMES)}
-(out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 inventory={}
 for path in sorted((root/"deepcells").glob("*.py")):
     data=path.read_bytes();tree=ast.parse(data);inventory[path.name]={"sha256":hashlib.sha256(data).hexdigest(),"lines":len(data.splitlines()),"symbols":[n.name for n in tree.body if isinstance(n,(ast.ClassDef,ast.FunctionDef,ast.AsyncFunctionDef))]}
@@ -238,6 +237,9 @@ for path in sorted((root/"assets").rglob("*")):
 audit={"revision":REV,"modules":inventory,"weapons":jsonval(WEAPONS),"classes":jsonval(CLASSES),"levels":jsonval(LEVELS),"routes":jsonval(NEXT),"sprite_hashes":hashes,"all_asset_count":len(asset_inventory),"assets":asset_inventory}
 audit_dir=out.parents[1]/"phaser-audit"
 audit_dir.mkdir(exist_ok=True)
+from difficulty_traces import export_difficulty
+fixture["difficultyRules"]=export_difficulty(audit_dir)
+(out/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 (audit_dir/"audit.json").write_text(json.dumps(audit,ensure_ascii=False,indent=2))
 (audit_dir/"fixture.json").write_text(json.dumps(fixture,ensure_ascii=False))
 # Compare the actual native low-detail ambient renderer, not a second

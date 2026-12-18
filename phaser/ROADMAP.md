@@ -9,7 +9,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F2 Prototip | Tancada a la sala comparativa | Escenari representatiu comparable, proves diferencials, fidelitat gràfica/sonora i benefici de rendiment suficient. |
 | F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
-| F5 Enemics i guardians | 10 espècies i 8 guardians jugables a la sala | Catàleg, IA, patrons, variants i escalat de dificultat del combat. |
+| F5 Enemics i guardians | Implementada i provada a la sala | 10 espècies, 8 guardians, IA, patrons, variants i dificultat del combat. |
 | F6 Generació del món | Pendent | Mapes, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
 | F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
@@ -29,7 +29,7 @@ L’opció [Lluita](README.md#duels-de-la-fase-5) del bestiari permet practicar 
 
 Aquestes comparacions aïllen decisions de la IA. La sala de referència manté l’esquelet, l’arquer, el ratpenat i l’Ogre ancestral. Les proves de la sala i dels duels comproven també la integració amb la física, els estats i els recursos carregats.
 
-La [validació dels duels de criatures](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50187561280) va superar les 435 proves i la comparació dels motors. Els vuit guardians es poden combatre en una sala de 640 × 360 sense plataformes. La Reina aranya i la Maga arcana poden invocar reforços. Quan mor el guardià desapareixen les seves invocacions, els projectils hostils i els atacs d’àrea pendents.
+La [validació dels duels de criatures](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50187561280) va superar les 435 proves i la comparació dels motors. La [validació amb els guardians](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50249720238) va superar les 592 proves i les comprovacions de navegador. Els vuit guardians es poden combatre en una sala de 640 × 360 sense plataformes. La Reina aranya i la Maga arcana poden invocar reforços. Quan mor el guardià desapareixen les seves invocacions, els projectils hostils i els atacs d’àrea pendents.
 
 | Prova de guardians | Abast |
 |---|---|
@@ -39,6 +39,8 @@ La [validació dels duels de criatures](https://github.com/arcaro123/Shangri-la-
 | Integració | 24 simulacions dels vuit guardians en les tres fases amb comprovacions de les animacions i la derrota |
 
 Per comparar un atac aïllat es reprodueixen les decisions aleatòries de Pygame. Durant el joc TypeScript utilitza un generador propi amb llavor i pot canviar l’ordre dels atacs. La sala de pràctica no representa la geografia ni la progressió de cada trobada de campanya.
+
+La [dificultat dels duels](README.md#dificultat-dels-duels) es compara amb 3.840 casos natius. Per cada bioma i acte hi ha vuit configuracions de dificultat i 30 perfils de combat. S’hi comproven la vida, el dany, el contacte, la recuperació dels atacs i els flascons. Les proves d’integració cobreixen també els reforços, les invocacions, la divisió del llimac i els llindars de vida dels guardians. La distribució dels enemics, les emboscades i les zones dinàmiques queden per a F6. Els desbloquejos i les recompenses corresponen a F7.
 
 ## Animacions F4
 

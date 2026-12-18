@@ -50,6 +50,13 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
           <select aria-label="Velocitat"><option value=".25">¼×</option><option value=".5">½×</option><option value="1" selected>1×</option></select>
         </div>
         <p class="description"></p><p class="tip"></p>
+        <div class="difficulty" hidden>
+          <select aria-label="Força del bioma" title="Aplica els valors de combat del bioma a la sala d’entrenament">
+            <option value="">Força base</option>
+          </select>
+          <select class="rank" aria-label="Dificultat" title="Tria una prova del llegat o una fractura"></select>
+          <label title="Aplica els multiplicadors de l’ascensió"><input type="checkbox" class="returning"> Acte II</label>
+        </div>
         <div class="duel">
           <div class="training">
             <label>Mida <select aria-label="Mida"><option value="petit">Petita</option><option value="mitja" selected>Mitjana</option><option value="gran">Gran</option></select></label>
@@ -77,7 +84,28 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
   const challenge=get<HTMLButtonElement>('.challenge');
   const original=get<HTMLButtonElement>('.original');
   const phase=get<HTMLSelectElement>('.guardian-training select'),pulse=get<HTMLInputElement>('.pulse');
-  pulse.checked=!!f.fracture;
+  const level=get<HTMLSelectElement>('.difficulty select'),rank=get<HTMLSelectElement>('.rank');
+  const returning=get<HTMLInputElement>('.returning');
+  const rules=f.difficultyRules,settings=f.practice;
+  if(rules){
+    get('.difficulty').hidden=false;
+    rules.names.forEach((name,i)=>level.add(new Option(name,String(i))));
+    rules.trialNames.forEach((name,i)=>rank.add(new Option(name,i?'t'+i:'')));
+    rules.fractureNames.forEach((name,i)=>{
+      if(i)rank.add(new Option('Fractura '+i+' · '+name,'f'+i));
+    });
+    level.value=String(settings?.level??'');
+    rank.value=settings?.trial?'t'+settings.trial:settings?.fracture?'f'+settings.fracture:'';
+    returning.checked=!!settings?.returning;
+  }
+  pulse.checked=f.fracture===5;
+  rank.onchange=()=>{
+    pulse.disabled=!!rank.value;
+    pulse.checked=rank.value==='f5';
+  };
+  pulse.disabled=!!rank.value;
+  let manualAct=returning.checked;
+  returning.onchange=()=>{manualAct=returning.checked};
   phase.value=String(f.startPhase??1);
   size.value=f.duel?.size??'mitja';
   elite.checked=f.duel?.elite??false;
@@ -174,11 +202,11 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
     }
     function start(originalRoom:boolean){
       const url=new URL(location.href),params=url.searchParams;
-      for(const key of ['bestiari','duel','mida','aspecte','elit','parella','guardia','fase','pols'])params.delete(key);
+      for(const key of ['bestiari','duel','mida','aspecte','elit','parella','guardia','fase','pols','bioma','prova','fractura','retorn'])params.delete(key);
       if(!originalRoom&&active.boss){
         params.set('guardia',active.id);
         params.set('fase',phase.value);
-        if(pulse.checked)params.set('pols','1');
+        if(pulse.checked&&!pulse.disabled)params.set('pols','1');
       }else if(!originalRoom){
         params.set('duel',active.id);
         params.set('mida',size.value);
@@ -186,6 +214,11 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
         if(appearance)params.set('aspecte',appearance);
         if(!elite.disabled&&elite.checked)params.set('elit','1');
         if(pair.checked)params.set('parella','1');
+      }
+      if(!originalRoom){
+        if(level.value)params.set('bioma',level.value);
+        if(rank.value)params.set(rank.value[0]==='t'?'prova':'fractura',rank.value.slice(1));
+        if(returning.checked)params.set('retorn','1');
       }
       location.replace(url.href);
     }
@@ -198,6 +231,8 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
       get('.guardian-training').hidden=!active.boss;
       if(ed.phase)phase.value=String(ed.phase);
       original.hidden=!f.duel&&!f.guardianId;
+      returning.disabled=/^[0-3]_$/.test(ed.prefix);
+      returning.checked=returning.disabled||manualAct;
       elite.disabled=!!ed.prefix;
       if(elite.disabled)elite.checked=false;
       // The bat's palette exists in the gallery, but the campaign only

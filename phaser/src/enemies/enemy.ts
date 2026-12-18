@@ -95,7 +95,8 @@ export class Enemy implements Body{
     const startTime=this.time;
     variantTick(this,dt);
     dt=this.advanceEffects(dt);
-    this.time+=dt;this.cool=Math.max(0,this.cool-dt);this.flash=Math.max(0,this.flash-dt);
+    const rate=!f.practice||this.spec.boss?1:f.practice.fracture>0?1.08:1+.12*f.practice.trial;
+    this.time+=dt;this.cool=Math.max(0,this.cool-dt*rate);this.flash=Math.max(0,this.flash-dt);
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     this.age+=dt;
     // The native jump cooldown runs even while an attack occupies the AI.

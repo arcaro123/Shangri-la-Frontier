@@ -4,6 +4,7 @@ import {Player} from '../player/player';
 import {heavyTouch} from '../enemies/heavy';
 import {hangSpider,jumperTouch,splitSlime} from '../enemies/jumpers';
 import {Enemy} from '../enemies/enemy';
+import {combatProfile} from '../enemies/difficulty';
 import {Attack,contact,strikeBox,activeContact,attackDamage,attackCue} from '../combat/attack';
 import {Director} from '../bosses/director';
 import {OgreController} from '../bosses/ogre';
@@ -46,7 +47,7 @@ export class Arena{
     const cx=Math.max(spec.w/2,Math.min(this.f.width-spec.w/2,x));
     // Flyer.__init__ starts 40 px above the argument before resizing a 22 px body.
     const y=Math.max(0,bottom-(spec.flying?18:0)-spec.h);
-    const child=new Enemy({...spec,x:cx-spec.w/2,y,home:[cx,y+spec.h/2],
+    const child=new Enemy({...combatProfile(this.f,spec),x:cx-spec.w/2,y,home:[cx,y+spec.h/2],
       id:'summon-'+(++this.spawnIndex),ground:false},this.f.seed);
     child.summoner=this.director.e;
     this.pending.push(child);

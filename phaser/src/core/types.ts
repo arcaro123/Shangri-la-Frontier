@@ -33,6 +33,8 @@ export interface CombatRules{
   engravings:Record<string,string[]>;
 }
 export interface Fixture{
+  difficultyRules?:{tiers:number[];names:string[];trialHealth:number[];trialNames:string[];fractureNames:string[]};
+  practice?:{level:number|null;returning:boolean;trial:number;fracture:number};
   roster?:Record<string,ProfileGroup>;
   bosses?:Record<string,ActorSpec>;
   guardianId?:string;

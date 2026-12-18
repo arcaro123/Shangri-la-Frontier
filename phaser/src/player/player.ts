@@ -36,6 +36,7 @@ export class Player implements Body{
     this.airJump=mods?.doubleJump===false?0:1;
     this.hp=this.shownHp=p.hp===p.maxHp?this.maxHp:Math.min(p.hp,this.maxHp);
     this.flasks=this.maxFlasks=(fixture.classInfo.flasks??2)+(mods?.extraFlasks??0);
+    if((fixture.practice?.fracture??0)>=2)this.flasks=Math.max(1,this.maxFlasks-1);
     this.face=p.face;this.ground=p.ground??true;
     this.kit=[...fixture.kit];
     this.paths=mods?.engravings?.paths??[];

@@ -44,7 +44,11 @@ def check(url):
         book.locator("nav button").first.click()
         assert book.locator(".roster button").count() == 10
         book.locator('[data-id="Mage"]').click()
+        act = page.get_by_label("Acte II", exact=True)
+        page.get_by_label("Aspecte", exact=True).select_option(index=2)
+        assert act.is_checked() and act.is_disabled()
         page.get_by_label("Aspecte", exact=True).select_option(index=1)
+        assert not act.is_checked() and act.is_enabled()
         page.get_by_label("Moviment", exact=True).select_option("rare")
         ready()
         assert any(p.endswith("/rare_mage_attack.png") for p in requests)
@@ -57,12 +61,19 @@ def check(url):
         book.wait_for()
         page.get_by_label("Mida", exact=True).select_option("gran")
         page.get_by_label("Amb reforç", exact=True).check()
+        page.get_by_label("Força del bioma", exact=True).select_option("4")
+        page.get_by_label("Dificultat", exact=True).select_option("t2")
+        page.get_by_label("Acte II", exact=True).check()
         page.get_by_role("button", name="Lluita", exact=True).click()
         page.wait_for_url("**/*duel=Mage*")
         page.wait_for_function("window.vortexPreview?.tick>=30", timeout=60000)
         assert "parella=1" in page.url and "mida=gran" in page.url
+        assert all(s in page.url for s in ("bioma=4", "prova=2", "retorn=1")), page.url
         page.keyboard.press("n")
         book.wait_for()
+        assert page.get_by_label("Dificultat", exact=True).input_value() == "t2"
+        assert page.get_by_label("Força del bioma", exact=True).input_value() == "4"
+        assert page.get_by_label("Acte II", exact=True).is_checked()
         page.get_by_role("button", name="Sala original", exact=True).click()
         page.wait_for_url(url)
         page.wait_for_function("window.vortexPreview?.tick>=5", timeout=60000)
@@ -71,6 +82,10 @@ def check(url):
         book.locator("nav button").last.click()
         book.locator('[data-id="KingBoss"]').click()
         page.get_by_label("Fase inicial", exact=True).select_option("3")
+        page.get_by_label("Dificultat", exact=True).select_option("f5")
+        assert page.get_by_label("Pols extra", exact=True).is_disabled()
+        assert page.get_by_label("Pols extra", exact=True).is_checked()
+        page.get_by_label("Dificultat", exact=True).select_option("")
         page.get_by_label("Pols extra", exact=True).check()
         book.locator(".fight-boss").click()
         page.wait_for_url("**/*guardia=KingBoss*")

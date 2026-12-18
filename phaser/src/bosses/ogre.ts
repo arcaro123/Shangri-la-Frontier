@@ -22,7 +22,7 @@ export class OgreController{
   seed:number;
   constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
   get arena():[number,number]{return this.e.spec.arena??[0,this.f.width]}
-  phase(){const v=this.e.hp/this.e.maxHp;return v>.66?1:v>.33?2:3}
+  phase(){const {hp,maxHp}=this.e;return hp>maxHp*.66?1:hp>maxHp*.33?2:3}
   face(p:{cx:number}){this.e.face=p.cx>this.e.cx?1:-1}
   begin(kind:Pattern,p:{cx:number}){
     this.action=kind;this.history=[...this.history,kind].slice(-3);
@@ -89,7 +89,7 @@ export class OgreController{
     if(next.done){this.script=null;this.idle=Math.max(this.e.hp>this.e.maxHp*.5?.9:.55,.85);return}
     if(typeof next.value==='function')this.condition=next.value;else this.wait=next.value;
   }
-  // Existing CapitaBoss cross formation at rank 0; phase 2+ only.
+  // CapitaBoss cross formation. Fracture 5 also enables it in phase one.
   zonePositions(px:number,chain:number,cycle:number){
     const [left,right]=this.arena,lo=left+48,hi=right-48,span=hi-lo,w=34;
     if(span<200)return [];
@@ -126,6 +126,7 @@ export class OgreController{
   step(dt:number,p:Player,tiles:Tiles,worldDt=dt){
     const e=this.e;
     e.age+=dt;e.time+=dt;e.flash=Math.max(0,e.flash-dt);
+    e.cool=Math.max(0,e.cool-dt);
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
     this.tickSpecial(worldDt,p,tiles);
     this.tickScript(dt,p);
