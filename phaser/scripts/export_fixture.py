@@ -295,7 +295,7 @@ export_audio_traces(audit_dir)
 from world_export import export_worlds
 from world_art import export_landscapes
 from world_objects import export_objects
-export_worlds(g,out)
+export_worlds(g,out,audit_dir)
 export_landscapes(g,out)
 export_objects(g,out)
 pygame.quit()

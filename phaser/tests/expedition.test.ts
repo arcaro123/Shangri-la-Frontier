@@ -10,7 +10,7 @@ import {regionChoice,seeds,travelURL,type Landmark,type Region} from '../src/wor
 const base=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8')) as Fixture;
 const idle:Input={held:new Set(),pressed:new Set()};
 function boot(id:number,seed=31749,history=''){
-  const r:Region=JSON.parse(readFileSync('public/fixture/world/'+seed+'-'+id+'.json','utf8'));
+  const r:Region=JSON.parse(readFileSync('phaser-audit/world/'+seed+'-'+id+'.json','utf8'));
   const f=worldFixture(base,r,new URLSearchParams());
   return new Expedition(f,r,history);
 }
@@ -183,6 +183,7 @@ describe('Exploration with the original layouts and combat actors',()=>{
   it('holds an ambush through splits and revivals and releases it only once',()=>{
     const g=boot(0),o=g.r.objects.find(o=>o.kind==='ambush')!,a=g.arena;
     const before=a.enemies.length;
+    a.p.flasks=0;
     approach(g,o);
     expect(g.active).toBe(o);
     expect(a.enemies.length-before).toBe(o.wave!.length);
@@ -197,6 +198,14 @@ describe('Exploration with the original layouts and combat actors',()=>{
     const after=a.enemies.length;
     tick(g,10);
     expect(a.enemies.length).toBe(after);
+    expect(a.p.flasks).toBe(1);
+    const chest=g.r.objects.at(-1)!;
+    expect(chest).toMatchObject({kind:'chest',x:o.x,y:o.y,reward:o.reward});
+    place(g,chest.x,chest.y);
+    const cells=g.cells;
+    expect(g.use()).toBe(true);
+    g.use();
+    expect(g.cells).toBe(cells+o.reward!.n!);
   });
 
   for(let id=0;id<8;id++)it('solves biome '+id+' and opens its return passage',()=>{
@@ -263,6 +272,85 @@ describe('Exploration with the original layouts and combat actors',()=>{
     q.set('bench','1');
     expect(regionChoice(q)).toBeUndefined();
     expect(regionChoice(new URLSearchParams('mon=8'))).toBeUndefined();
-    expect(regionChoice(new URLSearchParams('mon=0&llavor=42'))).toEqual({id:0,seed:31749});
+    expect(regionChoice(new URLSearchParams('mon=0&llavor=42'))).toEqual({id:0,seed:42});
+  });
+});
+
+describe('Landmarks, galleries and biome interactions',()=>{
+  it('reveals each monolith once and breaks a vein with a real melee swing',()=>{
+    const g=boot(0);
+    const objects=g.features.objects;
+    for(const o of objects.filter(o=>o.kind==='monolith')){
+      place(g,o.x,o.y);
+      expect(g.use()).toBe(true);
+      g.use();
+    }
+    expect(g.features.reveals).toHaveLength(3);
+    expect(g.cells).toBe(30);
+    const vein=objects.find(o=>o.kind==='vein')!;
+    place(g,vein.x-42,vein.y);
+    g.arena.p.face=1;
+    for(let i=0;i<60;i++)g.step(1/60,{held:new Set(['attack']),pressed:new Set(i?[]:['attack'])});
+    expect(vein.hits).toBe(1);
+    expect(vein.done).toBe(true);
+    expect(g.cells).toBe(42);
+  });
+
+  it('rides the mine carts in both directions',()=>{
+    const g=boot(1),p=g.arena.p;
+    const [a,b]=g.features.objects.filter(o=>o.kind==='cart');
+    place(g,a.x,a.y);
+    for(const stop of [b,a]){
+      expect(g.use()).toBe(true);
+      expect([p.cx,p.y+p.h]).toEqual([stop.x,stop.y]);
+    }
+  });
+
+  for(const [seed,id,kind] of [[4,7,'tides'],[10,2,'glasshouse'],[17,1,'routes'],[40,5,'observatory']] as const){
+    it('can leave, inspect or restore '+kind+' only once per visit',()=>{
+      const g=boot(id,seed),o=g.features.objects.find(o=>o.ruin)!;
+      expect(o.kind).toBe(kind);
+      place(g,o.x,o.y);
+      const step=g.arena.ticks;
+      expect(g.use()).toBe(true);
+      expect(g.features.choice).toBe(o);
+      tick(g,10);
+      expect(g.arena.ticks).toBe(step);
+      g.features.resolve(2);
+      expect(o.done).toBe(false);
+      expect(g.use()).toBe(true);
+      expect(g.features.resolve(1)).toContain('prou cel·les');
+      expect(o.done).toBe(false);
+      g.cells=o.ruin!.cost;
+      const p=g.arena.p;
+      p.hp=p.maxHp*.5;
+      expect(g.features.resolve(1)).toBe('');
+      expect([g.cells,g.features.fragments,o.restored,o.done]).toEqual([0,1,true,true]);
+      if(kind==='glasshouse')expect(p.hp).toBeCloseTo(p.maxHp*.75);
+      else expect(g.features.reveals).toHaveLength(1);
+      g.retry();
+      place(g,o.x,o.y);
+      expect(g.use()).toBe(false);
+      const fresh=boot(id,seed);
+      place(fresh,o.x,o.y);
+      fresh.use();
+      expect(fresh.features.resolve(0)).toBe('');
+      expect(fresh.features.fragments).toBe(0);
+      expect(fresh.features.reveals[0].radius).toBe(8);
+    });
+  }
+
+  for(let id=0;id<8;id++)it('keeps the chosen discipline only for this visit to biome '+id,()=>{
+    const g=boot(id),altar=g.features.objects.find(o=>o.choices)!;
+    place(g,altar.x,altar.y);
+    expect(g.use()).toBe(true);
+    expect(g.features.choice).toBe(altar);
+    const choice=altar.choices![1].id;
+    expect(g.features.resolve(1)).toBe('');
+    expect(g.f.modifiers!.ranks?.[choice]).toBe(1);
+    if(choice==='ritme')expect(g.arena.skills.modifiers.ritme).toBe(1);
+    g.retry();
+    expect(g.f.modifiers!.ranks?.[choice]).toBe(1);
+    expect(boot(id).f.modifiers!.ranks?.[choice]??0).toBe(0);
   });
 });

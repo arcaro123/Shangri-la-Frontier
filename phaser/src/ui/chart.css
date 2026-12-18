@@ -28,7 +28,7 @@
 .vx-chart small{font:bold 10px system-ui;letter-spacing:2px;text-transform:uppercase;color:#b9c9d6}
 .vx-chart .survey{margin-left:auto;text-align:right;font-size:13px;font-weight:600;color:#f5d49b}
 .vx-chart progress{display:block;width:135px;height:7px;accent-color:var(--gold);margin-top:5px}
-.vx-chart button,.vx-chart select{
+.vx-chart button,.vx-chart select,.vx-chart input{
   border-radius:3px;
   border:1px solid #425261;
   padding:8px 12px;
@@ -38,6 +38,9 @@
   cursor:pointer;
 }
 .vx-chart select{padding:7px}
+.vx-chart input{width:128px;padding-inline:9px;font:600 14px/1.2 monospace;user-select:text;cursor:text;color:#ffe1a7}
+.vx-chart input:invalid{border-color:#f58d78}
+.vx-chart .randomize{margin-left:-5px;color:#f2d5a5}
 .vx-chart button:hover:enabled,.vx-chart select:hover{border-color:var(--gold);color:#fff4dc}
 .vx-chart button:disabled{opacity:.5;cursor:default}
 .vx-chart :focus-visible{outline:2px solid #ffdc8d;outline-offset:2px}

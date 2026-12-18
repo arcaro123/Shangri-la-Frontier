@@ -1,4 +1,4 @@
-import {TILE,type Point,type Region,type Landmark} from '../world/region';
+import {parseSeed,seeds,TILE,type Point,type Region,type Landmark} from '../world/region';
 import styles from './chart.css?inline';
 
 type Controls={
@@ -53,11 +53,15 @@ export class Chart{
     const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE),cell=ty*r.w+tx;
     if(cell===this.previous&&this.secrets===found.size)return;
     this.previous=cell;this.secrets=found.size;
+    this.revealArea(x,y,found,14);
+  }
+  revealArea(x:number,y:number,found:Set<number>,radius:number){
+    const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);
     const hidden=r.secrets.filter((_,i)=>!found.has(i));
-    for(let dy=-14;dy<=14;dy++){
+    for(let dy=-radius;dy<=radius;dy++){
       const row=ty+dy;
       if(row<0||row>=r.h)continue;
-      const span=Math.floor(Math.sqrt(4*(196-dy*dy)));
+      const span=Math.floor(Math.sqrt(4*(radius*radius-dy*dy)));
       for(let col=Math.max(0,tx-span);col<=Math.min(r.w-1,tx+span);col++){
         const key=row*r.w+col;
         if(this.fog[key]||hidden.some(({bounds:[a,b,w,h]})=>col>=a&&col<a+w&&row>=b&&row<b+h))continue;
@@ -77,6 +81,7 @@ export class Chart{
     r.objects.forEach((o,i)=>{
       if(o.kind!=='portal'&&(o.kind==='bench'||!cleared.has(i)))add(o.kind,o.x,o.y-16);
     });
+    for(const o of r.features??[])if(o.effect==='event'||o.kind==='cart')add(o.kind==='cart'?'lift':'lore',o.x,o.y-18);
     for(const l of r.lifts)for(const stop of l.stops)add(l.ladder?'ladder':'lift',l.x,stop-16);
     r.secrets.forEach(({mouth:[a,b]},i)=>{if(found.has(i))add('secret',(a+.5)*TILE,(b-.5)*TILE)});
     return all.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
@@ -141,15 +146,26 @@ export class Chart{
       <div class="legend"></div>
       <footer>
         <label>Bioma<select aria-label="Bioma"></select></label>
-        <label>Llavor<select aria-label="Llavor"></select></label>
+        <label>Llavor<input aria-label="Llavor" list="vx-seeds" inputmode="numeric" autocomplete="off" spellcheck="false" required></label>
+        <datalist id="vx-seeds"></datalist>
+        <button class="randomize" title="Tria una llavor aleatòria">A l’atzar</button>
         <button class="travel" title="Comença una exploració nova">Explora</button>
         <button class="arena">Sala de combat</button>
       </footer>`;
     const get=<T extends HTMLElement=HTMLElement>(s:string)=>dialog.querySelector<T>(s)!;
     get('h2').textContent=r.name;
-    const level=get<HTMLSelectElement>('[aria-label="Bioma"]'),seed=get<HTMLSelectElement>('[aria-label="Llavor"]');
+    const level=get<HTMLSelectElement>('[aria-label="Bioma"]'),seed=get<HTMLInputElement>('[aria-label="Llavor"]');
     biomes.forEach((name,i)=>level.add(new Option(name,String(i))));
-    for(const n of [31749,31750,31751])seed.add(new Option(String(n),String(n)));
+    const choices=get<HTMLDataListElement>('#vx-seeds');
+    for(const n of seeds)choices.append(new Option(String(n),String(n)));
+    seed.oninput=()=>seed.setCustomValidity('');
+    get('.randomize').onclick=()=>{
+      let value;
+      do value=String(1+Math.floor(Math.random()*1_000_000));while(value===seed.value);
+      seed.value=value;
+      seed.setCustomValidity('');
+      seed.focus();seed.select();
+    };
     level.value=String(r.id);seed.value=String(r.seed);
     const legend=get('.legend');
     for(const kind of new Set(marks.map(m=>m.kind))){
@@ -222,6 +238,10 @@ export class Chart{
       if(ev.key==='Escape'||ev.code==='KeyM'){
         ev.preventDefault();if(!ev.repeat)dialog.close();return;
       }
+      if(ev.target===seed){
+        if(ev.key==='Enter'){ev.preventDefault();get('.travel').click()}
+        return;
+      }
       if(ev.target instanceof HTMLSelectElement)return;
       const step=36/scale;
       switch(ev.key){
@@ -239,7 +259,14 @@ export class Chart{
     const observer=new ResizeObserver(draw);
     let finish=options.close;
     get('.leave').onclick=()=>dialog.close();
-    get('.travel').onclick=()=>{finish=()=>options.travel(Number(level.value),Number(seed.value));dialog.close()};
+    get('.travel').onclick=()=>{
+      const next=parseSeed(seed.value.trim());
+      if(next===undefined){
+        seed.setCustomValidity('Escriu un nombre enter entre 0 i 4294967295.');
+        seed.reportValidity();return;
+      }
+      finish=()=>options.travel(Number(level.value),next);dialog.close();
+    };
     get('.arena').onclick=()=>{finish=options.arena;dialog.close()};
     dialog.onclose=()=>{observer.disconnect();dialog.remove();finish()};
     document.body.append(dialog);dialog.showModal();observer.observe(canvas);draw();

@@ -8,10 +8,12 @@ import random
 from types import SimpleNamespace
 
 from deepcells import approved_enemy_roster, bestiary, encounters, exploration, levels, longquest, maze, terrain_detail
+from deepcells import exceptional_enemies, expedition_features, rare_landmarks, vortex_attunements, vortex_routes
 from deepcells.game import CLS, Game, MINI_TYPES
 from deepcells.settings import TILE
 from deepcells.weapons import SKILLS, WEAPONS
 from world_sites import sites
+from world_rules import export_rules
 
 
 SEEDS = (31749, 31750, 31751)
@@ -27,7 +29,7 @@ def _spawn(room, x, y, extra):
     if not Game.fit_enemy_spawn(SimpleNamespace(room=room), enemy, x, y):
         return None
     return dict(id=cls.__name__, x=enemy.cx, y=enemy.y + enemy.h, size=enemy.size,
-                elite=enemy.elite, level=enemy.lvl)
+                elite=enemy.elite, level=enemy.lvl, w=enemy.w, h=enemy.h)
 
 
 def _trap(room, x, y, extra, mounts):
@@ -89,7 +91,8 @@ def _region(seed, n):
             if actor:
                 wave.append(actor)
         objects.append(dict(kind="ambush", x=(arena["x0"] + arena["x1"]) // 2, y=arena["floor_px"],
-                            left=arena["x0"], right=arena["x1"], wave=wave))
+                            left=arena["x0"], right=arena["x1"], wave=wave, reward=arena["reward"],
+                            name=_chest(0, 0, arena["reward"])["name"]))
     title, symbols, rule, answer, clue, story, *_ = exploration.MYSTERIES[n]
     for obj in exploration.placements(room):
         key = obj["kind"]
@@ -117,28 +120,64 @@ def _region(seed, n):
                 objects=objects, enemies=enemies, decor=decor, torches=room.torches,
                 mystery=dict(title=title, symbols=symbols, rule=rule, answer=answer, clue=clue, story=story))
     data["sites"] = sites(room, n, seed, objects)
+    if room.vortex_gallery:
+        gallery = room.vortex_gallery
+        data["gallery"] = dict(lo=gallery["lo"], hi=gallery["hi"], floor=gallery["floor"],
+                               landings=[(col, land[-1]) for col, land in gallery["landings"]])
+        if room.vortex_annex:
+            cols = room.vortex_annex["cols"]
+            data["gallery"]["annex"] = (min(cols) + max(cols) + 1) * TILE // 2
     if room.mystery_vault:
         data["mystery"]["spawn"] = room.mystery_vault["spawn"]
     for left, right, _, _, theme in room.theme_boxes:
         if theme == "exterior":
             # theme_at uses a half-open interval of tile columns.
             data["exterior"] = (left, right)
+    # Fresh expeditions have no prior NPC choices or saved placement history.
+    g = SimpleNamespace(room=room, seed=seed, level_no=n, in_hub=False, in_sanct=False,
+                        meta={}, expedition_state={vortex_routes.LAYOUT_KEY: True}, enemies=[],
+                        benches=[(o["x"], o["y"]) for o in objects if o["kind"] == "bench"])
+    expedition_features.prepare(g)
+    exceptional_enemies.prepare(g)
+    key = g.expedition_state["n3_layout"][str(n)]
+    if key is not None:
+        for actor in enemies:
+            if actor["key"] == key:
+                actor["variant"] = exceptional_enemies.SPAWN_KIND[room.spawns[key][3]["cls"]]
+    data["features"], data["storySpots"] = [], []
+    for o in g.expedition_objects:
+        if o["effect"] != "event" or o["kind"] in rare_landmarks.SITES or o["kind"] == vortex_attunements.KIND:
+            data["features"].append(o)
+        else:
+            data["storySpots"].append([o["x"], o["y"]])
     return data
 
 
-def export_worlds(g, out):
-    """Keep content per biome and seed so that the browser can load one map."""
+def export_worlds(g, out, audit_dir):
+    """Only rules ship. Full maps stay in the local differential test corpus."""
     assert TILE == 32
     folder = out / "world"
     folder.mkdir(exist_ok=True, parents=True)
     state = random.getstate()
     try:
-        for seed in SEEDS:
+        rules = export_rules()
+        (folder / "rules.json").write_text(json.dumps(rules, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        references = audit_dir / "world"
+        references.mkdir(exist_ok=True, parents=True)
+        seeds = (*SEEDS, 0, 42, 1000000, 4294967295, 4, 10, 17, 40)
+        for seed in seeds:
             for n in range(len(levels.LEVELS)):
                 random.seed(seed)
                 data = _region(seed, n)
-                path = folder / f"{seed}-{n}.json"
+                if "gallery" in data:
+                    data["gallery"]["name"] = rules["charts"][n]["gallery"]
+                for feature in data["features"]:
+                    if feature["kind"] in rare_landmarks.SITES:
+                        feature["ruin"] = next(s for s in rules["ruins"] if s["kind"] == feature["kind"])
+                    if feature["kind"] == vortex_attunements.KIND:
+                        feature["choices"] = rules["disciplines"][n]
+                path = references / f"{seed}-{n}.json"
                 path.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     finally:
         random.setstate(state)
-    print("Native world layouts", len(SEEDS) * len(levels.LEVELS))
+    print("Native world layouts", len(seeds) * len(levels.LEVELS))

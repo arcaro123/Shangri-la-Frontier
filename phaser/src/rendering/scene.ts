@@ -3,6 +3,7 @@ import {Fixture,Action,Input} from '../core/types';
 import {Arena} from '../world/arena';
 import {Expedition} from '../world/expedition';
 import {travelURL,type Region} from '../world/region';
+import {discovery} from '../ui/discovery';
 import {FieldView} from './field-view';
 import {loadLandscape} from './landscape';
 import {loadLandmarks} from './landmarks';
@@ -418,6 +419,10 @@ export class CombatScene extends Phaser.Scene{
     this.audio.update(Math.min(.25,this.frameDt/1000),this.run?.fighting??(ogre?!ogre.e.dead:this.arena.enemies.some(e=>!e.dead)),
       this.arena.cues.splice(0),this.run?.active?.id==='KingBoss');
     this.hud.update(this.arena,left,top);
+    if(this.run?.features.choice&&!this.choosing){
+      this.choosing=true;this.held.clear();this.edges.clear();
+      discovery(this,this.run,()=>{this.last=performance.now();this.choosing=false});
+    }
     if(this.run?.departure&&this.field&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();
       this.field.exit(()=>{this.last=performance.now();this.choosing=false});

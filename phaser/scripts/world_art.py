@@ -9,6 +9,7 @@ from itertools import product
 import pygame
 
 from deepcells import biome_depth as depth, maze, sprites as art, terrain_detail as terrain
+from deepcells import expedition_features, rare_landmarks, vortex_galleries
 from deepcells.themes import DECOR, THEMES
 
 
@@ -54,6 +55,18 @@ def _props(theme):
         names.update(row[0] for row in DECOR['tron'])
     for name in sorted(names):
         yield 'prop-' + name, terrain.prop(theme, name)
+    if theme in maze.THEMES:
+        index = maze.THEMES.index(theme)
+        for kind, _, prop, _, _ in expedition_features.BIOMES[index]:
+            yield 'feature-' + kind, terrain.prop(theme, prop)
+        for kind, (_, biomes, *_) in rare_landmarks.SITES.items():
+            if index in biomes:
+                for restored in (0, 1):
+                    yield f'feature-{kind}-{restored}', rare_landmarks.architecture(kind, restored)
+        yield 'gallery', vortex_galleries.centerpiece(theme)
+        for i in (0, 1):
+            yield f'gallery-arch-{i}', vortex_galleries.architecture(theme, 192, i)
+            yield f'gallery-relic-{i}', vortex_galleries.gallery_relic(theme, i)
     for i, flame in enumerate(art.strip('torch.png', 20)):
         yield 'flame-' + str(i), flame
     if theme != 'exterior':
@@ -81,7 +94,7 @@ def _atlas(game, theme, folder):
     images = [*_props(theme), *_tiles(game, theme)]
     images.sort(key=lambda pair: -pair[1].get_height())
     frames = {}
-    canvas = pygame.Surface((1024, 1536), pygame.SRCALPHA)
+    canvas = pygame.Surface((1024, 2048), pygame.SRCALPHA)
     x = y = row = 0
     for name, image in images:
         w, h = image.get_size()

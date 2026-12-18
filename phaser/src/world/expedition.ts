@@ -7,12 +7,18 @@ import {Arena} from './arena';
 import {TILE,type Landmark,type Region,type Point,type Spawn} from './region';
 import {Transit} from './transit';
 import {Pitfalls} from './pitfalls';
+import {Features} from './features';
 import {Sites} from './sites';
 
 function profile(f:Fixture,s:Spawn,key:string):ActorSpec{
   const sheet=f.roster![s.id];
   const base=(s.elite?sheet.elites:sheet.sizes)[s.size];
   const spec=combatProfile(f,base,s.level);
+  if(s.w&&s.h){spec.w=s.w;spec.h=s.h;spec.artHeight=s.h}
+  if(s.variant){
+    spec.variant=s.variant;
+    spec.name=f.variants?.rare[s.variant]??spec.name;
+  }
   const x=s.x-spec.w/2,y=s.y-spec.h;
   return {...spec,id:key,x,y,home:[s.x,y+spec.h/2]};
 }
@@ -34,6 +40,9 @@ export function worldFixture(base:Fixture,r:Region,q:URLSearchParams):Fixture{
   const [x,y]=r.start,player={...base.player,x:x-base.player.w/2,y:y-base.player.h,
     face:r.points[r.main[1]][0]<x/TILE-1?-1:1};
   const actors=r.enemies.map((s,i)=>profile(f,s,'field-'+i));
+  for(const actor of actors)if(actor.variant){
+    for(const [role,count] of Object.entries(f.clips[actor.sheet]))art['motion/rare_'+actor.sheet+'_'+role]=count;
+  }
   return {...f,player,actors,grid:r.grid,seed:r.seed,art,exploring:true,torches:[],ambient:null};
 }
 
@@ -54,6 +63,7 @@ export class Expedition{
   readonly transit:Transit;
   readonly pitfalls:Pitfalls;
   readonly sites:Sites;
+  readonly features:Features;
   readonly cleared=new Set<number>();
   readonly visited:number[];
   private checkpoint:Point;
@@ -73,6 +83,7 @@ export class Expedition{
     this.transit=new Transit(r);
     this.pitfalls=new Pitfalls(r);
     this.sites=new Sites(r,f.fracture??0);
+    this.features=new Features(this);
     this.checkpoint=r.start;
     this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
   }
@@ -84,7 +95,7 @@ export class Expedition{
     return !!this.active||a.enemies.some(e=>!e.dead&&Math.abs(e.cx-a.p.cx)<320&&Math.abs(e.cy-a.p.cy)<180);
   }
   say(message:string,time=3){this.notice=message;this.noticeTime=time}
-  private setPosition([x,y]:Point){
+  setPosition([x,y]:Point){
     const p=this.arena.p;
     p.prevX=p.x=x-p.w/2;p.prevY=p.y=y-p.h;
     p.vx=p.vy=0;p.ground=true;p.safePosition=[p.x,p.y];
@@ -97,6 +108,7 @@ export class Expedition{
     this.f.actors=this.initial;
     this.f.kit=[...old.p.kit];
     this.arena=new Arena(this.f);
+    this.features.bind();
     const p=this.arena.p;
     p.hp=p.shownHp=p.maxHp+=this.hearts*20;
     this.vault=undefined;
@@ -120,6 +132,7 @@ export class Expedition{
       return;
     }
     const spec=combatProfile(this.f,this.f.bosses![o.id!]);
+    if(this.features.seal){spec.hp*=.88;spec.maxHp*=.88}
     const feet=o.y+spec.y+spec.h-288;
     const x=clamp(o.x,o.left!+spec.w/2,o.right!-spec.w/2);
     const e=new Enemy({...spec,x:x-spec.w/2,y:feet-spec.h,arena:[o.left!,o.right!],
@@ -142,7 +155,11 @@ export class Expedition{
     const boss=(a.director??a.guardian)?.e;
     if(o.kind==='boss'?boss?.dead:!a.enemies.some(e=>!e.dead&&e.spec.id.startsWith(this.wave))){
       this.cleared.add(this.encounter);this.encounter=-1;this.transit.lock();
-      this.say(o.kind==='boss'?(this.unlocked?'Guardià derrotat · Portal obert':'Guardià derrotat'):'Emboscada superada');
+      if(o.kind==='ambush'&&o.reward){
+        this.r.objects.push({kind:'chest',x:o.x,y:o.y,name:o.name,id:o.reward.id??o.reward.kind,reward:o.reward});
+        p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
+        this.say('Emboscada superada · Obre el cofre de recompensa');
+      }else this.say(this.unlocked?'Guardià derrotat · Portal obert':'Guardià derrotat');
     }else{
       p.x=clamp(p.x,o.left!,o.right!-p.w);
       if(p.y+p.h>o.y+3)this.setPosition([p.cx,o.y]);
@@ -169,13 +186,16 @@ export class Expedition{
   get prompt(){
     const p=this.arena.p;
     if(p.hp<=0||this.transit.riding||this.active)return '';
+    const o=this.r.objects[this.nearest()];
     const l=this.transit.near(p);
-    if(l){
+    if(l&&o?.kind!=='chest'){
       if(Math.abs(l.y-p.y-p.h)>=12)return 'G   Crida l’ascensor';
       return [this.transit.near(p,-1)?'X   Puja':'',this.transit.near(p,1)?'Z   Baixa':''].filter(Boolean).join('     ');
     }
-    const o=this.r.objects[this.nearest()];
-    if(!o)return '';
+    if(!o){
+      const feature=this.features.near();
+      return feature?'G   '+feature.name:'';
+    }
     if(o.kind==='bench')return 'G   Descansa a la foguera';
     if(o.kind==='portal')return this.unlocked?'G   Travessa el portal':'Portal tancat · Derrota els guardians';
     if(o.kind==='chest')return this.guarded(o)?'Cofre tancat · Derrota el guardià de la cambra':'G   Obre el cofre · '+o.name;
@@ -206,11 +226,11 @@ export class Expedition{
   }
   use(dir=0){
     const a=this.arena,p=a.p;
-    if(p.hp<=0||this.active||this.transit.riding||this.departure)return false;
-    if(this.transit.use(p,dir)){if(!this.transit.riding)this.say('L’ascensor és de camí',2);return true}
-    if(dir)return false;
+    if(p.hp<=0||this.active||this.transit.riding||this.departure||this.features.choice)return false;
     const i=this.nearest(),o=this.r.objects[i];
-    if(!o)return false;
+    if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){if(!this.transit.riding)this.say('L’ascensor és de camí',2);return true}
+    if(dir)return false;
+    if(!o)return this.features.use();
     if(o.kind==='bench'){
       this.checkpoint=[o.x,o.y];p.hp=p.maxHp;
       p.flasks=Math.max(1,p.maxFlasks-((this.f.fracture??0)>=2?1:0));this.say('Foguera activada · Vida i flascons recuperats');
@@ -245,6 +265,7 @@ export class Expedition{
     return true;
   }
   step(dt:number,input:Input){
+    if(this.features.choice)return;
     this.noticeTime=Math.max(0,this.noticeTime-dt);
     const a=this.arena,p=a.p,found=this.transit.found.size;
     const site=this.sites.step(a,dt,!!this.active||this.transit.riding);
@@ -257,7 +278,7 @@ export class Expedition{
     }else a.step(dt,input);
     this.transit.step(p,dt);
     if(this.transit.found.size>found)this.say('Passadís secret descobert');
-    if(!this.transit.riding)this.pitfalls.step(a,dt);
+    if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
   }
 }

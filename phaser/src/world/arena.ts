@@ -19,6 +19,7 @@ export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:
 export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[]};
 export class Arena{
   director?:Director;
+  hitFeature?:(box:Box,attack:Attack)=>void;
   private spawnIndex=0;
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
   readonly labels:CombatLabel[]=[];
@@ -109,6 +110,7 @@ export class Arena{
     if(w.kind==='melee'){
       if(!activeContact(a,prev))return;
       const box=strikeBox(p,a);
+      this.hitFeature?.(box,a);
       let landed=0;
       for(const e of this.enemies){
         if(e.dead||!this.tiles.clear(p.cx,p.cy,e.cx,e.cy)||!contact(a,box,e.spec.id,e.hurtbox()))continue;

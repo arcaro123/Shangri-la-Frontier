@@ -76,6 +76,15 @@ function alcoves(r:Region){
 
 function scenery(scene:Phaser.Scene,r:Region){
   const parts=alcoves(r);
+  if(r.gallery){
+    const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
+    const center=Math.floor((lo+hi)/2)*TILE+16;
+    for(let i=lo+5,j=0;i<hi-4;i+=4,j++){
+      parts.push({x:i*TILE+16-64,y:y-192,depth:-6.9,theme,frame:'gallery-arch-'+j%2});
+    }
+    for(const x of annex?[center,annex]:[center])parts.push({x:x-152,y:y-176,depth:-6.8,theme,frame:'gallery'});
+    for(const i of [0,1])parts.push({x:center-112+i*224-24,y:y-64,depth:-6.7,theme,frame:'gallery-relic-'+i});
+  }
   for(let y=0;y<r.h;y++){
     let x=-1;
     while((x=r.grid[y].indexOf('=',x+1))!==-1){
@@ -155,7 +164,7 @@ export class Landscape{
     }
     for(const p of this.parts){
       const {x,y}=p;
-      if(x<tx*TILE-180||x>tx*TILE+WIDTH+180||y<ty*TILE-180||y>ty*TILE+HEIGHT+180)continue;
+      if(x<tx*TILE-310||x>tx*TILE+WIDTH+180||y<ty*TILE-200||y>ty*TILE+HEIGHT+180)continue;
       const image=this.paint(p.theme,p.frame,x,y,p.depth);
       if(!p.glow&&!['prop-chain','prop-banner'].includes(p.frame))continue;
       let glow:Image|undefined;

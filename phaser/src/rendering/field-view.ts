@@ -4,6 +4,7 @@ import type {Expedition} from '../world/expedition';
 import {TILE,travelURL} from '../world/region';
 import {Chart} from '../ui/chart';
 import {Landscape} from './landscape';
+import {FeatureView} from './feature-view';
 import {Landmarks} from './landmarks';
 
 type Text=Phaser.GameObjects.Text;
@@ -11,6 +12,7 @@ export class FieldView{
   readonly map:Chart;
   private land:Landscape;
   private marks:Landmarks;
+  private featureView:FeatureView;
   private overlay:Phaser.GameObjects.Graphics;
   private prompt:Text;
   private notice:Text;
@@ -23,6 +25,7 @@ export class FieldView{
     const r=run.r;
     this.land=new Landscape(scene,r);
     this.marks=new Landmarks(scene,r);
+    this.featureView=new FeatureView(scene,run);
     this.map=new Chart(r);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66);
@@ -61,10 +64,13 @@ export class FieldView{
         g.lineStyle(2,0xf18b68,.7).lineBetween(x,o.y-280,x,o.y);
       }
     }
+    const hint=this.featureView.draw(g,left,top,t);
+    for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
+    run.features.reveals.length=0;
     this.map.reveal(p.cx,p.cy,transit.found);
     this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' cel·les');
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
-    this.label(this.prompt,320,278,run.prompt);
+    this.label(this.prompt,320,278,run.prompt||(p.hp>0&&!run.active?hint:''));
   }
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;

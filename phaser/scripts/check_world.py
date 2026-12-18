@@ -27,7 +27,7 @@ def check(url):
         page.keyboard.press("v")
         page.wait_for_url("**/*mon=0*")
         ready()
-        assert "31749-0.json" in requests and "landmarks.png" in requests
+        assert "rules.json" in requests and "landmarks.png" in requests
         assert "land-tron.png" not in requests and "land-exterior.png" not in requests
         page.keyboard.down("d")
         page.wait_for_function("vortexPreview.tick>=60")
@@ -46,12 +46,20 @@ def check(url):
         page.keyboard.press("m")
         chart.wait_for()
         page.get_by_label("Bioma", exact=True).select_option("5")
-        page.get_by_label("Llavor", exact=True).select_option("31750")
+        seed = page.get_by_label("Llavor", exact=True)
+        seed.fill("4294967296")
+        page.get_by_role("button", name="Explora", exact=True).click()
+        assert chart.is_visible() and seed.evaluate("s=>!s.validity.valid")
+        page.get_by_role("button", name="A l’atzar", exact=True).click()
+        assert 1 <= int(seed.input_value()) <= 1000000
+        seed.fill("42")
+        assert seed.input_value() == "42"
         page.get_by_role("button", name="Explora", exact=True).click()
         page.wait_for_url("**/*mon=5*")
         ready()
-        assert "llavor=31750" in page.url
-        assert {"31750-5.json", "land-tron.png", "land-exterior.png"} <= set(requests), requests
+        assert "llavor=42" in page.url
+        assert "42-5.json" not in requests
+        assert {"land-tron.png", "land-exterior.png"} <= set(requests), requests
         page.keyboard.press("m")
         chart.wait_for()
         page.get_by_role("button", name="Sala de combat", exact=True).click()

@@ -7,7 +7,7 @@ type Seal={left:number;right:number;floor:number};
 
 // lift_polish.merge joins touching shafts. Copy the stops so revisiting a
 // region always starts with the original cabin positions and hidden rooms.
-function cabins(lifts:Lift[]){
+export function cabins(lifts:Lift[]){
   const result:Cabin[]=[];
   for(const lift of [...lifts].sort((a,b)=>a.x-b.x||a.high-b.high||a.low-b.low)){
     const prev=result.at(-1);

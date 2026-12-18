@@ -7,7 +7,7 @@ const base=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8')) as Fixtu
 const seeds=[31749,31750,31751];
 const tile=(value:number)=>Math.floor(value/TILE);
 const load=(seed:number,id:number):Region=>
-  JSON.parse(readFileSync('public/fixture/world/'+seed+'-'+id+'.json','utf8'));
+  JSON.parse(readFileSync('phaser-audit/world/'+seed+'-'+id+'.json','utf8'));
 
 // Static connectivity for a 24×44 player. Ignore monsters and timing here.
 // A one-tile step needs headroom on both sides. A one-way gallery needs a

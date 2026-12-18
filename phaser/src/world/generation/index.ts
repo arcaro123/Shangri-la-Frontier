@@ -1,0 +1,101 @@
+import {finishFeatures,placeFeatures} from './features';
+import type {Landmark,Point,Region,Spawn} from '../region';
+import type {Site} from '../sites';
+import {anchor,galleries,vault} from './galleries';
+import {layout} from './layout';
+import {populate} from './populate';
+import {Room,important,px,range,tile,type Rules} from './room';
+import {WorldRandom} from './random';
+
+const {abs,min}=Math;
+function mount(r:Room,o:Landmark,used:Set<string>){
+  const tx=tile(o.x),ty=tile(o.y)-1;
+  for(let distance=2;distance<30;distance++)for(const side of [-1,1]){
+    const wall=tx+side*distance,face=wall-side;
+    if(wall<1||wall>=r.w-1)continue;
+    if(![ty-1,ty].every(y=>r.tile(wall,y)==='#'&&r.tile(face,y)==='.'&&!r.doors.has(y*r.w+wall)))continue;
+    if(!range(distance,min(tx,face)).every(x=>r.tile(x,ty)==='.'))continue;
+    const x=(wall+Number(side<0))*32,key=[x,o.y,-side].join('/');
+    if(used.has(key))continue;
+    if(r.marks.some(m=>important(m)&&abs(m.x-x)<96&&abs(m.y-o.y)<96&&(m.x!==o.x||m.y!==o.y)))continue;
+    if(abs(r.start[0]-x)<160&&abs(r.start[1]-o.y)<96||abs(r.portal[0]-x)<128&&abs(r.portal[1]-o.y)<96)continue;
+    used.add(key);
+    return {...o,x,dir:-side,phase:0};
+  }
+  return {...o,id:'fire'};
+}
+
+function flora(r:Room){
+  const occupied=new Set<number>();
+  for(const [,x,y,where] of r.decor)if(where==='floor')occupied.add(tile(x)+tile(y)*r.w);
+  const protect=r.marks.filter(m=>m.kind!=='enemy').map(o=>[tile(o.x),tile(o.y)]);
+  for(let y=2;y<r.h-1;y++)for(let x=2;x<r.w-2;x++){
+    if(r.tile(x,y)!=='#'||r.tile(x,y-1)!=='.'||occupied.has(y*r.w+x))continue;
+    const theme=r.theme(x),table=r.rules.flora[theme];
+    const hash=(Math.imul(x,73856093)^Math.imul(y,19349663))>>>0;
+    if(hash%100>=(['coves','panta','exterior'].includes(theme)?38:14))continue;
+    if(r.secrets.some(({bounds:[a,b,w,h]})=>x>=a&&x<a+w&&y-1>=b&&y-1<b+h))continue;
+    if(protect.some(([a,b])=>abs(a-x)<=2&&abs(b-y)<=1))continue;
+    const space=r.tile(x,y-2)==='.',name=table[hash%17===0&&space?3:hash%3];
+    if(!name)continue;
+    const [w,h]=r.rules.floraSizes[theme][name];
+    if(w<=32&&(h<=32||space))r.decor.push([name,px(x),y*32,'floor',theme]);
+  }
+}
+
+function sites(r:Room,objects:Landmark[]){
+  const rng=new WorldRandom(r.seed*104729+r.id*8191);
+  const candidates:Point[]=[],states:Site[]=[];
+  const traps=objects.filter(o=>o.kind==='trap');
+  for(let ty=3;ty<r.h-1;ty++)for(let tx=3;tx<r.w-3;tx+=3){
+    if(r.tile(tx,ty)!=='#'||r.tile(tx,ty-1)!=='.'||!r.flat(tx,ty,2)||r.theme(tx)==='exterior')continue;
+    const x=px(tx),y=ty*32;
+    if(r.marks.some(m=>abs(m.x-x)<175&&abs(m.y-y)<145))continue;
+    if(r.lifts.some(l=>abs(l.x-x)<170&&l.high-96<=y&&y<=l.low+96))continue;
+    if(traps.some(t=>abs(t.x-x)<150&&abs(t.y-y)<120))continue;
+    if(abs(r.portal[0]-x)<170&&abs(r.portal[1]-y)<150)continue;
+    if(r.arenas.some(a=>a.kind==='boss'&&a.left!-100<=x&&x<=a.right!+100&&abs(y-a.y)<420))continue;
+    candidates.push([tx,ty]);
+  }
+  for(const [tx,ty] of rng.shuffle(candidates)){
+    const x=px(tx),y=ty*32;
+    if(states.some(s=>abs(x-s.x)<330&&abs(y-s.y)<220))continue;
+    states.push({...r.chart.site,key:[r.seed,r.id,tx,ty].join(':'),theme:r.chart.theme,x,y,delay:1.5+rng.random()*2});
+    if(states.length===3)break;
+  }
+  return states;
+}
+
+export const maxSeed=0xffffffff;
+export function generateRegion(rules:Rules,id:number,seed:number):Region{
+  if(!Number.isInteger(id)||!rules.charts[id]||!Number.isInteger(seed)||seed<0||seed>maxSeed)
+    throw Error('Bioma o llavor fora de rang');
+  const r=new Room(rules,id,seed);
+  const nodes=layout(r);
+  populate(r,nodes);
+  anchor(r);
+  vault(r);
+  const plan=placeFeatures(r);
+  galleries(r);
+  for(const prop of r.decor)prop[4]=r.theme(tile(prop[1]));
+  flora(r);
+
+  const objects:Landmark[]=[],enemies:Spawn[]=[],used=new Set<string>();
+  r.marks.forEach((m,key)=>{
+    if(m.kind==='enemy'){
+      const actor=r.fit(m.monster,m.x,m.y);
+      if(actor)enemies.push({...actor,key});
+    }else objects.push(m.kind==='trap'&&m.id==='dart'?mount(r,m,used):m);
+  });
+  for(const {kind,left,right,y,wave,reward,name} of r.arenas){
+    if(kind==='ambush')objects.push({kind,x:(left!+right!)/2,y,left,right,wave,reward,name});
+  }
+  objects.push(...r.lore,{kind:'portal',x:r.portal[0],y:r.portal[1]});
+  finishFeatures(r,plan,enemies);
+  const {w,h,chart,start,portal,lifts,secrets,points,edges,main,decor,torches,mystery}=r;
+  const result:Region={id,seed,w,h,name:chart.name,theme:chart.theme,next:chart.next.slice(),grid:r.rows.map(row=>row.join('')),
+    start,portal,lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,storySpots:plan.storySpots,sites:sites(r,objects)};
+  if(r.exterior)result.exterior=r.exterior;
+  if(r.gallery)result.gallery=r.gallery;
+  return result;
+}

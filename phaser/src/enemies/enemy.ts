@@ -22,6 +22,7 @@ export class Enemy implements Body{
   lastWeapon:string|null=null;
   poisonWeapon:string|null=null;
   private lastSeenX:number|null=null;
+  alertAt(x:number){this.alert=4;this.lastSeenX=x}
   // Display-only clocks: never used for collision, input or AI decisions.
   walkPhase:number|null=null;flightPhase:number|null=null;moved:number|null=null;
   shotAt=-Infinity;shotFace=1;hurtUntil=0;

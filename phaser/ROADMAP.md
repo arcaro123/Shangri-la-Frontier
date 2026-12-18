@@ -10,7 +10,7 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F3 Combat | Implementada i provada a la sala | Migrar tots els sistemes d'armes, classes, habilitats i modificadors originals amb proves diferencials. |
 | F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
 | F5 Enemics i guardians | Implementada i provada a la sala | 10 espècies, 8 guardians, IA, patrons, variants i dificultat del combat. |
-| F6 Generació del món | En curs, amb 24 mapes jugables | Generació per llavor, biomes, sales, secrets i exploració. |
+| F6 Generació del món | Implementada i provada als vuit biomes | Generació per llavor, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
 | F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
 | F9 Rendiment | Pendent | Campanya completa, càrrega, memòria i objectiu 60 FPS. |
@@ -19,7 +19,11 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 
 ## Exploració F6
 
-La [primera versió jugable](README.md#exploració-f6) parteix de 24 mapes preparats amb el generador Python de la versió de referència. L’exportador crida `levels.build_level` amb la variació 1 per a tres llavors de cadascun dels vuit biomes. El navegador carrega el mapa escollit, les capes de paisatge i els recursos necessaris. Les partides de pràctica i la comparació de F2 es poden executar sense descarregar els mapes.
+La [primera versió jugable](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50355437576) va superar 698 proves amb 24 mapes preparats. Ara el navegador [genera el món en TypeScript](README.md#exploració-f6) amb les regles de la versió original i la llavor que escull el jugador. Els mapes de Python es queden a `phaser-audit/world` per a les proves. La sala de pràctica i la comparació de F2 funcionen sense descarregar les regles ni l’art del món.
+
+La prova diferencial compara els mapes sencers amb `levels.build_level` per a una primera visita. Són 88 casos, onze llavors per cadascun dels vuit biomes. Inclouen el terreny, les connexions, les galeries, les cambres vigilades, les variants excepcionals dels enemics, les reserves, les trampes, els objectes, les recompenses i la decoració. Les llavors 4, 10, 17 i 40 permeten provar els quatre llocs excepcionals.
+
+La taula resumeix els 24 mapes de recorregut de les llavors 31749, 31750 i 31751.
 
 | Comprovació | Abast |
 |---|---|
@@ -29,7 +33,9 @@ La [primera versió jugable](README.md#exploració-f6) parteix de 24 mapes prepa
 | Exploració | 293 cofres, 48 fogueres, 24 passadissos secrets i vuit enigmes. Els cicles de les reserves es proven amb les fractures 0 i 4 |
 | Navegador | Entrada des de la sala, pausa i represa del mapa, zoom, canvi de bioma i llavor, càrrega de l’exterior i retorn a la sala |
 
-Les proves d’integració situen el jugador als punts d’interès i controlen la vida dels guardians per comprovar les transicions i l’obertura del portal. Encara cal verificar recorreguts complets en condicions de joc, migrar la generació per a llavors arbitràries al navegador i completar les trobades excepcionals de l’exploració. La progressió entre visites i la persistència corresponen a F7 i F10.
+La prova `traversal.test.ts` juga els 24 recorreguts des del punt de partida fins al portal. Utilitza la classe Tanc, equipament llegendari i els controls de moviment, combat i interacció. Les visites són independents. La prova comprova que es pot passar pels ascensors, derrotar els guardians i sortir amb vida. L’equilibri de la dificultat amb l’equip inicial queda fora d’aquesta prova.
+
+Les proves d’interacció situen el jugador als punts d’interès per aïllar els efectes dels monòlits, les vagonetes, les recompenses d’emboscada, els altars i la restauració dels llocs excepcionals. La generació reserva espai per als personatges de la història. La progressió entre visites i els desaments corresponen a F7 i F10.
 
 ## Enemics F5
 

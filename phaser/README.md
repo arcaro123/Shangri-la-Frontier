@@ -18,7 +18,9 @@ Obre la versió de prova en un ordinador amb teclat, ratolí i WebGL. Prem **V**
 
 El mapa es descobreix a mesura que avances. Cerca els passadissos secrets i llegeix la pista per resoldre el segell de cada bioma. Quan la zona de color canviï i aparegui un rombe, acosta-t’hi per recollir la reserva. Derrota tots els guardians del bioma per obrir el portal. El portal conserva la ruta, la llavor, la classe, les armes i les habilitats.
 
-Al mapa pots triar entre vuit biomes i les llavors 31749, 31750 i 31751. **Explora** inicia una visita nova i **Sala de combat** torna a la pràctica. Prem **M** o **Esc** per reprendre la visita actual. Aplicar una configuració d’equipament nova reinicia el mapa. Començar un duel des del bestiari surt de l’exploració.
+Al mapa pots triar entre vuit biomes. Escriu una llavor entre **0 i 4294967295** o prem **A l’atzar**. Amb **Explora** el navegador genera el mapa i inicia una visita nova. Per repetir el traçat, conserva l’enllaç o apunta’t el bioma i la llavor. Prem **M** o **Esc** per reprendre la visita actual. **Sala de combat** torna a la pràctica. Aplicar una configuració d’equipament nova reinicia el mapa. Començar un duel des del bestiari surt de l’exploració.
+
+Segueix els senyals de fletxa amunt per pujar a les galeries. Prem **G** davant de l’altar de ressonància per escollir una disciplina. Als llocs excepcionals pots examinar el testimoni o gastar cel·les per restaurar-lo. **Esc** et permet marxar sense decidir. Prova `?mon=2&llavor=10` per buscar l’Hivernacle de la llum al Pantà Fosc.
 
 La foguera, els cors, les cel·les i els descobriments duren la visita al mapa. Les recompenses dels cofres i les reserves s’apliquen directament. Tornar a carregar la pàgina reinicia la visita. Aquesta versió no accedeix als desaments de la campanya.
 
