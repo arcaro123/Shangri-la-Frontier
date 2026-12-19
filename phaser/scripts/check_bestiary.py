@@ -16,7 +16,7 @@ def check(url):
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
         page.on("request", lambda r: requests.append(r.url) if "/motion" in r.url else None)
-        page.goto(url)
+        page.goto(url + "?sala=1")
         page.wait_for_function("window.vortexPreview?.ready", timeout=60000)
         assert not requests, requests
         page.keyboard.press("n")
@@ -75,7 +75,7 @@ def check(url):
         assert page.get_by_label("Força del bioma", exact=True).input_value() == "4"
         assert page.get_by_label("Acte II", exact=True).is_checked()
         page.get_by_role("button", name="Sala original", exact=True).click()
-        page.wait_for_url(url)
+        page.wait_for_url(url + "?sala=1")
         page.wait_for_function("window.vortexPreview?.tick>=5", timeout=60000)
         page.keyboard.press("n")
         book.wait_for()

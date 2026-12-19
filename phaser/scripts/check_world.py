@@ -22,6 +22,15 @@ def check(url):
             assert not errors, errors
 
         page.goto(url)
+        page.keyboard.press("F2")
+        page.locator("#volume-music").fill("34")
+        page.get_by_role("button", name="Controls", exact=True).click()
+        page.get_by_role("button", name="Mapa   ·   M").click()
+        page.keyboard.press("q")
+        page.keyboard.press("Escape")
+        page.locator(".vx-guild").wait_for(state="detached")
+        page.get_by_role("button", name="Sala de combat", exact=True).click()
+        page.wait_for_url(url+"?sala=1")
         ready()
         assert not requests, requests
         page.keyboard.press("v")
@@ -34,7 +43,7 @@ def check(url):
         page.keyboard.press("Space")
         page.keyboard.up("d")
         chart = page.locator("dialog.vx-chart")
-        page.keyboard.press("m")
+        page.keyboard.press("q")
         chart.wait_for()
         tick = page.evaluate("vortexPreview.tick")
         page.get_by_label("Amplia", exact=True).click()
@@ -43,7 +52,7 @@ def check(url):
         page.keyboard.press("Escape")
         chart.wait_for(state="detached")
         page.wait_for_function("t=>vortexPreview.tick>t", arg=tick)
-        page.keyboard.press("m")
+        page.keyboard.press("q")
         chart.wait_for()
         page.get_by_label("Bioma", exact=True).select_option("5")
         seed = page.get_by_label("Llavor", exact=True)
@@ -60,13 +69,18 @@ def check(url):
         assert "llavor=42" in page.url
         assert "42-5.json" not in requests
         assert {"land-tron.png", "land-exterior.png"} <= set(requests), requests
-        page.keyboard.press("m")
+        page.keyboard.press("q")
         chart.wait_for()
         page.get_by_role("button", name="Sala de combat", exact=True).click()
-        page.wait_for_url(url)
+        page.wait_for_url(url + "?sala=1")
         ready()
         # A cartographer is eight floor tiles to the right of this entrance.
         # Retry G while walking so the test is independent of the display rate.
+        page.keyboard.press("Escape")
+        page.get_by_role("button", name="So i pantalla").click()
+        assert page.locator("#volume-music").input_value()=="34"
+        page.get_by_role("button", name="Controls", exact=True).click()
+        page.get_by_role("button", name="Restaura les tecles").click()
         page.goto(url + "?mon=0&llavor=415")
         ready()
         discovery = page.locator("dialog.vx-discovery")

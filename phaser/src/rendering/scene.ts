@@ -1,6 +1,7 @@
 import {Hall,loadHall} from '../sanctuary/hall';
 import {prologue} from '../narrative/intro';
-import {panel} from '../sanctuary/menu';
+import {options} from '../ui/options';
+import {translate,prefs} from '../ui/preferences';
 import type {Journey} from '../campaign/journey';
 import Phaser from 'phaser';
 import {Fixture,Action,Input} from '../core/types';
@@ -32,6 +33,14 @@ declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captur
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   private choosing=false;
+  private fpsLabel?:Phaser.GameObjects.Text;
+  private theme(){
+    const r=this.region;
+    if(!r)return 'coves';
+    if(r.id===-1)return 'santuari';
+    const x=Math.floor(this.arena.p.cx/32);
+    return r.exterior&&x>=r.exterior[0]&&x<r.exterior[1]?'exterior':r.theme;
+  }
   private flow=new GuardianFlow();
   private bossFrame?:GuardianFrame;
   private previousBoss?:Phaser.GameObjects.Sprite;
@@ -111,7 +120,22 @@ export class CombatScene extends Phaser.Scene{
     const music=this.f.guardianId==='KingBoss'?{...audio.music,combat:audio.music.final_guardian}:audio.music;
     this.audio=new ArenaAudio(this,{...audio,music},this.bench);
     this.input.on('pointerdown',()=>this.audio.unlock());
-    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit(),this.bench?undefined:()=>this.bestiary(),this.bench?undefined:()=>this.explore());
+    if(!this.bench){
+      this.fpsLabel=this.add.text(0,0,'',{fontFamily:'monospace',fontSize:'11px',color:'#94ffd6',backgroundColor:'#09151e'}).setDepth(13);
+      const click=(ev:Event)=>{
+        const el=ev.target;
+        if(!(el instanceof Element)||!el.closest('dialog button')||el.closest('.chronicle'))return;
+        this.audio.unlock();
+        const key=el.closest('button')!.textContent??'';
+        const cue=/Compra/.test(key)?'vortex_trade':/Grava|millora/i.test(key)?'vortex_forge':/Restaura|Construeix/.test(key)?'vortex_project':
+          /Parla|història/.test(key)?'dialogue':/Torna|Esc/.test(key)?'ui_back':'ui_confirm';
+        this.audio.update(0,!!this.run?.fighting,[cue],false,this.theme());
+      };
+      document.addEventListener('click',click,true);
+      this.events.once(Phaser.Scenes.Events.DESTROY,()=>document.removeEventListener('click',click,true));
+      if(this.journey?.home?.intro)this.audio.unlock();
+    }
+    this.hud=new CombatHud(this,this.f,this.bench?undefined:()=>this.chooseKit(),this.bench?undefined:()=>this.bestiary(),this.bench?undefined:()=>this.explore(),this.region?.id===-1);
     if(!this.bench){
       this.input.mouse?.disableContextMenu();
       this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
@@ -130,31 +154,32 @@ export class CombatScene extends Phaser.Scene{
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
       if(this.choosing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
       this.audio.unlock();
-      if(!this.bench&&ev.code==='Escape'){ev.preventDefault();this.pauseGame();return}
+      const code=this.bench?ev.code:translate(ev.code);
+      if(!this.bench&&(code==='Escape'||code==='F2')){ev.preventDefault();this.pauseGame();return}
       if(this.run){
-        if(this.field instanceof Hall&&['KeyP','KeyG','Enter'].includes(ev.code)){
-          const id=ev.code==='KeyP'?'play':this.field.near()??'play';this.explore(id);return;
+        if(this.field instanceof Hall&&['KeyP','KeyG','Enter'].includes(code)){
+          const id=code==='KeyP'?'play':this.field.near()??'play';this.explore(id);return;
         }
-        if(ev.code==='KeyM'){this.explore();return}
-        if(ev.code==='Enter'&&this.arena.p.hp<=0){
+        if(code==='KeyM'){this.explore();return}
+        if(code==='Enter'&&this.arena.p.hp<=0){
           this.run.retry();this.arena=this.run.arena;
           this.flow=new GuardianFlow();this.bossFrame=undefined;
           this.statusPlate.clear();this.bossStatus.setVisible(false);
           this.previousBoss?.setVisible(false);this.monument?.setVisible(false);
           return;
         }
-        if(ev.code==='KeyG'||ev.code==='Enter'){this.run.use();return}
-        if(ev.code==='KeyX'&&this.run.use(-1))return;
-        if(ev.code==='KeyZ'&&this.run.use(1))return;
-      }else if(!this.bench&&ev.code==='KeyV'){this.explore();return}
-      if(ev.code==='Enter'||(this.bench&&ev.code==='KeyR')){location.reload();return}
+        if(code==='KeyG'||code==='Enter'){this.run.use();return}
+        if(code==='KeyX'&&this.run.use(-1))return;
+        if(code==='KeyZ'&&this.run.use(1))return;
+      }else if(!this.bench&&code==='KeyV'){this.explore();return}
+      if(code==='Enter'||(this.bench&&code==='KeyR')){location.reload();return}
       if(this.bench)return;
-      if(ev.code==='KeyN'){this.bestiary();return}
-      if(ev.code==='KeyB'){this.chooseKit();return}
+      if(code==='KeyN'){this.bestiary();return}
+      if(code==='KeyB'){this.chooseKit();return}
       const p=this.arena.p;
       if(!p.attack&&!this.journey?.home){
         const quick:Record<string,string>={Digit1:'espasa',Digit2:'llanca',Digit3:'arc'};
-        const id=quick[ev.code];
+        const id=quick[code];
         if(id&&id!==p.kit[0]){
           if(p.kit[1]===id)p.kit[1]=p.kit[0];
           p.kit[0]=id;p.comboT=0;
@@ -166,9 +191,9 @@ export class CombatScene extends Phaser.Scene{
           }
         }
       }
-      const a=map[ev.code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
+      const a=map[code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
     });
-    this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[ev.code];if(a)this.held.delete(a)});
+    this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[translate(ev.code)];if(a)this.held.delete(a)});
     this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.held.clear();this.edges.clear()});
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
@@ -193,28 +218,17 @@ export class CombatScene extends Phaser.Scene{
     const entry=new URLSearchParams(location.search).get('bestiari');
     if(!this.bench&&entry!==null)this.bestiary(entry);
     if(this.journey?.home&&!this.journey.home.intro&&this.field instanceof Hall){
-      this.choosing=true;prologue(this.journey.home,()=>this.resumeGame());
+      this.choosing=true;prologue(this.journey.home,()=>{this.audio.unlock();this.resumeGame()});
     }
   }
   private resumeGame(){this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
-  private pauseGame(){
+  private pauseGame(tab='Pausa'){
     this.choosing=true;this.held.clear();this.edges.clear();
-    const {dialog,title,add,main,button}=panel(),j=this.journey;
-    title('Pausa',this.region?.name??'Sala de combat');
-    let after=()=>this.resumeGame();
-    const kit=this.arena.p.kit;
-    for(const id of kit)add(main,'p',this.f.weapons[id].name+' · '+(this.f.weapons[id].desc??''));
-    const row=add(main,'section');
-    if(j?.home&&this.run&&this.field instanceof FieldView)button(row,'Torna al santuari',()=>{
-      main.replaceChildren();add(main,'p','Vols abandonar l’expedició? Conservaràs els fragments i els descobriments.');
-      button(main,'Abandona i torna',()=>{
-        j.fragments=this.run!.features.fragments;j.reset();
-        after=()=>this.travel!(travelURL(location.href));dialog.close();
-      });
-    });
-    if(!j?.home)button(row,'Santuari',()=>location.assign('?campanya=1'));
-    dialog.onclose=()=>{dialog.remove();after()};
-    document.body.append(dialog);dialog.showModal();
+    const j=this.journey;
+    options({tab,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
+      done:()=>this.resumeGame(),leave:j?.home&&this.run&&this.field instanceof FieldView?()=>{
+        j.fragments=this.run!.features.fragments;j.reset();this.travel!(travelURL(location.href));
+      }:undefined});
   }
   private explore(id='play'){
     if(this.bench||this.choosing)return;
@@ -242,7 +256,7 @@ export class CombatScene extends Phaser.Scene{
   private chooseKit(){
     if(this.bench||this.choosing)return;
     if(this.journey?.home){
-      if(this.field instanceof Hall)this.explore('forge');else this.pauseGame();
+      if(this.field instanceof Hall)this.explore('forge');else this.pauseGame('Equipament');
       return;
     }
     this.choosing=true;
@@ -459,7 +473,11 @@ export class CombatScene extends Phaser.Scene{
     }
     if(!this.field)this.lighting.update(this.arena,pos[0],pos[1]-p.h/2-1,this.captureTick===this.arena.ticks);
     this.audio.update(Math.min(.25,this.frameDt/1000),this.run?.fighting??(ogre?!ogre.e.dead:this.arena.enemies.some(e=>!e.dead)),
-      this.arena.cues.splice(0),this.run?.active?.id==='KingBoss');
+      this.arena.cues.splice(0),this.run?.active?.id==='KingBoss',this.theme());
+    if(this.fpsLabel){
+      this.fpsLabel.setVisible(prefs.fps).setPosition(left+8,top+68);
+      if(prefs.fps)this.fpsLabel.setText(Math.round(this.game.loop.actualFps)+' FPS');
+    }
     this.hud.update(this.arena,left,top);
     if(this.run?.features.choice&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();

@@ -12,10 +12,14 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F5 Enemics i guardians | Implementada i provada a la sala | 10 espècies, 8 guardians, IA, patrons, variants i dificultat del combat. |
 | F6 Generació del món | Implementada i provada als vuit biomes | Generació per llavor, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Implementada amb proves de recorregut i regles | Santuari, expedicions, missions, decisions i quatre finals. |
-| F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
+| F8 Interfícies i àudio | Implementada i provada a Chromium | Portada, HUD, minimapa, inventaris, música, sons i configuració. |
 | F9 Rendiment | Pendent | Campanya completa, càrrega, memòria i objectiu 60 FPS. |
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
+
+## Interfícies i àudio F8
+
+El joc reutilitza la portada i els menús de selecció originals. Es comproven el canvi de tecla del mapa, el volum en recarregar, les opcions, la pausa, el bestiari, els duels i el recorregut del santuari. La prova d’àudio comprova 145 fitxers OGG amb Web Audio i detecta senyal a la sortida. L’ambient del pròleg es reprodueix a part, subjecte a les restriccions d’inici automàtic del navegador.
 
 ## Progressió F7
 

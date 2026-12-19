@@ -78,7 +78,7 @@ def check(url, executable_path, spec):
         page = browser.new_page(viewport={"width": 960, "height": 540})
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.add_init_script(PROBE)
-        page.goto(url)
+        page.goto(url + "?sala=1")
         page.wait_for_function("window.vortexPreview?.ready", timeout=60000)
         before = page.evaluate("window.audioProbe")
         assert not before["starts"], before["starts"]

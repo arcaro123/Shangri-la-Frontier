@@ -2,6 +2,10 @@
 
 La branca `migration-phaser` conté l’exploració, la sala de combat i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
 
+## Menú i controls
+
+A la portada, tria **Campanya**, **Sala de combat** o **Exploració lliure**. Les fletxes mouen la selecció i Retorn la confirma. Prem **F2** per configurar controls, música, efectes, pantalla completa, minimapa i comptador de FPS. A la partida prem **Esc** per accedir a les opcions o consultar l’equipament. Les preferències es guarden amb la clau independent `vortex.phaser.preferences.v1`.
+
 ## Campanya
 
 Obre `?campanya=1` per veure el pròleg. Prem **Esc** per ometre’l. Al santuari, parla amb els habitants amb **G**, visita els serveis amb **M** i prepara una expedició amb **P**. Tria la classe, el camí i la llavor. Els fragments prop de les fogueres serveixen per restaurar el santuari i aprendre tècniques. Busca els segells i parla amb els habitants després de cada expedició. Les decisions canvien el final.
@@ -72,7 +76,7 @@ Aquesta galeria de proves mostra totes les fitxes, independentment dels descobri
 
 ## Sala de combat F3
 
-Obre l’artefacte **phaser-preview-static** amb un servidor estàtic a l’arrel i un navegador d’ordinador amb WebGL. Prem **B** o fes clic a **Equipament** per aturar la lluita i triar una de les 7 classes, dues de les 19 armes i dues de les 6 habilitats. **Reinicia el combat** obre una partida nova amb la selecció a l’URL. **Esc** reprèn la partida anterior. La sala no llegeix ni escriu desaments.
+Obre l’artefacte **phaser-preview-static** amb un servidor estàtic a l’arrel i un navegador d’ordinador amb WebGL. Entra a **Sala de combat** o obre `?sala=1`. Prem **B** o fes clic a **Equipament** per aturar la lluita i triar una de les 7 classes, dues de les 19 armes i dues de les 6 habilitats. **Reinicia el combat** obre una partida nova amb la selecció a l’URL. **Esc** reprèn la partida anterior. La sala no llegeix ni escriu desaments.
 
 | Acció | Tecles o ratolí |
 |---|---|

@@ -1,3 +1,4 @@
+import {titleScreen} from './ui/title';
 import {Legacy} from './narrative/history';
 import {Journey} from './campaign/journey';
 import Phaser from 'phaser';
@@ -12,6 +13,7 @@ const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navi
 async function start(journey?:Journey){
   if(mobile){message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
   try{
+    if(!offline&&!location.search){message.textContent="";titleScreen();return}
     const base=await loadFixture();
     const query=new URLSearchParams(location.search);
     const choice=offline?undefined:regionChoice(query);
@@ -46,6 +48,6 @@ async function start(journey?:Journey){
     const game=new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*1.5),height:Math.round(f.height*1.5),pixelArt:true,roundPixels:true,
       disablePreFX:true,disablePostFX:true,clearBeforeRender:false,maxTextures:2,
       backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f,region,world?.path,travel)],banner:false});
-  }catch(e){message.textContent='No s’ha pogut obrir el prototip: '+String(e)}
+  }catch(e){message.textContent='No s’ha pogut obrir VORTEX. '+String(e)}
 }
 void start();

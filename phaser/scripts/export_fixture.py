@@ -190,8 +190,7 @@ c=classes["espadatxi"]
 from deepcells import sound as SND, browser_audio
 audio_events={}
 audio_durations={}
-for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","djump","land","die","heavy","boss","step","explode","trap_warning",
-             "dash","pickup","shield","spell","light_attack","whip","bomb","heal","ui_error","magic_fire","magic_ice","magic_lightning"):
+for name in SND.EVENTS:
     variants=[]
     for suffix in ("","_2","_3") if name!="roll" else ("",):
         path=SPR.ASSETS/"audio"/(name+suffix+".ogg")
@@ -204,7 +203,10 @@ for name in ("slash","thrust","shoot","hit","hit_armor","hurt","roll","jump","dj
     group=SND.EVENT_GROUP[name]
     audio_events[name]=dict(clips=variants,group=group,gain=g.opts["vol"]*(.40 if name=="roll" else SND.GAIN[group]),cooldown=SND.COOLDOWNS.get(name,.18),gap=SND.GROUP_GAP[group],priority=SND.PRIORITY.get(name,1))
 music={}
-for name in ("combat","coves","final_guardian"):
+shutil.copyfile(SPR.ASSETS/"audio/story_ambient.ogg",out/"sound/story_ambient.ogg")
+for name in ("title_art","ui/wordmark","ui/menu_rest","ui/menu_selected"):
+    shutil.copyfile(SPR.ASSETS/(name+".png"),out/(name.split("/")[-1]+".png"))
+for name in sorted(p.stem for p in (SPR.ASSETS/"music").glob("*.ogg")):
     path=SPR.ASSETS/"music"/(name+".ogg")
     rel="sound/music_"+name+".ogg";dst=out/rel
     shutil.copyfile(path,dst);hashes[rel]=hashlib.sha256(dst.read_bytes()).hexdigest()

@@ -1,9 +1,12 @@
+import {keyName} from '../ui/preferences';
 import Phaser from 'phaser';
 import type {Fixture} from '../core/types';
 import type {Arena} from '../world/arena';
 // One static HUD texture, ordinary batched rectangles for changing bars.
 // Avoid regenerating rounded Graphics paths or uploading text every frame.
 export class CombatHud{
+ private hotkeys=new Map<Phaser.GameObjects.Text,()=>string>();
+ bindings(){for(const [node,value] of this.hotkeys)node.setText(value())}
  private root:Phaser.GameObjects.Container;
  private hp:Phaser.GameObjects.Text;
  private boss:Phaser.GameObjects.Text;
@@ -22,11 +25,12 @@ export class CombatHud{
  private flask?:Phaser.GameObjects.Text;
  private shield?:Phaser.GameObjects.Text;
  private ending?:Phaser.GameObjects.Text;
- constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void,journal?:()=>void,travel?:()=>void){
+ constructor(scene:Phaser.Scene,readonly f:Fixture,choose?:()=>void,journal?:()=>void,travel?:()=>void,hall=false){
   this.root=scene.add.container(0,0).setScale(f.width/960,f.height/540).setDepth(11);
   const add=<T extends Phaser.GameObjects.GameObject>(node:T):T=>{this.root.add(node);return node};
   const rect=(x:number,y:number,w:number,h:number,c:number)=>add(scene.add.rectangle(x,y,w,h,c).setOrigin(0));
   const label=(x:number,y:number,size:number,color='#eee6d2')=>add(scene.add.text(x,y,'',{fontFamily:'sans-serif',fontSize:size+'px',color,fontStyle:'bold'}));
+  const hot=(node:Phaser.GameObjects.Text,text:()=>string)=>{this.hotkeys.set(node,text);node.setText(text())};
   const texture=(key:string,w:number,h:number,paint:(c:CanvasRenderingContext2D)=>void)=>{
    if(!scene.textures.exists(key)){const t=scene.textures.createCanvas(key,w,h);if(!t)throw Error(key);paint(t.getContext());t.refresh()}
   };
@@ -51,7 +55,7 @@ export class CombatHud{
   for(let i=0;i<2;i++){const x=14+i*280;this.slots.push(add(scene.add.image(x-1,487,'hud-slot-off').setOrigin(0)));this.reloadBack.push(rect(x+44,523,120,3,0x3c3228));this.reload.push(rect(x+44,523,120,3,0xffc86e))}
   this.names=[label(58,509,13),label(338,509,13)];
   this.ammo=[label(276,509,13,'#ffe6a0').setOrigin(1,0),label(556,509,13,'#ffe6a0').setOrigin(1,0)];
-  label(58,492,12,'#a09dac').setText('ESQ. · J');label(338,492,12,'#a09dac').setText('DRET · K');
+  hot(label(58,492,12,'#a09dac'),()=> 'ESQ. · '+keyName('KeyJ'));hot(label(338,492,12,'#a09dac'),()=> 'DRET · '+keyName('KeyK'));
   if(choose){
    const menuButton=(right:number,title:string,action:()=>void)=>{
     const node=label(right,10,14,'#f3d9a1').setOrigin(1,0).setText(title)
@@ -63,22 +67,24 @@ export class CombatHud{
    };
    const menu=menuButton(946,'B   Equipament',choose);
    const bestiary=journal?menuButton(938-menu.width,'N   Bestiari',journal):undefined;
-   if(travel)menuButton(930-menu.width-(bestiary?.width??0),f.exploring?'M   Mapa':'V   Explora',travel);
+   hot(menu,()=>keyName('KeyB')+(hall?'   Forja':'   Equipament'));
+   if(bestiary)hot(bestiary,()=>keyName('KeyN')+'   Bestiari');
+   if(travel)hot(menuButton(930-menu.width-(bestiary?.width??0),'',travel),()=>f.exploring?keyName('KeyM')+(hall?'   Serveis':'   Mapa'):'V   Explora');
    this.shield=label(76,45,12,'#8bd6ff');
    this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
     .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
-   label(942,467,12,'#e5d7b4').setOrigin(1,0).setText(f.exploring?'A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   G Interactua   ·   M Mapa':'A/D Mou-te   ·   Espai Salta   ·   C Esquiva   ·   Retorn Reinicia');
+   hot(label(942,467,12,'#e5d7b4').setOrigin(1,0),()=>keyName('KeyA')+'/'+keyName('KeyD')+' Mou-te   ·   '+keyName('Space')+' Salta   ·   '+keyName('KeyC')+' Esquiva   ·   '+(f.exploring?keyName('KeyG')+' Interactua   ·   Esc Pausa':'Retorn Reinicia   ·   Esc Pausa'));
    for(let i=0;i<2;i++){
     const x=576+137*i,id=f.classInfo.skills?.[i];
     rect(x,488,130,40,0x443f54);
     rect(x+1,489,128,38,0x181422);
-    label(x+8,492,12,'#f5c979').setText(i===0?'E':'R');
+    hot(label(x+8,492,12,'#f5c979'),()=>keyName(i===0?'KeyE':'KeyR'));
     this.skillNames.push(label(x+8,508,12).setText(id?f.skills?.[id]?.name??id:''));
     this.skillValues.push(label(x+121,492,11).setOrigin(1,0));
    }
    rect(851,488,95,40,0x3e615b);
    rect(852,489,93,38,0x101f22);
-   label(859,492,12,'#8de6bd').setText('F   Mantén');
+   hot(label(859,492,12,'#8de6bd'),()=>keyName('KeyF')+'   Mantén');
    this.flask=label(859,508,12);
   }else{
    label(948,473,12,'#e5d7b4').setOrigin(1,0).setText('A/D · ESPAI · C/MAJ · R reinici');

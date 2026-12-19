@@ -1,0 +1,36 @@
+import type Phaser from 'phaser';
+import type {Chart} from './chart';
+import type {Expedition} from '../world/expedition';
+import {prefs} from './preferences';
+
+export class MiniMap{
+  private readonly image:Phaser.GameObjects.Image;
+  private readonly canvas:Phaser.Textures.CanvasTexture;
+  private last='';
+  constructor(scene:Phaser.Scene){
+    this.canvas=scene.textures.createCanvas('mini',147,66)!;
+    this.image=scene.add.image(0,0,'mini').setOrigin(1,0).setScale(.75).setDepth(10);
+  }
+  draw(chart:Chart,g:Expedition,left:number,top:number){
+    const show=prefs.minimap&&!g.active;
+    this.image.setVisible(show);if(!show)return;
+    const p=g.arena.p,x=Math.floor(p.cx/32),y=Math.floor(p.cy/32),key=[x,y,chart.percent,g.cleared.size].join('/');
+    this.image.setPosition(left+631,top+36);
+    if(this.last===key)return;
+    this.last=key;
+    const c=this.canvas.getContext();
+    c.clearRect(0,0,147,66);c.fillStyle='#0a111edb';c.fillRect(0,0,147,66);
+    c.strokeStyle='#8c7657';c.strokeRect(.5,.5,146,65);
+    c.fillStyle='#586984';
+    for(let i=-23;i<=23;i++)for(let k=-10;k<=10;k++){
+      if(chart.seen(x+i,y+k)&&g.r.grid[y+k]?.[x+i]!=='#')c.fillRect(72+i*3,32+k*3,3,3);
+    }
+    for(const o of chart.markers(p.cx,p.cy,g.transit.found,g.cleared)){
+      const dx=Math.round(o.x-x),dy=Math.round(o.y-y);
+      if(Math.abs(dx)>23||Math.abs(dy)>10||o.kind==='player')continue;
+      c.fillStyle=o.kind==='boss'?'#ff7b5d':o.kind==='bench'?'#ffc76e':o.kind==='portal'?'#83efcc':'#c6c7d7';
+      c.fillRect(72+dx*3,32+dy*3,3,3);
+    }
+    c.fillStyle='#fff4a8';c.fillRect(71,31,5,5);this.canvas.refresh();
+  }
+}

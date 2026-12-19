@@ -255,7 +255,7 @@ export class Expedition{
     const a=this.arena,p=a.p;
     if(p.hp<=0||this.active||this.transit.riding||this.departure||this.features.choice)return false;
     const i=this.nearest(),o=this.r.objects[i];
-    if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){if(!this.transit.riding)this.say('L’ascensor és de camí',2);return true}
+    if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){a.cues.push('lift');if(!this.transit.riding)this.say('L’ascensor és de camí',2);return true}
     if(dir)return false;
     if(!o)return this.features.use();
     if(o.kind==='bench'){
@@ -292,7 +292,7 @@ export class Expedition{
         this.say('Cofre encantat · Un guardià de memòria s’ha despertat!',4);
       }
     }else if(o.kind==='lore')this.lore(i,o);
-    a.cues.push('pickup');
+    a.cues.push(o.kind==='bench'?'rest':o.kind==='portal'?'portal':o.kind==='chest'?'chest':'pickup');
     return true;
   }
   step(dt:number,input:Input){

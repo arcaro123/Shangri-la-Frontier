@@ -51,5 +51,6 @@ export function travelURL(current:string,id?:number,seed=seeds[0],visited:number
     q.set('mon',String(id));q.set('llavor',String(seed));
     if(visited.length)q.set('ruta',visited.join(','));
   }
+  if(!url.search)q.set('sala','1');
   return url.href;
 }

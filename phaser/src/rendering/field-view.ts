@@ -1,3 +1,4 @@
+import {MiniMap} from '../ui/minimap';
 import {openRefuge} from '../ui/refuge';
 import type Phaser from 'phaser';
 import {clamp} from '../core/types';
@@ -11,6 +12,7 @@ import {Landmarks} from './landmarks';
 type Text=Phaser.GameObjects.Text;
 export class FieldView{
   readonly map:Chart;
+  readonly mini:MiniMap;
   private land:Landscape;
   private marks:Landmarks;
   private featureView:FeatureView;
@@ -27,7 +29,7 @@ export class FieldView{
     this.land=new Landscape(scene,r);
     this.marks=new Landmarks(scene,r);
     this.featureView=new FeatureView(scene,run);
-    this.map=new Chart(r);
+    this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66);
@@ -76,6 +78,7 @@ export class FieldView{
     for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
     run.features.reveals.length=0;
     this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
+    this.mini.draw(this.map,run,left,top);
     this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' cel·les');
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
     this.label(this.prompt,320,278,run.prompt||(p.hp>0&&!run.active?hint:''));

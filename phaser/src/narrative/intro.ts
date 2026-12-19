@@ -1,8 +1,12 @@
+import {prefs} from '../ui/preferences';
 import {imageURL} from '../core/fixture';
 import type {Legacy} from './history';
 
 export function prologue(h:Legacy,done:()=>void){
   const film=h.book.chapters;
+  const sound=new Audio(import.meta.env.BASE_URL+'fixture/sound/story_ambient.ogg');
+  sound.loop=true;sound.volume=.24*prefs.volume*prefs.music/10000;
+  const play=()=>{if(!paused&&sound.paused)void sound.play().catch(()=>{})};
   const dialog=document.createElement('dialog');
   dialog.className='chronicle';
   dialog.innerHTML=`<style>
@@ -45,9 +49,13 @@ export function prologue(h:Legacy,done:()=>void){
     if(i>=film.length){dialog.close();return}
     position=starts[Math.max(i,0)];if(!fallback)video.currentTime=position;
   }
+  dialog.addEventListener('pointerdown',play);
+  dialog.addEventListener('keydown',play);
+  play();
   prev.onclick=()=>seek(index-1);next.onclick=()=>seek(index+1);
   pause.onclick=()=>{
     paused=!paused;pause.textContent=paused?'▶':'Ⅱ';
+    if(paused)sound.pause();else play();
     if(!paused&&!fallback)void video.play().catch(()=>{fallback=true});else video.pause();
   };
   skip.onclick=()=>dialog.close();video.onended=()=>dialog.close();
@@ -58,7 +66,7 @@ export function prologue(h:Legacy,done:()=>void){
     if(e.code==='Space'){e.preventDefault();pause.click()}
   };
   dialog.onclose=()=>{
-    abort.abort();cancelAnimationFrame(raf);video.pause();dialog.remove();
+    sound.pause();abort.abort();cancelAnimationFrame(raf);video.pause();dialog.remove();
     if(url)URL.revokeObjectURL(url);
     h.intro=true;done();
   };

@@ -1,3 +1,4 @@
+import {prefs} from '../ui/preferences';
 import type Phaser from 'phaser';
 import type {AudioSpec} from '../core/types';
 import {CueGate} from './gate';
@@ -33,7 +34,16 @@ export class ArenaAudio{
     if(!s){s=this.scene.sound.add(path);this.sounds.set(path,s)}
     return s;
   }
-  update(dt:number,combat:boolean,cues:string[],finalGuardian=false){
+  applyVolume(){
+    if(this.music&&'setVolume' in this.music){
+      this.gain=this.spec.musicGain*prefs.music*prefs.volume/10000;
+      (this.music as Phaser.Sound.WebAudioSound).setVolume(this.gain);
+    }
+    if(this.effect&&'setVolume' in this.effect&&this.gate.active){
+      (this.effect as Phaser.Sound.WebAudioSound).setVolume(this.spec.events[this.gate.active.name].gain*prefs.effects*prefs.volume/10000);
+    }
+  }
+  update(dt:number,combat:boolean,cues:string[],finalGuardian=false,theme='coves'){
     if(!this.enabled||this.muted||this.scene.sound.locked)return;
     const now=performance.now()/1000;
     if(this.gate.active&&now>=this.gate.active.until){this.effect?.stop();this.gate.active=null}
@@ -48,7 +58,7 @@ export class ArenaAudio{
       const s=this.sound(path);
       this.effect?.stop();
       this.gate.active=null;
-      if(s.play({volume:e.gain,loop:false})){
+      if(s.play({volume:e.gain*(prefs.effects*prefs.volume/10000),loop:false})){
         this.effect=s;this.previous.set(name,path);
         // Browser decoders can trim a few ms from Vorbis clips. The native
         // gate uses the encoded lengths regardless of output sample rate.
@@ -57,9 +67,9 @@ export class ArenaAudio{
     }
     dt=Math.max(0,Math.min(.25,dt));
     this.tail=combat?2:Math.max(0,this.tail-dt);
-    const target=this.tail>0?(finalGuardian?'final_guardian':'combat'):'coves';
+    const target=this.tail>0?(finalGuardian?'final_guardian':'combat'):theme;
     if(target!==this.pending){this.pending=target;this.pendingTime=0}else this.pendingTime+=dt;
-    const gain=this.spec.musicGain*(this.gate.active?.65:1);
+    const gain=this.spec.musicGain*(prefs.music*prefs.volume/10000)*(this.gate.active?.65:1);
     if(this.track!==target&&(!this.track||this.pendingTime>=.35)){
       const path=this.spec.music[target];
       const available=this.scene.cache.audio.exists(path)?path:this.spec.music.coves;
