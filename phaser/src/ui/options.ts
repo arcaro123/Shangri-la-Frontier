@@ -30,7 +30,7 @@ export function options({manage,arena,run,done,update,leave,tab='Pausa'}:Options
         button(main,'Abandona i torna',()=>{after=leave;dialog.close()});
       });
       if(!h)button(row,'Santuari',()=>location.assign('?campanya=1'));
-      if(!h||run?.r.id===-1)button(row,'Menú principal',()=>location.assign('./'));
+      if(!h||run?.r.id===-1)button(row,'Menú principal',()=>location.assign(location.href.split('?')[0]));
       button(row,'Pantalla completa',fullscreen);
     }else if(view==='Equipament'&&arena){
       const {f,p}=arena,rack=add(main,'section');

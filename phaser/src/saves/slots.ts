@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 import {loadFixture} from '../core/fixture';
 import type {Fixture} from '../core/types';
 import type {Journey} from '../campaign/journey';
@@ -14,7 +15,7 @@ function browserStore(){
 }
 export async function resources(base?:Fixture):Promise<Resources>{
   const asset=async (key:string)=>{
-    const res=await fetch(import.meta.env.BASE_URL+'fixture/'+key+'.json');
+    const res=await fetch(assetURL(key+'.json'));
     if(!res.ok)throw Error('No s’ha pogut carregar '+key);
     return res.json();
   };

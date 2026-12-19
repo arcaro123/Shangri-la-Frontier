@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 /** Native coordinates. Terrain, secret bounds, torches and route nodes are in
  * tiles. Actor and object positions use the centre of their feet in pixels. */
 import type {EnemySize,Exceptional} from '../core/types';
@@ -38,7 +39,7 @@ export function regionChoice(query:URLSearchParams){
   return {id:Number(level),seed:parseSeed(query.get('llavor'))??seeds[0]};
 }
 export async function readRegion(id:number,seed:number,journey?:Journey){
-  const res=await fetch(import.meta.env.BASE_URL+'fixture/world/rules.json');
+  const res=await fetch(assetURL('world/rules.json'));
   if(!res.ok)throw Error('No s’han pogut carregar les regles del món');
   const rules=await res.json();
   const path=journey??new Journey(rules.campaign);

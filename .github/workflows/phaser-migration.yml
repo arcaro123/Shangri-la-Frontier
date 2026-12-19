@@ -140,6 +140,8 @@ jobs:
         with:
           name: phaser-preview-static
           path: phaser/dist
+      - name: Prepara la versió portable
+        run: python phaser/scripts/pack_game.py
       - name: Prepara la prova local de GPU
         run: python phaser/scripts/pack_benchmark.py
       - uses: actions/upload-artifact@v4
@@ -166,6 +168,14 @@ jobs:
           python phaser/scripts/check_saves.py
           python phaser/scripts/compare_browser.py
           python phaser/scripts/check_benchmark.py
+          python phaser/scripts/check_portable.py
+      - name: Extreu el joc verificat per a la descàrrega
+        run: unzip -q phaser-results/VORTEX-Phaser.zip -d phaser-results/portable
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VORTEX-Phaser
+          path: phaser-results/portable
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:

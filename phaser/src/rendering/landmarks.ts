@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 import Phaser from 'phaser';
 import {TILE,type Landmark,type Region} from '../world/region';
 import type {Cabin,Transit} from '../world/transit';
@@ -11,8 +12,8 @@ type Picture=Phaser.GameObjects.Image;
 
 export function loadLandmarks(scene:Phaser.Scene,_region:Region){
   if(scene.textures.exists(atlas))return;
-  const path=import.meta.env.BASE_URL+'fixture/world/landmarks';
-  scene.load.atlas(atlas,path+'.png',path+'.json');
+  const path='world/landmarks';
+  scene.load.atlas(atlas,assetURL(path+'.png'),assetURL(path+'.json'));
 }
 
 /** Keep Phaser objects proportional to the viewport, including the lights.

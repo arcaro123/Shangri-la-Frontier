@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 import type {Region} from '../world/region';
 import {prefs} from '../ui/preferences';
 import type Phaser from 'phaser';
@@ -25,10 +26,10 @@ export class ArenaAudio{
     for(const [name,e] of Object.entries(spec.events)){
       if(r&&name.startsWith('biome_')&&name!=='biome_'+r.theme)continue;
       if(r?.id===-1&&['world','impact'].includes(e.group))continue;
-      for(const path of e.clips)scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
+      for(const path of e.clips)scene.load.audio(path,[assetURL(path)]);
     }
     for(const [name,path] of Object.entries(spec.music))if(!r||tracks.includes(name))
-      scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
+      scene.load.audio(path,[assetURL(path)]);
   }
   unlock(){
     if(this.muted)return;

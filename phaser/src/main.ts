@@ -39,7 +39,7 @@ async function start(journey?:Journey){
       let stored;
       try{stored=slots.read()}catch{
         message.textContent='La partida no s’ha pogut validar. Pots importar una còpia.';
-        await saves(()=>location.assign('./'),session);return;
+        await saves(()=>location.assign(location.href.split('?')[0]),session);return;
       }
       if(stored){
         journey=revive(stored,c);session.checkpoint=stored.run;

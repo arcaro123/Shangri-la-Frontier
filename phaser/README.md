@@ -2,6 +2,12 @@
 
 La branca `migration-phaser` conté l’exploració, la sala de combat i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
 
+## Juga sense connexió
+
+A GitHub Actions, obre l’última execució superada de **VORTEX · Migració Phaser** i descarrega l’artefacte **VORTEX-Phaser**. Extreu el ZIP complet i obre **VORTEX.html** amb Chrome o Edge en un ordinador. Deixa la carpeta `dades` al costat de l’HTML. El joc inclou els recursos necessaris. Amb un navegador que restringeix els desaments de fitxers locals, fes servir l’exportació des de la pausa.
+
+Per reconstruir aquest paquet des de l’arrel, després d’exportar els recursos i compilar la versió web, executa `python phaser/scripts/pack_game.py` i `python phaser/scripts/check_portable.py`. La prova extreu l’arxiu en una carpeta temporal i desactiva la connexió de Chromium. La versió web per a un servidor estàtic continua disponible a **phaser-preview-static**.
+
 ## Menú i controls
 
 A la portada, tria **Campanya**, **Sala de combat** o **Exploració lliure**. Les fletxes mouen la selecció i Retorn la confirma. Prem **F2** per configurar controls, música, efectes, pantalla completa, minimapa i comptador de FPS. A la partida prem **Esc** per accedir a les opcions o consultar l’equipament. Les preferències es guarden amb la clau independent `vortex.phaser.preferences.v1`.
@@ -140,7 +146,7 @@ Per a la comparativa local es pot indicar l'executable amb `VORTEX_CHROMIUM` i a
 - La prova anterior al primer bioma tenia 59,97 FPS i 0 intervals >50 ms durant la mostra; **no** és una prova de combat equivalent. No es reutilitza com a prova A/B.
 
 ## Arquitectura
-Phaser 3 + WebGL obligatori, TypeScript strict i Vite base relativa. Motor independent sense dependència de Phaser: core, physics, player, combat, weapons, enemies, bosses, world. Adaptador de textures a animations/rendering i HUD ui. La resta de dominis tenen fitxer d'abast explícit, sense aparentar que han estat portats. Pas fix de 60 Hz amb interpolació a la freqüència real de render; màxim 5 passos per frame, temps descartat mesurat. El prototip usa el terreny, sprite sheets originals, geometria, dimensions, armes i classes exportats de la versió candidata.
+Phaser 3 + WebGL obligatori, TypeScript strict i Vite base relativa. Motor independent sense dependència de Phaser: core, physics, player, combat, weapons, enemies, bosses, world. Adaptador de textures a animations/rendering i HUD ui. Els mòduls de campanya, santuari, progressió, narrativa i desament comparteixen l’estat de l’expedició. Pas fix de 60 Hz amb interpolació a la freqüència real de render; màxim 5 passos per frame, temps descartat mesurat. El prototip usa el terreny, sprite sheets originals, geometria, dimensions, armes i classes exportats de la versió candidata.
 
 ## Referència de la sala
 

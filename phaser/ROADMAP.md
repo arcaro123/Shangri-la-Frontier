@@ -15,7 +15,13 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F8 Interfícies i àudio | Implementada i provada a Chromium | Portada, HUD, minimapa, inventaris, música, sons i configuració. |
 | F9 Rendiment | Mode de fluïdesa implementat | Vuit biomes mesurats en Chromium. Queda per verificar el rendiment sostingut de campanya en maquinari físic. |
 | F10 Desaments | Implementada i provada amb còpies de prova | Continuació, exportació, importació manual i restauració. Els originals es conserven. |
-| F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
+| F11 Publicació i proves | Candidata separada | Previsualització privada i descàrrega portable. Substitució de GitHub Pages pendent de validació del jugador. |
+
+## Distribució F11
+
+La branca de migració compila el joc web i el ZIP portable i els comprova en perfils nous de Chromium. La prova sense connexió obre la portada, reprodueix el pròleg, entra al santuari, comença una expedició, obre el mapa i recarrega la partida. També verifica el retorn al santuari i la sala de pràctica. Consulta les [instruccions de descàrrega](README.md#juga-sense-connexió).
+
+El repositori té un únic desplegament de GitHub Pages, vinculat a `main`. El flux de comprovació de Phaser utilitza permisos de lectura i publica artefactes de prova. No executa el desplegament oficial. La validació del jugador continua pendent abans de substituir l’edició publicada.
 
 ## Desaments F10
 
@@ -37,6 +43,20 @@ Mesura local a 640 × 360 amb SwiftShader i el compositor per CPU. La prova entr
 | 5 | 1711 | 59,77 | 18,0 | 0 | 892,5 |
 
 A 960 × 540 amb les tres capes de paral·laxi, abans d’optimitzar, els biomes 0, 3 i 5 donaven 20,68, 23,20 i 22,94 FPS a la mateixa màquina. El mode de fluïdesa combina les tres capes i evita la boira i la vinyeta. Els dos modes mantenen la simulació a 60 Hz. S’han conservat les animacions dels reforços i les emboscades en limitar la càrrega de recursos als necessaris de cada zona.
+
+### Travessia llarga a WebGL
+
+En la primera travessia completa de la revisió F9 es van reproduir els controls del Tanc de `traversal.test.ts` a Chromium a 640 × 360 amb SwiftShader, llavor 31749 i armes llegendàries. Es van obrir els quatre refugis, aplicar tres mutacions i una relíquia i arribar al portal final. La mostra va incloure 30.890 passos de joc. La mesura de fotogrames omet els menús i el primer segon de cada bioma. Hi havia altres tasques de compilació i proves actives durant part del recorregut.
+
+| Bioma | Fotogrames | FPS | P95 en ms | PSS en MiB |
+|---|---:|---:|---:|---:|
+| Profunditats | 4.807 | 59,34 | 17,8 | 618 |
+| Mines | 4.769 | 57,55 | 19,4 | 836 |
+| Gel | 5.990 | 57,42 | 19,5 | 761 |
+| Fortalesa | 4.700 | 53,81 | 37,4 | 804 |
+| Camí cap a la Llum | 7.417 | 47,86 | 48,1 | 956 |
+
+La mitjana conjunta de 54,22 FPS en 510,5 segons indica que en aquesta màquina el rendiment durant el recorregut complet queda per sota de les mostres curtes. La prova de GPU física de F2 només cobreix la sala fixa.
 
 ## Interfícies i àudio F8
 

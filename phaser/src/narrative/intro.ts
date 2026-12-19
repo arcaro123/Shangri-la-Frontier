@@ -1,10 +1,11 @@
+import {assetURL} from '../core/assets';
 import {prefs} from '../ui/preferences';
 import {imageURL} from '../core/fixture';
 import type {Legacy} from './history';
 
 export function prologue(h:Legacy,done:()=>void){
   const film=h.book.chapters;
-  const sound=new Audio(import.meta.env.BASE_URL+'fixture/sound/story_ambient.ogg');
+  const sound=new Audio(assetURL('sound/story_ambient.ogg'));
   sound.loop=true;sound.volume=.24*prefs.volume*prefs.music/10000;
   const play=()=>{if(!paused&&sound.paused)void sound.play().catch(()=>{})};
   const dialog=document.createElement('dialog');
@@ -71,7 +72,7 @@ export function prologue(h:Legacy,done:()=>void){
     h.intro=true;done();
   };
   document.body.append(dialog);dialog.showModal();skip.focus();draw();
-  void fetch(import.meta.env.BASE_URL+'fixture/home/prologue.webm',{signal:abort.signal})
+  void fetch(assetURL('home/prologue.webm'),{signal:abort.signal})
     .then(r=>r.blob()).then(blob=>{
       if(!dialog.open)return;
       video.src=url=URL.createObjectURL(blob);

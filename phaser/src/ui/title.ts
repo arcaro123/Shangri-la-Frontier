@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 import {saves} from '../saves/dialog';
 import {hasSave} from '../saves/slots';
 import {imageURL} from '../core/fixture';
@@ -16,7 +17,7 @@ export function titleScreen(){
   .vx-title small{position:absolute;bottom:2.6%;left:2%;color:#ffe3a2;font:bold 2.45cqh system-ui;text-shadow:1px 2px 2px black}
   </style><img alt="VORTEX" src="${imageURL('wordmark')}"><nav></nav><small>F2   ·   Controls i qualitat</small>`;
   title.className='vx-title';
-  const nav=title.querySelector('nav')!,music=new Audio(import.meta.env.BASE_URL+'fixture/sound/music_menu.ogg');
+  const nav=title.querySelector('nav')!,music=new Audio(assetURL('sound/music_menu.ogg'));
   const volume=()=>{music.volume=.25*prefs.music*prefs.volume/10000};
   volume();music.loop=true;
   const unlock=()=>{if(music.paused)void music.play().catch(()=>{})};

@@ -1,3 +1,4 @@
+import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
 
@@ -12,14 +13,14 @@ const layers=[['far',.065],['mid',.24],['near',.45]] as const;
 const WIDTH=640,HEIGHT=360;
 
 export function loadLandscape(scene:Phaser.Scene,r:Region){
-  const root=import.meta.env.BASE_URL+'fixture/world/';
+  const root='world/';
   for(const name of r.exterior?[r.theme,'exterior']:[r.theme]){
     const atlas='land-'+name;
-    if(!scene.textures.exists(atlas))scene.load.atlas(atlas,root+atlas+'.png',root+atlas+'.json');
+    if(!scene.textures.exists(atlas))scene.load.atlas(atlas,assetURL(root+atlas+'.png'),assetURL(root+atlas+'.json'));
     for(const [role] of layers){
       if(name==='exterior'&&role!=='far')continue;
       const key=atlas+'-'+role;
-      if(!scene.textures.exists(key))scene.load.image(key,root+key+'.png');
+      if(!scene.textures.exists(key))scene.load.image(key,assetURL(root+key+'.png'));
     }
   }
 }
