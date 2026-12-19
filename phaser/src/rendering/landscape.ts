@@ -125,13 +125,25 @@ export class Landscape{
   constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
     this.parts=scenery(scene,r);
     for(const name of r.exterior?[r.theme,'exterior']:[r.theme]){
+      // A software renderer is fill-rate limited. Composite the original
+      // layers once, keeping the complete art and one parallax speed.
+      const light=scene.game.canvas.width===WIDTH;
+      const flat='sky-'+name;
+      if(light&&name!=='exterior'){
+        const source=(role:string)=>scene.textures.get('land-'+name+'-'+role).getSourceImage() as HTMLImageElement;
+        const bg=source('far'),t=scene.textures.createCanvas(flat,bg.width,bg.height)!;
+        for(const [role] of layers)t.getContext().drawImage(source(role),0,0,bg.width,bg.height);
+        t.refresh();
+      }
       for(const [role,speed] of layers){
-        if(name==='exterior'&&role!=='far')continue;
-        const sky=()=>scene.add.image(0,0,'land-'+name+'-'+role).setOrigin(0).setDepth(-12);
+        if((name==='exterior'||light)&&role!=='far')continue;
+        const key=light&&name!=='exterior'?flat:'land-'+name+'-'+role;
+        const sky=()=>scene.add.image(0,0,key).setOrigin(0).setDepth(-12);
         const a=sky();
         this.skies.push({name,speed:name==='exterior'?.12:speed,a,b:sky(),w:a.width,h:a.height});
       }
     }
+    if(scene.game.canvas.width===WIDTH)return;
     for(let i=0;i<3;i++){
       const fog=scene.add.image(0,0,'land-'+r.theme,'fog').setOrigin(0).setDepth(-10).setBlendMode('ADD');
       this.fog.push(fog);

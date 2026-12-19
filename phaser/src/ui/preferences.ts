@@ -2,12 +2,13 @@ export const controls:Record<string,string>={KeyA:'Esquerra',KeyD:'Dreta',Space:
   KeyE:'Habilitat 1',KeyR:'Habilitat 2',KeyF:'Flascó',KeyG:'Interactua',KeyX:'Puja',KeyZ:'Baixa amb ascensor',KeyB:'Equipament',KeyN:'Bestiari',KeyM:'Mapa',KeyP:'Expedició'};
 const key='vortex.phaser.preferences.v1';
 export function defaults(){
-  return {volume:100,music:100,effects:100,minimap:true,fps:false,bindings:Object.fromEntries(Object.keys(controls).map(k=>[k,k])) as Record<string,string>};
+  return {quality:'auto',volume:100,music:100,effects:100,minimap:true,fps:false,bindings:Object.fromEntries(Object.keys(controls).map(k=>[k,k])) as Record<string,string>};
 }
 export function normalize(raw:unknown){
   const out=defaults();
   if(!raw||typeof raw!=='object')return out;
   const r=raw as Partial<typeof out>;
+  if(r.quality&&['auto','fluid','detail'].includes(r.quality))out.quality=r.quality;
   for(const name of ['volume','music','effects'] as const){
     const value=r[name];
     if(typeof value==='number'&&Number.isFinite(value))out[name]=Math.max(0,Math.min(100,Math.round(value)));

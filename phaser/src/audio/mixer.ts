@@ -1,3 +1,4 @@
+import type {Region} from '../world/region';
 import {prefs} from '../ui/preferences';
 import type Phaser from 'phaser';
 import type {AudioSpec} from '../core/types';
@@ -19,9 +20,15 @@ export class ArenaAudio{
   constructor(readonly scene:Phaser.Scene,readonly spec:AudioSpec,readonly muted:boolean){
     this.gate=new CueGate(spec);
   }
-  static preload(scene:Phaser.Scene,spec:AudioSpec){
-    for(const e of Object.values(spec.events))for(const path of e.clips)scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
-    for(const path of Object.values(spec.music))scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
+  static preload(scene:Phaser.Scene,spec:AudioSpec,r?:Region){
+    const tracks=r?.id===-1?['santuari']:[r?.theme,'combat','coves',r?.id===5?'final_guardian':'',r?.exterior?'exterior':''];
+    for(const [name,e] of Object.entries(spec.events)){
+      if(r&&name.startsWith('biome_')&&name!=='biome_'+r.theme)continue;
+      if(r?.id===-1&&['world','impact'].includes(e.group))continue;
+      for(const path of e.clips)scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
+    }
+    for(const [name,path] of Object.entries(spec.music))if(!r||tracks.includes(name))
+      scene.load.audio(path,[import.meta.env.BASE_URL+'fixture/'+path]);
   }
   unlock(){
     if(this.muted)return;

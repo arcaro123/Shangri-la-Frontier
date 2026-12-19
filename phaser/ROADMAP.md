@@ -13,9 +13,26 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F6 Generació del món | Implementada i provada als vuit biomes | Generació per llavor, biomes, sales, secrets i exploració. |
 | F7 Santuari, història i progressió | Implementada amb proves de recorregut i regles | Santuari, expedicions, missions, decisions i quatre finals. |
 | F8 Interfícies i àudio | Implementada i provada a Chromium | Portada, HUD, minimapa, inventaris, música, sons i configuració. |
-| F9 Rendiment | Pendent | Campanya completa, càrrega, memòria i objectiu 60 FPS. |
+| F9 Rendiment | Mode de fluïdesa implementat | Vuit biomes mesurats en Chromium. Queda per verificar el rendiment sostingut de campanya en maquinari físic. |
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
+
+## Rendiment F9
+
+Mesura local a 640 × 360 amb SwiftShader i el compositor per CPU. La prova entra amb la llavor 31749, espera 60 passos i manté D i J durant quatre segons. Es compten fotogrames presentats al bucle del navegador. La mitjana de les vuit mostres és de 59,30 FPS. La càrrega inclou les descàrregues des del servidor local. La memòria PSS inclou els processos del navegador i es mesura després de cada tram dins de la mateixa sessió.
+
+| Bioma | Càrrega en ms | FPS | P95 en ms | Intervals de més de 50 ms | PSS en MiB |
+|---|---:|---:|---:|---:|---:|
+| 0 | 1444 | 57,53 | 19,6 | 2 | 557,3 |
+| 1 | 1442 | 59,26 | 18 | 1 | 724,4 |
+| 2 | 1083 | 60,01 | 18,0 | 0 | 686,8 |
+| 3 | 1061 | 59,25 | 18,7 | 0 | 701,7 |
+| 4 | 1205 | 59,26 | 18,6 | 1 | 721,7 |
+| 6 | 1062 | 59,52 | 17,9 | 0 | 753,4 |
+| 7 | 1216 | 59,76 | 18,2 | 0 | 785,7 |
+| 5 | 1711 | 59,77 | 18,0 | 0 | 892,5 |
+
+A 960 × 540 amb les tres capes de paral·laxi, abans d’optimitzar, els biomes 0, 3 i 5 donaven 20,68, 23,20 i 22,94 FPS a la mateixa màquina. El mode de fluïdesa combina les tres capes i evita la boira i la vinyeta. Els dos modes mantenen la simulació a 60 Hz. S’han conservat les animacions dels reforços i les emboscades en limitar la càrrega de recursos als necessaris de cada zona.
 
 ## Interfícies i àudio F8
 

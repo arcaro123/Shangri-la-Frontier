@@ -6,7 +6,8 @@ import type {Expedition} from '../world/expedition';
 import {guildMenu} from './menu';
 
 export function loadHall(scene:Phaser.Scene,h:Legacy){
-  for(const [id] of h.book.bays)for(let stage=0;stage<=3;stage++){
+  for(const [id] of h.book.bays){
+    const stage=h.restoration;
     const name='home/'+id+'-'+stage;
     scene.load.image(name,imageURL(name));
   }
@@ -18,6 +19,7 @@ const services:Record<string,string>={tutorial:'Guia',play:'Comença una expedic
 export class Hall{
   left=0;top=784;
   readonly h:Legacy;
+  private loading=-1;
   private labels:Phaser.GameObjects.Text[]=[];
   private rooms:Phaser.GameObjects.Image[]=[];
   private actors:Record<string,Phaser.GameObjects.Sprite>={};
@@ -46,9 +48,17 @@ export class Hall{
     const left=this.left=Math.round(clamp(px-320,208,4848));
     scene.cameras.main.centerOn(left+320,this.top+180);
     let place='';
+    if(this.loading!==h.restoration){
+      this.loading=h.restoration;
+      for(const [room] of h.book.bays){
+        const name='home/'+room+'-'+h.restoration;
+        if(!scene.textures.exists(name))scene.load.image(name,imageURL(name));
+      }
+      if(scene.load.list.size)scene.load.start();
+    }
     h.book.bays.forEach(([id,col],i)=>{
       const key='home/'+id+'-'+h.restoration;
-      if(this.rooms[i].texture.key!==key)this.rooms[i].setTexture(key);
+      if(this.rooms[i].texture.key!==key&&scene.textures.exists(key))this.rooms[i].setTexture(key);
       if(Math.abs(col*32+16-px)<=240)place=h.book.titles[id];
     });
     this.marks.forEach(m=>m.setAlpha(Math.abs(px-m.x)<65?1:.72));

@@ -70,6 +70,10 @@ export function options({arena,run,done,update,leave,tab='Pausa'}:Options){
         b.setAttribute('aria-pressed',String(prefs[key]));
       }
       button(other,'Pantalla completa',fullscreen);
+      const label=add(main,'label','Qualitat dels biomes'),choice=add(label,'select');
+      for(const [id,name] of [['auto','Automàtica'],['detail','Detall · 960 × 540'],['fluid','Fluïdesa · 640 × 360']])add(choice,'option',name).value=id;
+      choice.value=prefs.quality;choice.onchange=()=>{prefs.quality=choice.value;changed()};
+      add(main,'p','S’aplica en entrar al bioma següent. El mode de fluïdesa combina les capes del fons i redueix els efectes de pantalla.');
     }
   }
   function fullscreen(){

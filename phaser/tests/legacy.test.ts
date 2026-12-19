@@ -81,3 +81,24 @@ it('connects skill paths, projects and field rewards to a new expedition',()=>{
   j.cells=300;j.mutations.push('test');j.reset();
   expect([j.cells,j.mutations.length,h.mastery.espasa]).toEqual([0,0,1]);
 });
+it('limits hall loading to player animations',()=>{
+  const {h}=setup();
+  const f=worldFixture(base,h.region(),new URLSearchParams());
+  expect(Object.keys(f.art).every(name=>name.startsWith('player_'))).toBe(true);
+  expect(f.art.player_run).toBeGreaterThan(0);
+});
+for(let n=0;n<8;n++)it('keeps needed field, ambush and summon art in biome '+n,()=>{
+  const {j}=setup();
+  const r=generateRegion(rules,n,31749,j);
+  const f=worldFixture(base,r,new URLSearchParams());
+  const ids=new Set([...r.enemies,...r.objects.flatMap(o=>o.wave??[])].map(e=>e.id));
+  if(r.objects.some(o=>o.id==='SpiderQueen'))ids.add('Spider');
+  if(r.objects.some(o=>o.id==='ArchMage'))ids.add('Flyer');
+  for(const id of ids){
+    const sheet=base.roster![id].sizes.mitja.sheet;
+    for(const [role,count] of Object.entries(f.clips[sheet])){
+      const key=sheet+'_'+role;
+      expect(f.art[key]??f.art['motion/'+key]).toBe(count);
+    }
+  }
+});

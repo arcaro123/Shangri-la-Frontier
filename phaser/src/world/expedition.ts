@@ -31,12 +31,19 @@ export function worldFixture(base:Fixture,r:Region,q:URLSearchParams):Fixture{
   const params=new URLSearchParams(q);
   params.set('bioma',String(r.id));
   const f=difficulty(base,params);
-  const art={...base.art};
-  for(const group of Object.values(f.roster!)){
-    const sheet=group.sizes.mitja.sheet;
+  const art=Object.fromEntries(Object.entries(base.art).filter(([name])=>name.startsWith('player_')));
+  const needed=new Set(r.enemies.map(o=>o.id));
+  for(const o of r.objects){
+    for(const add of o.wave??[])needed.add(add.id);
+    if(o.reward?.curse)needed.add('Slime');
+  }
+  const keeper=({1:'Golem',4:'Knight',7:'Skeleton'} as Record<number,string>)[r.id];
+  if(keeper)needed.add(keeper);
+  for(const id of needed){
+    const sheet=f.roster![id].sizes.mitja.sheet;
     for(const [role,total] of Object.entries(f.clips[sheet])){
       const key=sheet+'_'+role;
-      if(!art[key])art['motion/'+key]=total;
+      art[base.art[key]?key:'motion/'+key]=total;
     }
   }
   for(const o of r.objects)if(o.kind==='boss'&&o.id)Object.assign(art,challenge(f,o.id,1).art);

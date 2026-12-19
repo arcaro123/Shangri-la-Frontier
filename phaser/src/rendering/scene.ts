@@ -68,9 +68,12 @@ export class CombatScene extends Phaser.Scene{
       loadLandscape(this,this.region);loadLandmarks(this,this.region);
     }else this.load.image('arena',imageURL(this.f.guardianId?'motion/chamber':'arena'));
     if(this.f.guardianId==='KingBoss'||this.region?.id===5)for(let phase=1;phase<=3;phase++)image('motion/monument_'+phase);
-    for(const name of ['hud-portrait','vignette','static-light','player-direct','player-field','impact-direct','impact-field','warning-direct','wave-direct','wave-field'])image(name);
-    this.load.spritesheet('torch',imageURL('torch'),{frameWidth:20,frameHeight:this.f.torchHeight});
-    if(!this.bench)ArenaAudio.preload(this,this.f.audio);
+    for(const name of ['hud-portrait','vignette','warning-direct'])image(name);
+    if(!this.region){
+      for(const name of ['static-light','player-direct','player-field','impact-direct','impact-field','wave-direct','wave-field'])image(name);
+      this.load.spritesheet('torch',imageURL('torch'),{frameWidth:20,frameHeight:this.f.torchHeight});
+    }
+    if(!this.bench)ArenaAudio.preload(this,this.f.audio,this.region);
     for(const name of Object.keys(this.f.art)){
       const dragon=name.startsWith('motion/dragon_'),king=name.startsWith('motion/king_');
       this.load.spritesheet(name,imageURL(name),{frameWidth:dragon||king?144:128,frameHeight:dragon?120:king?144:128});
@@ -90,7 +93,7 @@ export class CombatScene extends Phaser.Scene{
       this.field=this.region.id===-1?new Hall(this,this.run,this.travel!,()=>this.pauseGame()):new FieldView(this,this.run,this.travel!);
     }
     this.arena=this.run?.arena??new Arena(this.f);
-    this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
+    this.cameras.main.setZoom(this.game.canvas.width/this.f.width).centerOn(this.f.width/2,this.f.height/2);
     if(!this.region)this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     if(this.arena.director){
       this.bossFrame=sampleGuardian(this.arena.director,this.flow);

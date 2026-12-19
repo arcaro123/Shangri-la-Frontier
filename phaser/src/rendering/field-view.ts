@@ -32,7 +32,7 @@ export class FieldView{
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.overlay=scene.add.graphics().setDepth(2.5);
-    this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66);
+    this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66).setVisible(scene.game.canvas.width>640);
     const label=(size:number,color:string)=>scene.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:size+'px',color,
       fontStyle:'bold',backgroundColor:'#101720e0',align:'center',padding:{x:12,y:6}}).setResolution(1.5).setOrigin(.5,0).setScale(2/3).setDepth(12);
     this.prompt=label(15,'#ffdea2');
