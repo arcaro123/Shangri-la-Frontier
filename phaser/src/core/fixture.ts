@@ -1,7 +1,7 @@
 import type {Fixture} from './types';
 
 type Bundle = {fixture:Fixture; images:Record<string,string>; revision:string};
-const data=document.getElementById('vortex-benchmark');
+const data=typeof document==='undefined'?null:document.getElementById('vortex-benchmark');
 export const offline:Bundle|null=data ? JSON.parse(data.textContent!) : null;
 const base=import.meta.env.BASE_URL+'fixture/';
 

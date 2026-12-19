@@ -37,5 +37,6 @@ export function applyLegacy(j:Journey,f:Fixture){
     j.gear=[{id,q:1,mods:affixes.length?[rng.choice(affixes)]:[]},{id:f.kit[1],q:0,mods:[]}];
   }
   f.modifiers={...f.modifiers,gear:j.gear,mastery:h.mastery,engravings:h.engravings,branches:h.branches,
-    extraFlasks:Number(h.projects.includes('garden')),guild:effect?{effect,rank:h.rank}:undefined};
+    brut:j.scrolls[0],tact:j.scrolls[1],dmgLvl:j.damage,
+    extraFlasks:j.maxFlasks?j.maxFlasks-(f.classInfo.flasks??2):Number(h.projects.includes('garden')),guild:effect?{effect,rank:h.rank}:undefined};
 }

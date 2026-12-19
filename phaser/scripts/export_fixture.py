@@ -302,6 +302,8 @@ export_landscapes(g,out)
 export_objects(g,out)
 from home_export import export_home
 export_home(g,root,out)
+from save_samples import samples
+samples(audit_dir)
 pygame.quit()
 
 from combat_traces import export_combat_traces

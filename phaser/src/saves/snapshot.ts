@@ -1,0 +1,132 @@
+import {z} from 'zod';
+import {Journey,type Campaign} from '../campaign/journey';
+import {Legacy,type Book} from '../narrative/history';
+import type {Fixture} from '../core/types';
+import type {Expedition} from '../world/expedition';
+import type {Region} from '../world/region';
+import type {Chart} from '../ui/chart';
+
+const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
+const id=z.string().regex(/^[A-Za-z0-9_:.-]{1,96}$/).refine(k=>!Object.hasOwn(Object.prototype,k));
+const ids=z.array(id).max(10000),levels=z.array(level).max(8);
+const dict=<T extends z.ZodTypeAny>(type:T)=>z.record(id,type);
+const gear=z.object({id,q:count.max(4),mods:ids.max(4)});
+const history=z.object({
+  intro:z.boolean(),restoration:count.max(3),seed:z.number().int().min(0).max(4294967295),role:id,
+  trial:count.max(2),fracture:count.max(5),unlockedFracture:count.max(5),
+  wins:count,attempts:count,kills:count,defeats:count,found:levels,trials:levels,fractureAwards:levels,
+  shards:ids,claims:ids,projects:ids,endings:ids,unlocked:ids,
+  mastery:dict(count.max(36)),engravings:dict(ids),branches:dict(z.array(z.enum(['power','tempo'])).max(3)),
+  paths:dict(id),decisions:dict(count.max(1)),changed:dict(count),stories:dict(count.max(4)),
+  spoken:ids,heard:ids,gifts:ids,defeated:dict(count)
+});
+const point=z.tuple([num,num]);
+const checkpoint=z.object({
+  portal:z.boolean().optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
+  hp:num.positive(),flasks:count.max(100),maxFlasks:count.max(100),slot:count.max(1),
+  ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:ids,used:ids,found:z.array(count),
+  steps:z.array(count).max(20),solved:z.boolean(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
+  events:z.array(z.object({kind:id,x:num,y:num,prop:id})).max(32).optional(),
+  fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
+  sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000)
+});
+const schema=z.object({
+  format:z.literal('vortex.phaser'),version:z.literal(1),home:history,run:checkpoint.optional(),
+  cells:count,fragments:count,maxHp:num,ranks:dict(count.max(3)),altars:levels,restored:ids,
+  records:levels,guardians:levels,memorials:levels,deliveries:ids,aid:ids,discoveries:ids,owned:ids,
+  equipped:ids.max(2),trust:dict(z.number().int().min(-10).max(10)),benefits:dict(num),
+  choices:z.array(z.object({kind:id,biome:level,choice:count.max(1)})).max(100),
+  completed:levels,recent:ids,special:ids,quiet:count.max(2),spring:z.boolean(),mutations:ids.max(3),
+  gear:z.array(gear).length(2).optional(),scrolls:z.tuple([count,count,count]),damage:count
+});
+export type Snapshot=z.infer<typeof schema>;
+export type Checkpoint=z.infer<typeof checkpoint>;
+export interface Catalog{f:Fixture;book:Book;data:Campaign}
+export function readJSON(raw:string){
+  if(raw.length>2_000_000)throw Error('Fitxer massa gran');
+  return JSON.parse(raw,(key,value)=>{
+    if(key==='__proto__'||key==='constructor'||key==='prototype')throw Error('Camp no admès');
+    return value;
+  });
+}
+export function check(value:unknown,{f,book,data}:Catalog){
+  const s=schema.parse(value),h=s.home,r=s.run;
+  const require=(ok:unknown)=>{if(!ok)throw Error('Dades de campanya incompatibles')};
+  require(Object.hasOwn(book.paths,h.role));
+  require(h.endings.every(k=>Object.hasOwn(book.endings,k)));
+  require(h.unlocked.every(w=>Object.hasOwn(f.weapons,w))&&h.unlocked.length>0);
+  require(s.mutations.every(k=>Object.hasOwn(data.mutations,k)));
+  require(s.equipped.every(k=>s.owned.includes(k))&&s.owned.every(k=>data.relics.some(([id])=>k===id)));
+  require(Object.entries(h.paths).every(([k,v])=>book.paths[k]?.some(([,effect])=>effect===v)));
+  require(Object.keys(h.decisions).every(k=>Object.hasOwn(book.decisions,k)));
+  require(Object.entries(h.engravings).every(([key,v])=>v.every(n=>book.books[key]?.some(x=>x.effect===n))));
+  require(!h.fracture||!h.trial);
+  if(r){
+    require(r.kit.every(w=>Object.hasOwn(f.weapons,w))&&r.kit[0]!==r.kit[1]);
+    require(r.skills.every(k=>Object.hasOwn(f.skills!,k))&&r.skills[0]!==r.skills[1]);
+    require(s.maxHp>0&&r.hp<=s.maxHp&&r.flasks<=r.maxFlasks&&!s.completed.includes(r.level));
+    require(!r.events||r.events.every(e=>Object.hasOwn(data.scenes,e.kind)));
+    require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&item.mods.every(k=>data.compatible[item.id].includes(k))));
+  }
+  return s;
+}
+
+const collections=['altars','restored','records','guardians','memorials','deliveries','aid','discoveries','owned','equipped','completed'] as const;
+export function revive(s:Snapshot,c:Catalog){
+  const j=new Journey(c.data);
+  const {format,version,run,home,...fields}=s;
+  Object.assign(j,fields);
+  for(const name of collections)Object.assign(j,{[name]:new Set<string|number>(s[name])});
+  j.home=Object.assign(new Legacy(c.book),home);j.maxFlasks=run?.maxFlasks??0;
+  return j;
+}
+export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
+  const {data,home,...state}=j;
+  const active=g&&g.r.id!==-1?g:undefined,p=active?.arena.p;
+  const saved={...state,format:'vortex.phaser',version:1,home,
+    cells:active?.cells??j.cells,fragments:active?.features.fragments??j.fragments,
+    maxHp:p?.maxHp??j.maxHp,ranks:active?.f.modifiers?.ranks??j.ranks,
+    gear:p?.kit.map((id,i)=>{
+      const item=active?.f.modifiers?.gear?.[i];return item?.id===id?item:{id,q:0,mods:[]};
+    }),run:active&&p?{
+      level:active.r.id,kit:p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
+      hp:p.hp>0?p.hp:p.maxHp,flasks:p.hp>0?p.flasks:p.maxFlasks,maxFlasks:p.maxFlasks,slot:p.lastSlot,
+      ammo:p.ammo,cooldowns:active.arena.skills.cooldowns,cleared:[...active.cleared],dead:[...active.rewards.defeated],
+      used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
+      steps:active.steps,solved:active.solved,seal:active.features.seal,protected:active.features.protected,
+      companion:active.features.companion,events:active.r.events,fog:map?.save()??[],
+      sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops
+    }:undefined};
+  for(const name of collections)Object.assign(saved,{[name]:[...j[name]]});
+  return schema.parse(saved);
+}
+
+export function resumeQuery(s:Snapshot){
+  const h=s.home,r=s.run,q=new URLSearchParams({campanya:'1',classe:h.role});
+  if(r){
+    q.set('mon',String(r.level));q.set('llavor',String(h.seed));q.set('ruta',s.completed.join(','));
+    q.set('prova',String(h.trial));q.set('fractura',String(h.fracture));q.set('retorn',h.wins?'1':'0');
+    q.set('j',r.kit[0]);q.set('k',r.kit[1]);q.set('e',r.skills[0]);q.set('r',r.skills[1]);
+  }
+  return q;
+}
+export function restoreEvents(r:Region,j:Journey,s:Checkpoint){
+  if(s.events)r.events=s.events.map(o=>({...o,key:o.kind+':0',effect:'event',name:j.data.scenes[o.kind].title}));
+}
+export function restore(g:Expedition,s:Checkpoint,map?:Chart){
+  const {arena:a,r,features:v}=g,p=a.p;
+  const b=r.objects.find(o=>o.kind==='bench'&&o.x===s.bench[0]&&o.y===s.bench[1]);
+  g.checkpoint=b?[b.x,b.y]:r.start;g.setPosition(s.portal?r.portal:g.checkpoint);
+  p.hp=p.shownHp=Math.min(p.maxHp,s.hp);p.flasks=Math.min(s.flasks,p.maxFlasks);p.lastSlot=s.slot;
+  Object.assign(p.ammo,s.ammo);a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];
+  for(const i of s.cleared)if(r.objects[i]&&['chest','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
+  for(const k of s.dead)g.rewards.defeated.add(k);
+  for(const e of a.enemies)if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
+  for(const o of v.objects)if(s.used.includes(o.key))o.done=true;
+  v.seal=s.seal;v.protected=s.protected;v.companion=s.companion;
+  g.solved=s.solved;g.steps=s.steps;
+  for(const i of s.found)if(r.secrets[i])g.transit.found.add(i);
+  for(const i of s.sites)if(g.sites.states[i])g.sites.states[i].claimed=true;
+  g.rewards.drops.push(...s.drops);
+  map?.restore(s.fog);g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
+}

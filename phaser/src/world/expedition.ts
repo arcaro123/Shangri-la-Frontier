@@ -77,7 +77,7 @@ export class Expedition{
   readonly features:Features;
   readonly cleared=new Set<number>();
   readonly visited:number[];
-  private checkpoint:Point;
+  checkpoint:Point;
   private initial:ActorSpec[];
   arena:Arena;
   notice='';noticeTime=0;

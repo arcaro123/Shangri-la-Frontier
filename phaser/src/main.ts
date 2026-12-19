@@ -1,3 +1,7 @@
+import {resources,sessions,Slots,Session} from './saves/slots';
+import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
+import {saves} from './saves/dialog';
+import {generateRegion} from './world/generation';
 import {prefs} from './ui/preferences';
 import {titleScreen} from './ui/title';
 import {Legacy} from './narrative/history';
@@ -28,21 +32,31 @@ async function start(journey?:Journey){
   try{
     if(!offline&&!location.search){message.textContent="";titleScreen();return}
     const base=await loadFixture();
-    const query=new URLSearchParams(location.search);
-    const choice=offline?undefined:regionChoice(query);
+    let query=new URLSearchParams(location.search);
     const campaign=!offline&&!query.has('bench')&&query.get('campanya')==='1';
     if(campaign&&!journey){
-      const asset=async (key:string)=>{
-        const res=await fetch(import.meta.env.BASE_URL+'fixture/'+key+'.json');
-        if(!res.ok)throw Error('No s’ha pogut carregar '+key);
-        return res.json();
-      };
-      const [rules,book]=await Promise.all([asset('world/rules'),asset('home/home')]);
-      journey=new Journey(rules.campaign);journey.home=new Legacy(book);
+      const c=await resources(base),slots=new Slots(c),session=new Session(slots);
+      let stored;
+      try{stored=slots.read()}catch{
+        message.textContent='La partida no s’ha pogut validar. Pots importar una còpia.';
+        await saves(()=>location.assign('./'),session);return;
+      }
+      if(stored){
+        journey=revive(stored,c);session.checkpoint=stored.run;
+        query=resumeQuery(stored);
+      }else{
+        journey=new Journey(c.data);journey.home=new Legacy(c.book);
+        query=new URLSearchParams({campanya:'1'});
+      }
+      sessions.set(journey,session);history.replaceState(null,'','?'+query);
     }
-    const world=choice?await readRegion(choice.id,choice.seed,journey):
+    const choice=offline?undefined:regionChoice(query);
+    const session=journey&&sessions.get(journey);
+    const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
+      session.checkpoint?.events?new Journey(journey.data):journey)}:choice?await readRegion(choice.id,choice.seed,journey):
       journey?.home?{region:journey.home.region(),path:journey}:undefined;
     const region=world?.region;
+    if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
     const setup=fromQuery(base,query);
     const f=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
     if((!f.actors.length&&region?.id!==-1)||!f.art.player_idle)throw Error('Fixture incomplet');
@@ -55,6 +69,7 @@ async function start(journey?:Journey){
       message.textContent='VORTEX · Carregant…';
       window.vortexPreview=undefined;
       const path=world!.path;
+      if(session&&!new URL(url).searchParams.has('mon'))session.save(path);
       const gl=(game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
       game.events.once(Phaser.Core.Events.DESTROY,()=>setTimeout(()=>{
         gl.getExtension('WEBGL_lose_context')?.loseContext();

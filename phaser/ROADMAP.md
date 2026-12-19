@@ -14,8 +14,12 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F7 Santuari, història i progressió | Implementada amb proves de recorregut i regles | Santuari, expedicions, missions, decisions i quatre finals. |
 | F8 Interfícies i àudio | Implementada i provada a Chromium | Portada, HUD, minimapa, inventaris, música, sons i configuració. |
 | F9 Rendiment | Mode de fluïdesa implementat | Vuit biomes mesurats en Chromium. Queda per verificar el rendiment sostingut de campanya en maquinari físic. |
-| F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
+| F10 Desaments | Implementada i provada amb còpies de prova | Continuació, exportació, importació manual i restauració. Els originals es conserven. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
+
+## Desaments F10
+
+Les proves obren vuit partides generades pel serialitzador de Pygame i comproven la classe, la vida, les cel·les, l’equipament, els fragments i la posició de la foguera. Vuit recorreguts de desament i reobertura de Phaser verifiquen el mapa, les baixes, les troballes i les trobades. També es comproven versions desconegudes, fitxers malformats, dues pestanyes i manca d’espai. Vegeu [què es recupera de cada format](src/saves/README.md).
 
 ## Rendiment F9
 

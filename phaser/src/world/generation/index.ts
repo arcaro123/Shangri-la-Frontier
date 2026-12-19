@@ -68,6 +68,7 @@ function sites(r:Room,objects:Landmark[]){
 }
 
 export const maxSeed=0xffffffff;
+export const spawnKeys=new WeakMap<Landmark,number>();
 export function generateRegion(rules:Rules,id:number,seed:number,journey=new Journey(rules.campaign)):Region{
   if(!Number.isInteger(id)||!rules.charts[id]||!Number.isInteger(seed)||seed<0||seed>maxSeed)
     throw Error('Bioma o llavor fora de rang');
@@ -87,7 +88,10 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
     if(m.kind==='enemy'){
       const actor=r.fit(m.monster,m.x,m.y);
       if(actor)enemies.push({...actor,key});
-    }else objects.push(m.kind==='trap'&&m.id==='dart'?mount(r,m,used):m);
+    }else{
+      const object=m.kind==='trap'&&m.id==='dart'?mount(r,m,used):m;
+      spawnKeys.set(object,key);objects.push(object);
+    }
   });
   for(const {kind,left,right,y,wave,reward,name} of r.arenas){
     if(kind==='ambush')objects.push({kind,x:(left!+right!)/2,y,left,right,wave,reward,name});

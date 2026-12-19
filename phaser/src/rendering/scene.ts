@@ -1,3 +1,6 @@
+import {restore,snapshot} from '../saves/snapshot';
+import {sessions} from '../saves/slots';
+import {saves} from '../saves/dialog';
 import {Hall,loadHall} from '../sanctuary/hall';
 import {prologue} from '../narrative/intro';
 import {options} from '../ui/options';
@@ -33,6 +36,15 @@ declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captur
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   private choosing=false;
+  private depart=(url:string)=>{this.leaving=true;this.travel!(url)};
+  private lastSave=0;
+  private leaving=false;
+  private persist(){
+    if(!this.leaving&&this.journey?.home&&this.run){
+      sessions.get(this.journey)?.save(this.journey,this.run,this.field instanceof FieldView?this.field.map:undefined);
+      this.lastSave=this.arena.ticks;
+    }
+  }
   private fpsLabel?:Phaser.GameObjects.Text;
   private theme(){
     const r=this.region;
@@ -90,9 +102,24 @@ export class CombatScene extends Phaser.Scene{
     pipelines.add('LightPipeline',new LightPipeline(this.game));
     if(this.region){
       this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'',this.journey);
-      this.field=this.region.id===-1?new Hall(this,this.run,this.travel!,()=>this.pauseGame()):new FieldView(this,this.run,this.travel!);
+      this.field=this.region.id===-1?new Hall(this,this.run,this.depart,()=>this.pauseGame()):new FieldView(this,this.run,this.depart);
     }
     this.arena=this.run?.arena??new Arena(this.f);
+    const session=this.journey&&sessions.get(this.journey);
+    if(session&&this.run){
+      if(session.checkpoint&&this.field instanceof FieldView){
+        restore(this.run,session.checkpoint,this.field.map);
+        session.checkpoint=undefined;
+      }
+      const save=()=>this.persist();
+      const changed=()=>{if(this.field instanceof Hall)queueMicrotask(save)};
+      window.addEventListener('pagehide',save);
+      document.addEventListener('click',changed);
+      this.events.once(Phaser.Scenes.Events.DESTROY,()=>{
+        window.removeEventListener('pagehide',save);document.removeEventListener('click',changed);
+      });
+      this.persist();
+    }
     this.cameras.main.setZoom(this.game.canvas.width/this.f.width).centerOn(this.f.width/2,this.f.height/2);
     if(!this.region)this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     if(this.arena.director){
@@ -171,7 +198,7 @@ export class CombatScene extends Phaser.Scene{
           this.previousBoss?.setVisible(false);this.monument?.setVisible(false);
           return;
         }
-        if(code==='KeyG'||code==='Enter'){this.run.use();return}
+        if(code==='KeyG'||code==='Enter'){if(this.run.use())this.persist();return}
         if(code==='KeyX'&&this.run.use(-1))return;
         if(code==='KeyZ'&&this.run.use(1))return;
       }else if(!this.bench&&code==='KeyV'){this.explore();return}
@@ -220,17 +247,20 @@ export class CombatScene extends Phaser.Scene{
     if(this.f.guardianId)this.lastEntry=this.f.guardianId;
     const entry=new URLSearchParams(location.search).get('bestiari');
     if(!this.bench&&entry!==null)this.bestiary(entry);
+    if(session?.error)this.run!.say(session.error,6);
     if(this.journey?.home&&!this.journey.home.intro&&this.field instanceof Hall){
       this.choosing=true;prologue(this.journey.home,()=>{this.audio.unlock();this.resumeGame()});
     }
   }
-  private resumeGame(){this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
+  private resumeGame(){this.persist();this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
   private pauseGame(tab='Pausa'){
     this.choosing=true;this.held.clear();this.edges.clear();
     const j=this.journey;
-    options({tab,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
+    this.persist();
+    const session=j&&sessions.get(j);
+    options({tab,manage:session?()=>void saves(()=>this.resumeGame(),session,()=>snapshot(j!,this.run,this.field instanceof FieldView?this.field.map:undefined)):undefined,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
       done:()=>this.resumeGame(),leave:j?.home&&this.run&&this.field instanceof FieldView?()=>{
-        j.fragments=this.run!.features.fragments;j.reset();this.travel!(travelURL(location.href));
+        j.fragments=this.run!.features.fragments;j.reset();this.depart(travelURL(location.href));
       }:undefined});
   }
   private explore(id='play'){
@@ -484,12 +514,13 @@ export class CombatScene extends Phaser.Scene{
     this.hud.update(this.arena,left,top);
     if(this.run?.features.choice&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();
-      discovery(this,this.run,()=>{this.last=performance.now();this.choosing=false});
+      discovery(this,this.run,()=>this.resumeGame());
     }
     if(this.run?.departure&&this.field&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();
       this.field.exit(()=>{this.last=performance.now();this.choosing=false});
     }
+    if(this.journey?.home&&this.arena.ticks-this.lastSave>=600&&!this.choosing&&this.field instanceof FieldView)this.persist();
     window.vortexPreview!.tick=this.arena.ticks;
   }
 }

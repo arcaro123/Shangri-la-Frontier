@@ -20,8 +20,11 @@ export interface Campaign{
 // No campaign data is read from the URL or the player's existing save.
 export class Journey{
   home?:Legacy;
+  scrolls:[number,number,number]=[0,0,0];
+  damage=0;
+  maxFlasks=0;
   reset(){
-    this.cells=this.maxHp=this.quiet=0;
+    this.cells=this.maxHp=this.quiet=this.damage=this.maxFlasks=0;this.scrolls=[0,0,0];
     this.ranks={};this.gear=undefined;this.completed.clear();
     this.mutations=[];this.recent=[];this.special=[];this.choices.length=0;
     for(const k of Object.keys(this.benefits))delete this.benefits[k];

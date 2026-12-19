@@ -163,6 +163,7 @@ jobs:
           python phaser/scripts/check_audio.py
           python phaser/scripts/check_bestiary.py
           python phaser/scripts/check_world.py
+          python phaser/scripts/check_saves.py
           python phaser/scripts/compare_browser.py
           python phaser/scripts/check_benchmark.py
       - uses: actions/upload-artifact@v4

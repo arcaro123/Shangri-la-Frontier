@@ -44,6 +44,32 @@ export class Chart{
     this.fog=new Uint8Array(r.w*r.h);
     for(const row of r.grid)for(const tile of row)if(passable(tile))this.total++;
   }
+  save(){
+    const rows:string[]=[];
+    for(let y=0;y<this.r.h;y++){
+      const offset=y*this.r.w;
+      let row='';
+      for(let x=0;x<this.r.w;x+=4){
+        let nibble=0;
+        for(let i=0;i<4&&x+i<this.r.w;i++)nibble|=this.fog[offset+x+i]<<i;
+        row=nibble.toString(16)+row;
+      }
+      rows.push(row.replace(/^0+(?=.)/,''));
+    }
+    return rows;
+  }
+  restore(rows:string[]){
+    for(let y=0;y<Math.min(this.r.h,rows.length);y++){
+      const row=rows[y];
+      for(let x=0;x<this.r.w;x++){
+        const key=y*this.r.w+x;
+        if(!this.fog[key]&&(parseInt(row[row.length-1-(x>>2)],16)&(1<<(x%4)))){
+          this.fog[key]=1;
+          if(passable(this.r.grid[y][x]))this.explored++;
+        }
+      }
+    }
+  }
   get percent(){return Math.round(100*this.explored/Math.max(1,this.total))}
   seen(tx:number,ty:number){
     return tx>=0&&tx<this.r.w&&ty>=0&&ty<this.r.h&&!!this.fog[ty*this.r.w+tx];

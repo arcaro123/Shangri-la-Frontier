@@ -12,6 +12,10 @@ La qualitat automàtica fa servir **Detall** a 960 × 540 en GPU i **Fluïdesa**
 
 Obre `?campanya=1` per veure el pròleg. Prem **Esc** per ometre’l. Al santuari, parla amb els habitants amb **G**, visita els serveis amb **M** i prepara una expedició amb **P**. Tria la classe, el camí i la llavor. Els fragments prop de les fogueres serveixen per restaurar el santuari i aprendre tècniques. Busca els segells i parla amb els habitants després de cada expedició. Les decisions canvien el final.
 
+## Desaments
+
+A **Campanya**, pots reprendre l’expedició des de l’última foguera o l’entrada del bioma. Les compres del refugi es consoliden quan tries la ruta. Fes servir **Desaments** a la portada o a la pausa per exportar una còpia, restaurar-la o importar els fitxers del joc anterior. Consulta [el detall de la conversió i els límits](src/saves/README.md).
+
 ## Exploració F6
 
 Obre la versió de prova en un ordinador amb teclat, ratolí i WebGL. Prem **V** a la sala de combat o obre `?mon=0&llavor=31749` per començar a les Profunditats. Per visitar les Coves de Cristall amb un altre traçat, prova `?mon=4&llavor=31751`.
@@ -46,7 +50,7 @@ Després de derrotar els guardians, activa el portal amb **G**. Pots continuar e
 | Mutacions | Tria’n fins a tres i confirma. La primera selecció és gratuïta a cada refugi. Canviar-la costa 40 cel·les. |
 | Relíquies | Equipa fins a dues de les set relíquies. Les combinacions actives apareixen a sota. |
 
-La ruta conserva la vida màxima, les cel·les, les armes i habilitats, les millores i les decisions mentre passes pels portals. Recarregar la pàgina, començar una altra exploració amb **M**, canviar l’equip amb **B** o sortir a la sala de pràctica reinicia la progressió de la ruta. L’enllaç reprodueix el traçat. Aquesta versió no llegeix ni escriu els desaments de la campanya original.
+La ruta conserva la vida màxima, les cel·les, les armes i habilitats, les millores i les decisions mentre passes pels portals. En exploració lliure, recarregar la pàgina, començar una altra exploració amb **M**, canviar l’equip amb **B** o sortir a la sala de pràctica reinicia la progressió de la ruta. L’enllaç reprodueix el traçat. Aquesta versió no llegeix ni escriu els desaments de la campanya original.
 
 ## Duels de la fase 5
 
@@ -114,6 +118,7 @@ python phaser/scripts/pack_benchmark.py
 python phaser/scripts/check_audio.py
 python phaser/scripts/check_bestiary.py
 python phaser/scripts/check_world.py
+python phaser/scripts/check_saves.py
 python phaser/scripts/compare_browser.py
 python phaser/scripts/check_benchmark.py
 ```
