@@ -1,2 +1,3 @@
 # narrative
-Contracte de mòdul reservat per a les fases posteriors. Els valors i recursos originals s'auditen amb l'exportador. No es declara una implementació completa en aquest bloc. Cap accés als desaments existents.
+
+Legacy conserva els vincles, les converses, els desbloquejos i les decisions entre expedicions. Les regles dels quatre finals es proven a legacy.test.ts.

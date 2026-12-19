@@ -23,7 +23,7 @@ def jsonval(x):
     if x is None or isinstance(x,(str,int,float,bool)):return x
     return repr(x)
 def actor(e,name,art_height):
-    return dict(id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),category=getattr(e,'cat','normal'),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height,cool=getattr(e,"cool",0.),armor=getattr(e,"armor",False),vulnerability=getattr(e,"vuln_mult",1.),contact=getattr(e,"contact",0.),initialTime=getattr(e,"t",0.),patrolDir=getattr(e,"dirx",1),ground=e.on_ground,stepUp=getattr(e,"step_up",False),home=[getattr(e,"home",(e.cx,e.cy))[0]-ox,getattr(e,"home",(e.cx,e.cy))[1]-oy])
+    return dict(cells=getattr(e,"cells",0),id=str(e.key) if hasattr(e,"key") else "player",name=getattr(e,"name","Espadatxí"),sheet=name,x=e.x-ox,y=e.y-oy,w=e.w,h=e.h,hp=e.hp,maxHp=e.max_hp,dmg=getattr(e,"dmg",0),face=getattr(e,"face",getattr(e,"facing",1)),flying=getattr(e,"flying",False),boss=getattr(e,"boss",False),category=getattr(e,'cat','normal'),speed=85 if getattr(e,"boss",False) else 100,artHeight=art_height,cool=getattr(e,"cool",0.),armor=getattr(e,"armor",False),vulnerability=getattr(e,"vuln_mult",1.),contact=getattr(e,"contact",0.),initialTime=getattr(e,"t",0.),patrolDir=getattr(e,"dirx",1),ground=e.on_ground,stepUp=getattr(e,"step_up",False),home=[getattr(e,"home",(e.cx,e.cy))[0]-ox,getattr(e,"home",(e.cx,e.cy))[1]-oy])
 actors=[]
 for e in g.enemies:
     name=PX.SPECIES[type(e).__name__];a=actor(e,name,e.h)
@@ -298,6 +298,8 @@ from world_objects import export_objects
 export_worlds(g,out,audit_dir)
 export_landscapes(g,out)
 export_objects(g,out)
+from home_export import export_home
+export_home(g,root,out)
 pygame.quit()
 
 from combat_traces import export_combat_traces

@@ -1,3 +1,5 @@
+import {Rewards} from '../progression/rewards';
+import {applyLegacy} from '../progression/guild';
 import type {Journey} from '../campaign/journey';
 import {clamp,type ActorSpec,type Fixture,type Input} from '../core/types';
 import {Enemy} from '../enemies/enemy';
@@ -61,6 +63,7 @@ export function advanceSeal(m:NonNullable<Region['mystery']>,steps:number[],inde
 
 const idle:Input={held:new Set(),pressed:new Set()};
 export class Expedition{
+  readonly rewards:Rewards;
   readonly transit:Transit;
   readonly pitfalls:Pitfalls;
   readonly sites:Sites;
@@ -81,6 +84,7 @@ export class Expedition{
   constructor(readonly f:Fixture,readonly r:Region,history='',readonly journey?:Journey){
     this.visited=[...new Set([...history.split(',').filter(s=>/^[0-7]$/.test(s)).map(Number),r.id])];
     if(journey){
+      if(journey.home&&r.id>=0)applyLegacy(journey,f);
       this.cells=journey.cells;
       if(journey.maxHp)f.classInfo={...f.classInfo,hp:journey.maxHp};
       f.modifiers={...f.modifiers,ranks:{...journey.ranks},mutations:journey.mutations.slice(),
@@ -92,6 +96,7 @@ export class Expedition{
     this.pitfalls=new Pitfalls(r);
     this.sites=new Sites(r,f.fracture??0);
     this.features=new Features(this);
+    this.rewards=new Rewards(this);
     this.checkpoint=r.start;
     this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
   }
@@ -116,7 +121,8 @@ export class Expedition{
     this.f.actors=this.initial;
     this.f.kit=[...old.p.kit];
     this.arena=new Arena(this.f);
-    this.features.bind();
+    this.features.bind();this.rewards.bind();
+    if(this.journey?.home)this.journey.home.defeats++;
     const p=this.arena.p;
     p.hp=p.shownHp=p.maxHp+=this.hearts*20;
     this.vault=undefined;
@@ -230,13 +236,17 @@ export class Expedition{
       if(this.vault&&!this.vault.dead)this.say('Guardià de la cambra interior');
       else{
         this.cleared.add(i);this.journey?.records.add(this.r.id);
-        if(this.vault)this.journey?.guardians.add(this.r.id);
+        if(this.vault&&this.journey&&!this.journey.guardians.has(this.r.id)){
+          if(this.journey.home)this.features.fragments+=2;
+          this.journey.guardians.add(this.r.id);
+        }
         this.say(m.story,7);
       }
     }else if(this.solved)this.say(m.story,6);
     else{
       const answer=advanceSeal(m,this.steps,Number(o.id!.slice(-1)));
       this.steps=answer.steps;this.solved=answer.solved;
+      if(this.solved&&this.journey?.home)this.features.fragments+=this.journey.home.record(this.journey,this.r.id);
       this.say(this.solved?'Segell resolt · '+m.story:answer.wrong?'El segell es reinicia. Torna a llegir la pista.':
         'Segell · '+(this.steps.map(j=>m.symbols[j]).join(' / ')||'Apagat'),this.solved?7:3);
     }
@@ -265,7 +275,10 @@ export class Expedition{
       }
       if(item?.kind==='cells')this.cells+=item.n??0;
       if(item?.id&&item.kind==='weapon'&&this.f.weapons[item.id]&&!p.kit.includes(item.id)){
+        const h=this.journey?.home;
+        if(h&&!h.unlocked.includes(item.id))h.unlocked.push(item.id);
         p.kit[p.lastSlot]=item.id;p.comboT=0;
+        if(this.f.modifiers?.gear)this.f.modifiers.gear[p.lastSlot]={id:item.id,q:0,mods:[]};
       }
       if(item?.id&&item.kind==='skill'&&this.f.skills?.[item.id]){
         const slots=[...(this.f.classInfo.skills??['granada','trampa'])] as [string,string];
@@ -295,7 +308,12 @@ export class Expedition{
       a.step(dt,idle);
     }else a.step(dt,input);
     this.transit.step(p,dt);
-    if(this.transit.found.size>found)this.say('Passadís secret descobert');
+    if(this.transit.found.size>found){
+      const h=this.journey?.home;
+      if(h&&!h.found.includes(this.r.id))h.found.push(this.r.id);
+      this.say('Passadís secret descobert');
+    }
+    this.rewards.update();
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
   }

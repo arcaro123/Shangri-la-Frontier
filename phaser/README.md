@@ -2,6 +2,10 @@
 
 La branca `migration-phaser` conté l’exploració, la sala de combat i les comparacions amb Pygame. La font de referència és la revisió `6af885aeef09fc68950e85125dc11a7aba9579fd`. La versió publicada continua a `main`.
 
+## Campanya
+
+Obre `?campanya=1` per veure el pròleg. Prem **Esc** per ometre’l. Al santuari, parla amb els habitants amb **G**, visita els serveis amb **M** i prepara una expedició amb **P**. Tria la classe, el camí i la llavor. Els fragments prop de les fogueres serveixen per restaurar el santuari i aprendre tècniques. Busca els segells i parla amb els habitants després de cada expedició. Les decisions canvien el final.
+
 ## Exploració F6
 
 Obre la versió de prova en un ordinador amb teclat, ratolí i WebGL. Prem **V** a la sala de combat o obre `?mon=0&llavor=31749` per començar a les Profunditats. Per visitar les Coves de Cristall amb un altre traçat, prova `?mon=4&llavor=31751`.

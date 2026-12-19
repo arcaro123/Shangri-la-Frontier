@@ -2,6 +2,7 @@ import {parseSeed,seeds,TILE,type Point,type Region,type Landmark} from '../worl
 import styles from './chart.css?inline';
 
 type Controls={
+  campaign?:boolean;
   close:()=>void;
   travel:(id:number,seed:number)=>void;
   arena:()=>void;
@@ -153,6 +154,7 @@ export class Chart{
         <button class="arena">Sala de combat</button>
       </footer>`;
     const get=<T extends HTMLElement=HTMLElement>(s:string)=>dialog.querySelector<T>(s)!;
+    if(options.campaign)get('footer').style.display='none';
     get('h2').textContent=r.name;
     const level=get<HTMLSelectElement>('[aria-label="Bioma"]'),seed=get<HTMLInputElement>('[aria-label="Llavor"]');
     biomes.forEach((name,i)=>level.add(new Option(name,String(i))));

@@ -28,6 +28,7 @@ export class FieldView{
     this.marks=new Landmarks(scene,r);
     this.featureView=new FeatureView(scene,run);
     this.map=new Chart(r);
+    if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66);
     const label=(size:number,color:string)=>scene.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:size+'px',color,
@@ -56,6 +57,12 @@ export class FieldView{
     this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked);
     this.shade.setPosition(left,top);
     const g=this.overlay.clear();
+    for(const o of run.rewards.shards){
+      const y=o.y+Math.sin(3*t)*3;
+      g.fillStyle(0x78edff,.22).fillCircle(o.x,y,14).fillStyle(0xd5feff).fillTriangle(o.x,y-9,o.x-6,y,o.x+6,y)
+        .fillStyle(0x46c9f5).fillTriangle(o.x,y+9,o.x-6,y,o.x+6,y);
+    }
+    for(const d of run.rewards.drops)g.fillStyle(0x32d4d8,.3).fillCircle(d.x,d.y,8).fillStyle(0xa6fffd).fillCircle(d.x,d.y,4);
     run.pitfalls.draw(g,left,top,t);
     run.sites.draw(g,left,top,t);
     if(run.active){
@@ -76,7 +83,7 @@ export class FieldView{
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;
     this.map.open(p.cx,p.cy,transit.found,{
-      close,cleared,travel:(level,seed)=>location.replace(travelURL(location.href,level,seed)),
+      campaign:!!this.run.journey?.home,close,cleared,travel:(level,seed)=>location.replace(travelURL(location.href,level,seed)),
       arena:()=>location.replace(travelURL(location.href))
     });
   }
@@ -98,6 +105,19 @@ export class FieldView{
     };
     let enter=false;
     if(run.routes.length)button('Entra al refugi',()=>{enter=true;dialog.close()});
+    else if(run.journey?.home){
+      const j=run.journey,h=j.home!;
+      button('Travessa el portal de la llum',()=>{
+        j.fragments=run.features.fragments;
+        const [title,lines]=h.book.endings[h.win(j)];
+        dialog.replaceChildren(heading);heading.textContent=title;
+        for(const text of lines){const p=document.createElement('p');p.textContent=text;dialog.append(p)}
+        dialog.oncancel=e=>e.preventDefault();
+        button('Torna al santuari',()=>{
+          dialog.onclose=null;dialog.remove();j.reset();this.travel(travelURL(location.href));
+        });
+      });
+    }
     else button('Sala de combat',()=>location.replace(travelURL(location.href)));
     button('Continua explorant',()=>dialog.close());
     dialog.onkeydown=e=>e.stopPropagation();

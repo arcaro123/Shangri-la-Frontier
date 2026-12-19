@@ -220,6 +220,7 @@ export function openBestiary(f:Fixture,id:string,close:(last:string)=>void){
         if(rank.value)params.set(rank.value[0]==='t'?'prova':'fractura',rank.value.slice(1));
         if(returning.checked)params.set('retorn','1');
       }
+      if(params.has("campanya")){params.delete("campanya");window.open(url.href,"_blank","noopener");return}
       location.replace(url.href);
     }
     challenge.onclick=()=>start(false);

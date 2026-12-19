@@ -1,3 +1,4 @@
+import type {Legacy} from '../narrative/history';
 import type {CombatModifiers} from '../core/types';
 import type {Discipline,Feature,Point} from '../world/region';
 import {WorldRandom} from '../world/generation/random';
@@ -18,6 +19,16 @@ export interface Campaign{
 // A single, in-memory expedition. A new map selected by hand starts clean.
 // No campaign data is read from the URL or the player's existing save.
 export class Journey{
+  home?:Legacy;
+  reset(){
+    this.cells=this.maxHp=this.quiet=0;
+    this.ranks={};this.gear=undefined;this.completed.clear();
+    this.mutations=[];this.recent=[];this.special=[];this.choices.length=0;
+    for(const k of Object.keys(this.benefits))delete this.benefits[k];
+    if(this.home){
+      this.home.spoken=[];this.home.heard=[];this.home.gifts=[];
+    }
+  }
   cells=0;
   fragments=0;
   maxHp=0;

@@ -19,6 +19,7 @@ export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:
 export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[]};
 export class Arena{
   director?:Director;
+  onKill?:(enemy:Enemy)=>void;
   hitFeature?:(box:Box,attack:Attack)=>void;
   private spawnIndex=0;
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
@@ -75,6 +76,7 @@ export class Arena{
     }
     if(e.spec.sheet==='slime')this.pending.push(...splitSlime(e,this));
     rewardKill(this,e.lastWeapon);
+    this.onKill?.(e);
     this.cues.push(e.spec.boss?'die':'hit');
     if(!e.spec.boss){
       const gain=this.p.onKill();

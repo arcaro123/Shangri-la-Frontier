@@ -32,7 +32,7 @@ export function stock(f:Fixture,j:Journey,seed:number,id:number,cycle:number){
   const rng=new WorldRandom(seed*65537+id*1021+cycle*31337);
   const tier=min(4,max(0,f.difficultyRules!.tiers[id]));
   // All weapons are unlocked in the exploration preview.
-  const pool=Object.keys(f.weapons).sort(),used=new Set<string>();
+  const pool=(j.home?.unlocked.slice()??Object.keys(f.weapons)).sort(),used=new Set<string>();
   const offers:Offer[]=[];
   for(const category of ['melee','ranged','magic']){
     const remaining=pool.filter(k=>!used.has(k));

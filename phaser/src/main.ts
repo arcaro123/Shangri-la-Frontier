@@ -1,4 +1,5 @@
-import type {Journey} from './campaign/journey';
+import {Legacy} from './narrative/history';
+import {Journey} from './campaign/journey';
 import Phaser from 'phaser';
 import {readRegion,regionChoice} from './world/region';
 import {worldFixture} from './world/expedition';
@@ -14,18 +15,29 @@ async function start(journey?:Journey){
     const base=await loadFixture();
     const query=new URLSearchParams(location.search);
     const choice=offline?undefined:regionChoice(query);
-    const world=choice?await readRegion(choice.id,choice.seed,journey):undefined;
+    const campaign=!offline&&!query.has('bench')&&query.get('campanya')==='1';
+    if(campaign&&!journey){
+      const asset=async (key:string)=>{
+        const res=await fetch(import.meta.env.BASE_URL+'fixture/'+key+'.json');
+        if(!res.ok)throw Error('No s’ha pogut carregar '+key);
+        return res.json();
+      };
+      const [rules,book]=await Promise.all([asset('world/rules'),asset('home/home')]);
+      journey=new Journey(rules.campaign);journey.home=new Legacy(book);
+    }
+    const world=choice?await readRegion(choice.id,choice.seed,journey):
+      journey?.home?{region:journey.home.region(),path:journey}:undefined;
     const region=world?.region;
     const setup=fromQuery(base,query);
     const f=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
-    if(!f.actors.length||!f.art.player_idle)throw Error('Fixture incomplet');
+    if((!f.actors.length&&region?.id!==-1)||!f.art.player_idle)throw Error('Fixture incomplet');
     const probe=document.createElement('canvas');
     if(!probe.getContext('webgl')&&!probe.getContext('experimental-webgl'))throw Error('WebGL no disponible');
     // Release the previous renderer and its input handlers before loading
     // the next biome. Only the live campaign object crosses a portal.
     const travel=(url:string)=>{
       history.replaceState(null,'',url);
-      message.textContent='VORTEX · Entrant al bioma…';
+      message.textContent='VORTEX · Carregant…';
       window.vortexPreview=undefined;
       const path=world!.path;
       game.events.once(Phaser.Core.Events.DESTROY,()=>setTimeout(()=>void start(path),0));

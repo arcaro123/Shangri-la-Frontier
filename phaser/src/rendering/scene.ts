@@ -1,3 +1,6 @@
+import {Hall,loadHall} from '../sanctuary/hall';
+import {prologue} from '../narrative/intro';
+import {panel} from '../sanctuary/menu';
 import type {Journey} from '../campaign/journey';
 import Phaser from 'phaser';
 import {Fixture,Action,Input} from '../core/types';
@@ -47,11 +50,12 @@ export class CombatScene extends Phaser.Scene{
   private air!:Phaser.GameObjects.Graphics;
   trace:{tick:number;x:number;y:number;hp:number;shownHp:number;enemyPoses:{actor:number;kind:string;pose:{sheet:string;index:number;face:number;alpha:number}|null;visual:{time:number;state:string;vx:number;vy:number;face:number;hp:number;age:number;timer:number;walkPhase:number|null;hurtUntil:number;shotAt:number|null}}[];playerPose:{sheet:string;index:number;face:number};playerVisual:{ground:boolean;vx:number;vy:number;anim:number;roll:number;stun:number;hurt:number;jump:number;land:number;stride:number|null;transition:number;attack:{id:string;t:number;combo:number}|null};bossPose:{sheet:string;index:number;face:number}|null;bossVisual:{time:number;tele:number;swing:number;actionAge:number;stateAge:number};enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   private run?:Expedition;
-  private field?:FieldView;
+  private field?:FieldView|Hall;
   constructor(readonly f:Fixture,readonly region?:Region,readonly journey?:Journey,readonly travel?:(url:string)=>void){super('combat')}
   preload(){
     const image=(name:string)=>this.load.image(name,imageURL(name));
-    if(this.region){
+    if(this.region?.id===-1)loadHall(this,this.journey!.home!);
+    else if(this.region){
       loadLandscape(this,this.region);loadLandmarks(this,this.region);
     }else this.load.image('arena',imageURL(this.f.guardianId?'motion/chamber':'arena'));
     if(this.f.guardianId==='KingBoss'||this.region?.id===5)for(let phase=1;phase<=3;phase++)image('motion/monument_'+phase);
@@ -74,7 +78,7 @@ export class CombatScene extends Phaser.Scene{
     pipelines.add('LightPipeline',new LightPipeline(this.game));
     if(this.region){
       this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'',this.journey);
-      this.field=new FieldView(this,this.run,this.travel!);
+      this.field=this.region.id===-1?new Hall(this,this.run,this.travel!,()=>this.pauseGame()):new FieldView(this,this.run,this.travel!);
     }
     this.arena=this.run?.arena??new Arena(this.f);
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
@@ -126,7 +130,11 @@ export class CombatScene extends Phaser.Scene{
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
       if(this.choosing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
       this.audio.unlock();
+      if(!this.bench&&ev.code==='Escape'){ev.preventDefault();this.pauseGame();return}
       if(this.run){
+        if(this.field instanceof Hall&&['KeyP','KeyG','Enter'].includes(ev.code)){
+          const id=ev.code==='KeyP'?'play':this.field.near()??'play';this.explore(id);return;
+        }
         if(ev.code==='KeyM'){this.explore();return}
         if(ev.code==='Enter'&&this.arena.p.hp<=0){
           this.run.retry();this.arena=this.run.arena;
@@ -144,7 +152,7 @@ export class CombatScene extends Phaser.Scene{
       if(ev.code==='KeyN'){this.bestiary();return}
       if(ev.code==='KeyB'){this.chooseKit();return}
       const p=this.arena.p;
-      if(!p.attack){
+      if(!p.attack&&!this.journey?.home){
         const quick:Record<string,string>={Digit1:'espasa',Digit2:'llanca',Digit3:'arc'};
         const id=quick[ev.code];
         if(id&&id!==p.kit[0]){
@@ -184,12 +192,36 @@ export class CombatScene extends Phaser.Scene{
     if(this.f.guardianId)this.lastEntry=this.f.guardianId;
     const entry=new URLSearchParams(location.search).get('bestiari');
     if(!this.bench&&entry!==null)this.bestiary(entry);
+    if(this.journey?.home&&!this.journey.home.intro&&this.field instanceof Hall){
+      this.choosing=true;prologue(this.journey.home,()=>this.resumeGame());
+    }
   }
-  private explore(){
+  private resumeGame(){this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
+  private pauseGame(){
+    this.choosing=true;this.held.clear();this.edges.clear();
+    const {dialog,title,add,main,button}=panel(),j=this.journey;
+    title('Pausa',this.region?.name??'Sala de combat');
+    let after=()=>this.resumeGame();
+    const kit=this.arena.p.kit;
+    for(const id of kit)add(main,'p',this.f.weapons[id].name+' · '+(this.f.weapons[id].desc??''));
+    const row=add(main,'section');
+    if(j?.home&&this.run&&this.field instanceof FieldView)button(row,'Torna al santuari',()=>{
+      main.replaceChildren();add(main,'p','Vols abandonar l’expedició? Conservaràs els fragments i els descobriments.');
+      button(main,'Abandona i torna',()=>{
+        j.fragments=this.run!.features.fragments;j.reset();
+        after=()=>this.travel!(travelURL(location.href));dialog.close();
+      });
+    });
+    if(!j?.home)button(row,'Santuari',()=>location.assign('?campanya=1'));
+    dialog.onclose=()=>{dialog.remove();after()};
+    document.body.append(dialog);dialog.showModal();
+  }
+  private explore(id='play'){
     if(this.bench||this.choosing)return;
     if(!this.field){location.replace(travelURL(location.href,0));return}
     this.choosing=true;this.held.clear();this.edges.clear();
-    this.field.openMap(()=>{this.last=performance.now();this.choosing=false});
+    if(this.field instanceof Hall)this.field.openMap(()=>this.resumeGame(),id);
+    else this.field.openMap(()=>this.resumeGame());
   }
   private lastEntry='DragonBoss';
   private bestiary(entry=this.lastEntry){
@@ -209,6 +241,10 @@ export class CombatScene extends Phaser.Scene{
   }
   private chooseKit(){
     if(this.bench||this.choosing)return;
+    if(this.journey?.home){
+      if(this.field instanceof Hall)this.explore('forge');else this.pauseGame();
+      return;
+    }
     this.choosing=true;
     this.held.clear();this.edges.clear();
     openLoadout({...this.f,kit:this.arena.p.kit},(id,kit,skills,mode)=>{
