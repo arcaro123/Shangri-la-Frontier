@@ -1,3 +1,4 @@
+import type {Journey} from '../campaign/journey';
 import {clamp,type ActorSpec,type Fixture,type Input} from '../core/types';
 import {Enemy} from '../enemies/enemy';
 import {combatProfile,difficulty} from '../enemies/difficulty';
@@ -76,8 +77,15 @@ export class Expedition{
   private vault?:Enemy;
   private hearts=0;
   private wave='';
-  constructor(readonly f:Fixture,readonly r:Region,history=''){
+  private rested=false;
+  constructor(readonly f:Fixture,readonly r:Region,history='',readonly journey?:Journey){
     this.visited=[...new Set([...history.split(',').filter(s=>/^[0-7]$/.test(s)).map(Number),r.id])];
+    if(journey){
+      this.cells=journey.cells;
+      if(journey.maxHp)f.classInfo={...f.classInfo,hp:journey.maxHp};
+      f.modifiers={...f.modifiers,ranks:{...journey.ranks},mutations:journey.mutations.slice(),
+        relics:[...journey.equipped],gear:journey.gear??f.modifiers?.gear};
+    }
     this.initial=f.actors;
     this.arena=new Arena(f);
     this.transit=new Transit(r);
@@ -155,6 +163,11 @@ export class Expedition{
     const boss=(a.director??a.guardian)?.e;
     if(o.kind==='boss'?boss?.dead:!a.enemies.some(e=>!e.dead&&e.spec.id.startsWith(this.wave))){
       this.cleared.add(this.encounter);this.encounter=-1;this.transit.lock();
+      if(o.kind==='boss'&&this.journey){
+        const j=this.journey;
+        j.owned.add(['memory','heart','compass','clock','seed','clock','memory','heart'][this.r.id]);
+        if(j.equipped.has('memory'))this.cells+=j.equipped.has('seed')?30:20;
+      }
       if(o.kind==='ambush'&&o.reward){
         this.r.objects.push({kind:'chest',x:o.x,y:o.y,name:o.name,id:o.reward.id??o.reward.kind,reward:o.reward});
         p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
@@ -215,7 +228,11 @@ export class Expedition{
         this.vault.cool=1.4;
       }
       if(this.vault&&!this.vault.dead)this.say('Guardià de la cambra interior');
-      else{this.cleared.add(i);this.say(m.story,7)}
+      else{
+        this.cleared.add(i);this.journey?.records.add(this.r.id);
+        if(this.vault)this.journey?.guardians.add(this.r.id);
+        this.say(m.story,7);
+      }
     }else if(this.solved)this.say(m.story,6);
     else{
       const answer=advanceSeal(m,this.steps,Number(o.id!.slice(-1)));
@@ -232,6 +249,7 @@ export class Expedition{
     if(dir)return false;
     if(!o)return this.features.use();
     if(o.kind==='bench'){
+      if(!this.rested&&this.journey?.equipped.has('seed')){this.cells+=10;this.rested=true}
       this.checkpoint=[o.x,o.y];p.hp=p.maxHp;
       p.flasks=Math.max(1,p.maxFlasks-((this.f.fracture??0)>=2?1:0));this.say('Foguera activada · Vida i flascons recuperats');
     }else if(o.kind==='heart'){

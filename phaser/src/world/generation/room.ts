@@ -1,3 +1,4 @@
+import type {Campaign} from '../../campaign/journey';
 import type {EnemySize} from '../../core/types';
 import type {Discipline,Landmark,Lift,Point,Region,Ruin,Secret,Spawn} from '../region';
 import type {Site} from '../sites';
@@ -13,6 +14,7 @@ type Chart={
   gallery:string;galleryWeapons:string[];features:[string,string,string,string,number][];
 };
 export type Rules={
+  campaign:Campaign;
   charts:Chart[];weights:[string,number][];bodies:Record<string,Body[]>;
   ruins:Ruin[];disciplines:Discipline[][];
   weapons:string[];skills:string[];names:Record<string,string>;

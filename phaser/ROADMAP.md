@@ -11,13 +11,27 @@ No substituir main ni modificar altres jocs. Es treballa en ordre, sense aprovac
 | F4 Animacions | Implementada i provada per als personatges | Reutilitzar art i animacions aprovades amb els timings originals. |
 | F5 Enemics i guardians | Implementada i provada a la sala | 10 espècies, 8 guardians, IA, patrons, variants i dificultat del combat. |
 | F6 Generació del món | Implementada i provada als vuit biomes | Generació per llavor, biomes, sales, secrets i exploració. |
-| F7 Santuari, història i progressió | Pendent | NPC, diàlegs, decisions, esdeveniments, relíquies i progressió. |
+| F7 Santuari, història i progressió | En curs | Trobades, decisions, refugis i progressió durant la ruta implementats. Queden el santuari principal, les missions i els finals. |
 | F8 Interfícies i àudio | Pendent | Menús, HUD, inventaris, música, sons i configuració. |
 | F9 Rendiment | Pendent | Campanya completa, càrrega, memòria i objectiu 60 FPS. |
 | F10 Desaments | Pendent | Lectura, migració segura, comprovacions i preservació dels desaments originals. |
 | F11 Publicació i proves | Pendent | Previsualització separada a GitHub Pages; proves completes, sense substituir main sense validació. |
 
+## Progressió F7
+
+La [primera part de F7](README.md#expedicions-i-refugis-de-f7) connecta els biomes durant una expedició. El jugador manté les decisions i les recompenses quan passa pels portals. La previsualització ofereix totes les armes al mercat. El desbloqueig persistent i el retorn al santuari principal queden pendents.
+
+| Prova | Cobertura |
+|---|---|
+| Trobades | 20 situacions, dues opcions per situació i dos estats de vida, flascons i cel·les. Es comparen 80 resultats amb les funcions del joc original. |
+| Mercat | 64 inventaris de tres armes amb qualitat, preu i modificadors. Quatre llavors, vuit biomes i dues tandes d’ofertes. |
+| Refugi | Compres, recuperació d’armes, forja, descomptes, encàrrecs, nou mutacions, set relíquies i cinc disciplines. |
+| Continuïtat | Tres expedicions de cinc biomes amb el Tanc i equipament llegendari. Travessen les Profunditats, les Mines, les Coves de Gel, la Fortalesa i el Camí cap a la Llum. |
+| Navegador | La llavor 415 permet arribar caminant a la cartògrafa. Es prova el rebuig per manca de cel·les, la tria amb teclat i la represa del joc. |
+
 ## Exploració F6
+
+La [validació de F6](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50407710012) va superar les 826 proves, les comprovacions de navegador i la comparació dels motors.
 
 La [primera versió jugable](https://github.com/arcaro123/Shangri-la-Frontier/actions/runs/50355437576) va superar 698 proves amb 24 mapes preparats. Ara el navegador [genera el món en TypeScript](README.md#exploració-f6) amb les regles de la versió original i la llavor que escull el jugador. Els mapes de Python es queden a `phaser-audit/world` per a les proves. La sala de pràctica i la comparació de F2 funcionen sense descarregar les regles ni l’art del món.
 

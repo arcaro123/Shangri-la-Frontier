@@ -1,3 +1,4 @@
+import type {Journey} from '../campaign/journey';
 import Phaser from 'phaser';
 import {Fixture,Action,Input} from '../core/types';
 import {Arena} from '../world/arena';
@@ -47,7 +48,7 @@ export class CombatScene extends Phaser.Scene{
   trace:{tick:number;x:number;y:number;hp:number;shownHp:number;enemyPoses:{actor:number;kind:string;pose:{sheet:string;index:number;face:number;alpha:number}|null;visual:{time:number;state:string;vx:number;vy:number;face:number;hp:number;age:number;timer:number;walkPhase:number|null;hurtUntil:number;shotAt:number|null}}[];playerPose:{sheet:string;index:number;face:number};playerVisual:{ground:boolean;vx:number;vy:number;anim:number;roll:number;stun:number;hurt:number;jump:number;land:number;stride:number|null;transition:number;attack:{id:string;t:number;combo:number}|null};bossPose:{sheet:string;index:number;face:number}|null;bossVisual:{time:number;tele:number;swing:number;actionAge:number;stateAge:number};enemyHp:number[];contacts:number;grossDamage:number;actors:{kind:string;x:number;y:number;vx:number;vy:number;state:string;hp:number}[]}[]=[];
   private run?:Expedition;
   private field?:FieldView;
-  constructor(readonly f:Fixture,readonly region?:Region){super('combat')}
+  constructor(readonly f:Fixture,readonly region?:Region,readonly journey?:Journey,readonly travel?:(url:string)=>void){super('combat')}
   preload(){
     const image=(name:string)=>this.load.image(name,imageURL(name));
     if(this.region){
@@ -72,8 +73,8 @@ export class CombatScene extends Phaser.Scene{
     pipelines.add('BackdropPipeline',new BackdropPipeline(this.game));
     pipelines.add('LightPipeline',new LightPipeline(this.game));
     if(this.region){
-      this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'');
-      this.field=new FieldView(this,this.run);
+      this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'',this.journey);
+      this.field=new FieldView(this,this.run,this.travel!);
     }
     this.arena=this.run?.arena??new Arena(this.f);
     this.cameras.main.setZoom(1.5).centerOn(this.f.width/2,this.f.height/2);
@@ -149,7 +150,12 @@ export class CombatScene extends Phaser.Scene{
         if(id&&id!==p.kit[0]){
           if(p.kit[1]===id)p.kit[1]=p.kit[0];
           p.kit[0]=id;p.comboT=0;
-          if(this.f.modifiers?.gear)this.f.modifiers.gear=p.kit.map(id=>({id,q:4,mods:[]}));
+          const mods=this.f.modifiers;
+          if(mods?.gear){
+            const previous=mods.gear;
+            const legendary=new URLSearchParams(location.search).get('mode')==='legend';
+            mods.gear=p.kit.map(id=>previous.find(item=>item.id===id)??{id,q:legendary?4:0,mods:[]});
+          }
         }
       }
       const a=map[ev.code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}

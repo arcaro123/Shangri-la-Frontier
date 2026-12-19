@@ -6,6 +6,7 @@ type Image=Phaser.GameObjects.Image;
 const {abs}=Math;
 
 export function featureFrame(o:FieldObject){
+  if(o.event)return 'event-'+o.event.scene+'-'+Number(o.done);
   if(o.ruin)return 'feature-'+o.kind+'-'+Number(o.restored);
   return o.choices?'gallery-relic-1':'feature-'+o.kind;
 }
@@ -19,6 +20,10 @@ export class FeatureView{
   draw(g:Phaser.GameObjects.Graphics,left:number,top:number,time:number){
     const {features,r,arena:{p}}=this.run;
     let hint='';
+    if(features.companion){
+      const x=p.cx-p.face*28,y=p.cy-22+Math.sin(time*4)*6;
+      g.fillStyle(0x87e6c4,.16).fillCircle(x,y,13).fillStyle(0xcdf5db).fillCircle(x,y,4);
+    }
     if(r.gallery){
       const {landings,name,annex,floor}=r.gallery;
       for(const [tx,ty] of landings){

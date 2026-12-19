@@ -22,7 +22,21 @@ Al mapa pots triar entre vuit biomes. Escriu una llavor entre **0 i 4294967295**
 
 Segueix els senyals de fletxa amunt per pujar a les galeries. Prem **G** davant de l’altar de ressonància per escollir una disciplina. Als llocs excepcionals pots examinar el testimoni o gastar cel·les per restaurar-lo. **Esc** et permet marxar sense decidir. Prova `?mon=2&llavor=10` per buscar l’Hivernacle de la llum al Pantà Fosc.
 
-La foguera, els cors, les cel·les i els descobriments duren la visita al mapa. Les recompenses dels cofres i les reserves s’apliquen directament. Tornar a carregar la pàgina reinicia la visita. Aquesta versió no accedeix als desaments de la campanya.
+## Expedicions i refugis de F7
+
+Per provar una trobada a prop de l’entrada, obre `?mon=0&llavor=415`. Avança cap a la dreta amb **D** fins que vegis **Estudi dels passatges**. Prem **G**. Pots anotar les marques de franc o finançar els mapes amb 18 cel·les. El finançament et dona 20 cel·les quan triïs la pròxima ruta. Fes servir les fletxes i **Retorn** o el ratolí. **Esc** tanca la trobada sense prendre cap decisió.
+
+Després de derrotar els guardians, activa el portal amb **G**. Pots continuar explorant o entrar al refugi. L’entrada al refugi tanca el bioma, recupera la vida i els flascons i liquida els lliuraments pendents.
+
+| Servei | Què hi pots fer |
+|---|---|
+| Rutes | Consulta la recompensa de cada destinació i tria el bioma següent. |
+| Mercat | Compra per a la mà J o K. Pots recuperar l’arma anterior abans de sortir. Renovar les tres ofertes costa 45 cel·les i només es pot fer una vegada per refugi. |
+| Forja | Afegeix modificadors compatibles a cada arma fins a la qualitat èpica. |
+| Mutacions | Tria’n fins a tres i confirma. La primera selecció és gratuïta a cada refugi. Canviar-la costa 40 cel·les. |
+| Relíquies | Equipa fins a dues de les set relíquies. Les combinacions actives apareixen a sota. |
+
+La ruta conserva la vida màxima, les cel·les, les armes i habilitats, les millores i les decisions mentre passes pels portals. Recarregar la pàgina, començar una altra exploració amb **M**, canviar l’equip amb **B** o sortir a la sala de pràctica reinicia la progressió de la ruta. L’enllaç reprodueix el traçat. Aquesta versió no llegeix ni escriu els desaments de la campanya original.
 
 ## Duels de la fase 5
 

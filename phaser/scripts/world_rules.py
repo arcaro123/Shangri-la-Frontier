@@ -1,5 +1,6 @@
 """Small, seed-independent inputs to the browser world generator."""
 from dataclasses import asdict
+from journey_rules import rules as journey_rules
 
 from deepcells import bestiary, biome_dynamic, exploration, levels, longquest, maze
 from deepcells import map_geometry, terrain_detail, themes, vortex_galleries
@@ -51,7 +52,7 @@ def export_rules():
     ruins = [dict(kind=kind, name=name, biomes=biomes, color=color, description=desc,
                   lore=lore, label=label, cost=cost)
              for kind, (name, biomes, color, desc, lore, label, cost) in rare_landmarks.SITES.items()]
-    return dict(charts=charts, bodies=bodies, weights=levels.CAT_WEIGHTS, ruins=ruins,
+    return dict(campaign=journey_rules(), charts=charts, bodies=bodies, weights=levels.CAT_WEIGHTS, ruins=ruins,
                 disciplines=[[dict(id=k, name=vortex_attunements.NAMES[k], text=vortex_attunements.DETAILS[k])
                               for k in pair] for pair in vortex_attunements.PAIRS],
                 weapons=levels.WEAPON_POOL, skills=levels.SKILL_POOL,

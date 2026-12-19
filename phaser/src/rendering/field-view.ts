@@ -1,3 +1,4 @@
+import {openRefuge} from '../ui/refuge';
 import type Phaser from 'phaser';
 import {clamp} from '../core/types';
 import type {Expedition} from '../world/expedition';
@@ -21,7 +22,7 @@ export class FieldView{
   private x=NaN;
   private y=NaN;
   left=0;top=0;
-  constructor(readonly scene:Phaser.Scene,readonly run:Expedition){
+  constructor(readonly scene:Phaser.Scene,readonly run:Expedition,private travel:(url:string)=>void){
     const r=run.r;
     this.land=new Landscape(scene,r);
     this.marks=new Landmarks(scene,r);
@@ -67,7 +68,7 @@ export class FieldView{
     const hint=this.featureView.draw(g,left,top,t);
     for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
     run.features.reveals.length=0;
-    this.map.reveal(p.cx,p.cy,transit.found);
+    this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
     this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' cel·les');
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
     this.label(this.prompt,320,278,run.prompt||(p.hp>0&&!run.active?hint:''));
@@ -87,7 +88,7 @@ export class FieldView{
     dialog.innerHTML='<style>.vx-routes::backdrop{background:#04080ed6}.vx-routes button{padding:10px 16px;background:#25334a;color:#fff4d5;border:1px solid #967b56;cursor:pointer;margin:6px}.vx-routes button:hover{background:#665437}</style>';
     const heading=document.createElement('h2');
     heading.style.cssText='font:600 26px Georgia;color:#ffdd99;margin:0 0 12px';
-    heading.textContent=run.routes.length?'Tria el pròxim bioma':'Has arribat al final del camí';
+    heading.textContent=run.routes.length?'Portal del refugi':'Has arribat al final del camí';
     dialog.append(heading);
     const summary=document.createElement('p');
     summary.textContent=r.name+' · '+this.map.percent+' % explorat · '+run.cells+' cel·les';
@@ -95,17 +96,22 @@ export class FieldView{
     const button=(name:string,action:()=>void)=>{
       const el=document.createElement('button');el.textContent=name;el.onclick=action;dialog.append(el);
     };
-    for(const id of run.routes)button(run.f.difficultyRules!.names[id],()=>{
-      const next=new URL(travelURL(location.href,id,r.seed,run.visited));
-      const q=next.searchParams,p=run.arena.p;
-      q.set('classe',run.f.classInfo.id??'espadatxi');q.set('j',p.kit[0]);q.set('k',p.kit[1]);
-      if(run.f.classInfo.skills){q.set('e',run.f.classInfo.skills[0]);q.set('r',run.f.classInfo.skills[1])}
-      location.replace(next.href);
-    });
-    if(!run.routes.length)button('Sala de combat',()=>location.replace(travelURL(location.href)));
+    let enter=false;
+    if(run.routes.length)button('Entra al refugi',()=>{enter=true;dialog.close()});
+    else button('Sala de combat',()=>location.replace(travelURL(location.href)));
     button('Continua explorant',()=>dialog.close());
     dialog.onkeydown=e=>e.stopPropagation();
-    dialog.onclose=()=>{dialog.remove();run.departure=false;close()};
+    dialog.onclose=()=>{
+      dialog.remove();
+      if(!enter){run.departure=false;close();return}
+      openRefuge(run,id=>{
+        const next=new URL(travelURL(location.href,id,r.seed,run.visited));
+        const q=next.searchParams,gear=run.journey!.gear!;
+        q.set('classe',run.f.classInfo.id??'espadatxi');q.set('j',gear[0].id);q.set('k',gear[1].id);
+        if(run.f.classInfo.skills){q.set('e',run.f.classInfo.skills[0]);q.set('r',run.f.classInfo.skills[1])}
+        this.travel(next.href);
+      });
+    };
     document.body.append(dialog);dialog.showModal();
   }
 }

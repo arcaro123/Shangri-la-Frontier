@@ -1,3 +1,4 @@
+import {Journey,schedule} from '../../campaign/journey';
 import {finishFeatures,placeFeatures} from './features';
 import type {Landmark,Point,Region,Spawn} from '../region';
 import type {Site} from '../sites';
@@ -67,7 +68,7 @@ function sites(r:Room,objects:Landmark[]){
 }
 
 export const maxSeed=0xffffffff;
-export function generateRegion(rules:Rules,id:number,seed:number):Region{
+export function generateRegion(rules:Rules,id:number,seed:number,journey=new Journey(rules.campaign)):Region{
   if(!Number.isInteger(id)||!rules.charts[id]||!Number.isInteger(seed)||seed<0||seed>maxSeed)
     throw Error('Bioma o llavor fora de rang');
   const r=new Room(rules,id,seed);
@@ -76,6 +77,7 @@ export function generateRegion(rules:Rules,id:number,seed:number):Region{
   anchor(r);
   vault(r);
   const plan=placeFeatures(r);
+  const events=schedule(seed,id,journey,plan.storySpots,plan.candidates,plan.features);
   galleries(r);
   for(const prop of r.decor)prop[4]=r.theme(tile(prop[1]));
   flora(r);
@@ -94,7 +96,7 @@ export function generateRegion(rules:Rules,id:number,seed:number):Region{
   finishFeatures(r,plan,enemies);
   const {w,h,chart,start,portal,lifts,secrets,points,edges,main,decor,torches,mystery}=r;
   const result:Region={id,seed,w,h,name:chart.name,theme:chart.theme,next:chart.next.slice(),grid:r.rows.map(row=>row.join('')),
-    start,portal,lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,storySpots:plan.storySpots,sites:sites(r,objects)};
+    start,portal,lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,events,storySpots:plan.storySpots,sites:sites(r,objects)};
   if(r.exterior)result.exterior=r.exterior;
   if(r.gallery)result.gallery=r.gallery;
   return result;

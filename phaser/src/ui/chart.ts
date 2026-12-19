@@ -49,11 +49,11 @@ export class Chart{
   }
   /** vortex_fast.spans uses an ellipse twice as wide as it is high. A new
    * secret may be discovered even without the player leaving their tile. */
-  reveal(x:number,y:number,found:Set<number>){
+  reveal(x:number,y:number,found:Set<number>,radius=14){
     const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE),cell=ty*r.w+tx;
     if(cell===this.previous&&this.secrets===found.size)return;
     this.previous=cell;this.secrets=found.size;
-    this.revealArea(x,y,found,14);
+    this.revealArea(x,y,found,radius);
   }
   revealArea(x:number,y:number,found:Set<number>,radius:number){
     const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);

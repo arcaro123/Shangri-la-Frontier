@@ -1,6 +1,8 @@
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import type {Action,Fixture} from '../src/core/types';
+import {Journey} from '../src/campaign/journey';
+import {Refuge} from '../src/campaign/refuge';
 import {fromQuery} from '../src/classes/loadout';
 import {generateRegion} from '../src/world/generation';
 import type {Rules} from '../src/world/generation/room';
@@ -12,13 +14,13 @@ const base:Fixture=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8'));
 
 // Use route nodes as waypoints. The driver reads the simulation but only
 // acts through movement, combat and interaction controls available in play.
-// These are separate visits with strong gear, not a balance test.
-for(const seed of seeds)for(let n=0;n<8;n++)it('walks '+seed+' / '+n+' from entry to portal',()=>{
+// The player uses strong training gear to isolate route accessibility.
+function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campaign)){
   const armored=n===5||n===6, rest=n===5&&seed===31749;
   const distance=rest?72:armored?65:78;
-  const r=generateRegion(rules,n,seed);
-  const q=new URLSearchParams('classe=tanc&j='+(armored?'gran':'guadanya')+'&k=tom_llamps&e=barrera&r=cura&mode=legend');
-  const g=new Expedition(worldFixture(fromQuery(base,q),r,q),r),a=g.arena,p=a.p;
+  const r=generateRegion(rules,n,seed,journey);
+  const q=new URLSearchParams('classe=tanc&j='+sword+'&k=tom_llamps&e=barrera&r=cura&mode=legend');
+  const g=new Expedition(worldFixture(fromQuery(base,q),r,q),r,[...journey.completed].join(','),journey),a=g.arena,p=a.p;
   let last=new Set<Action>(),waypoint=1,timeout=0;
   const path=[...r.main,'portal'];
   for(let tick=0;tick<24000&&!g.departure;tick++){
@@ -66,4 +68,30 @@ for(const seed of seeds)for(let n=0;n<8;n++)it('walks '+seed+' / '+n+' from entr
   expect(p.hp).toBeGreaterThan(0);
   expect(g.unlocked).toBe(true);
   expect(g.departure).toBe(true);
+  return g;
+}
+
+for(const seed of seeds)for(let n=0;n<8;n++)it('walks '+seed+' / '+n+' from entry to portal',()=>{
+  walk(seed,n,n===5||n===6?'gran':'guadanya');
+},30000);
+
+for(const seed of seeds)it('carries gear, mutations and route bonuses through five biomes on '+seed,()=>{
+  const journey=new Journey(rules.campaign),route=[0,1,3,6,5];
+  for(const [index,n] of route.entries()){
+    const g=walk(seed,n,'gran',journey);
+    expect(g.visited).toEqual(route.slice(0,index+1));
+    expect(g.arena.p.kit).toEqual(['gran','tom_llamps']);
+    if(n===5){
+      expect(g.routes).toEqual([]);
+      expect(g.f.modifiers?.mutations).toEqual(['duel','guard','focus']);
+      expect(g.f.modifiers?.relics).toContain('memory');
+      expect(g.cells).toBeGreaterThanOrEqual(80);
+      expect(g.arena.p.maxHp).toBeGreaterThanOrEqual(158);
+      break;
+    }
+    const home=new Refuge(g);
+    expect(home.confirm(['duel','guard','focus'])).toBe('');
+    if(!journey.equipped.has('memory'))expect(journey.relic('memory')).toBe('');
+    expect(home.leave(route[index+1])).toBe(true);
+  }
 },30000);

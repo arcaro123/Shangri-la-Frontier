@@ -9,7 +9,7 @@ from itertools import product
 import pygame
 
 from deepcells import biome_depth as depth, maze, sprites as art, terrain_detail as terrain
-from deepcells import expedition_features, rare_landmarks, vortex_galleries
+from deepcells import encounter_context, expedition_features, rare_landmarks, vortex_galleries
 from deepcells.themes import DECOR, THEMES
 
 
@@ -63,6 +63,10 @@ def _props(theme):
             if index in biomes:
                 for restored in (0, 1):
                     yield f'feature-{kind}-{restored}', rare_landmarks.architecture(kind, restored)
+        for kind in encounter_context.DETAILS:
+            yield 'vignette-' + kind, encounter_context.vignette(index, kind)
+            for done in (0, 1):
+                yield f'event-{kind}-{done}', encounter_context.stage(index, kind, bool(done))
         yield 'gallery', vortex_galleries.centerpiece(theme)
         for i in (0, 1):
             yield f'gallery-arch-{i}', vortex_galleries.architecture(theme, 192, i)
@@ -94,7 +98,7 @@ def _atlas(game, theme, folder):
     images = [*_props(theme), *_tiles(game, theme)]
     images.sort(key=lambda pair: -pair[1].get_height())
     frames = {}
-    canvas = pygame.Surface((1024, 2048), pygame.SRCALPHA)
+    canvas = pygame.Surface((1280, 2048), pygame.SRCALPHA)
     x = y = row = 0
     for name, image in images:
         w, h = image.get_size()

@@ -12,14 +12,15 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
     <small></small><h2 id="vx-discovery-title"></h2><p></p></div></header>
     <section></section><footer><span role="status"></span><button>Esc · Marxar</button></footer>`;
   const text=(key:string,value:string)=>{dialog.querySelector(key)!.textContent=value};
-  const frame=scene.textures.getFrame('land-'+game.r.theme,featureFrame(o));
+  const image=o.event?'vignette-'+o.event.scene:featureFrame(o);
+  const frame=scene.textures.getFrame('land-'+game.r.theme,image);
   const canvas=dialog.querySelector('canvas')!;
   canvas.width=frame.cutWidth;canvas.height=frame.cutHeight;
   canvas.getContext('2d')!.drawImage(frame.source.image as HTMLImageElement,
     frame.cutX,frame.cutY,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
-  text('small',o.ruin?'Lloc excepcional':game.r.gallery!.name);
+  text('small',o.event?'Trobada d’expedició':o.ruin?'Lloc excepcional':game.r.gallery!.name);
   text('h2',o.name);
-  text('p',o.ruin?.description??'Tria una disciplina per a aquest bioma. La tria dura fins que surtis del mapa.');
+  text('p',o.event?.description??o.ruin?.description??'Tria una disciplina. Els seus efectes duren tota la ruta.');
   text('footer span',game.cells+' cel·les · '+features.fragments+' fragments');
   const choose=(i:0|1|2)=>{
     const error=features.resolve(i);
@@ -31,7 +32,9 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
     b.textContent=name;note.textContent=detail;b.append(note);b.onclick=()=>choose(i);
     dialog.querySelector('section')!.append(b);
   }
-  if(o.ruin){
+  if(o.event){
+    o.event.choices.forEach((c,i)=>add(i as 0|1,c.label,c.detail+(c.cost?' · '+c.cost+' cel·les':'')));
+  }else if(o.ruin){
     add(0,'Examinar el testimoni','Llegeix la història del lloc sense gastar cel·les');
     const effect=o.kind==='glasshouse'?'Recupera un 25 % de vida':'Revela les galeries properes';
     add(1,o.ruin.label,o.ruin.cost+' cel·les · +1 fragment · '+effect);

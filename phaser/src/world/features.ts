@@ -1,3 +1,4 @@
+import {describe,resolveEvent} from '../campaign/events';
 import {overlap,type Box} from '../core/types';
 import type {Attack} from '../combat/attack';
 import type {Feature} from './region';
@@ -14,9 +15,22 @@ export class Features{
   protected=false;
   seal=false;
   fragments=0;
+  companion=false;
   choice?:FieldObject;
   constructor(private run:Expedition){
     this.objects=(run.r.features??[]).map(o=>({...o,done:false,restored:false,elapsed:0,hits:0,vx:0}));
+    const j=run.journey;
+    if(j){
+      this.fragments=j.fragments;
+      for(const o of this.objects){
+        if(o.choices)o.choices=j.offer(run.r.seed,run.r.id,o.choices);
+        if(o.ruin&&j.restored.has(o.kind))o.restored=true;
+      }
+      for(const o of run.r.events??[]){
+        const event=describe(j,o.kind,run.r.id);
+        this.objects.push({...o,name:event.title,event,done:false,restored:false,elapsed:0,hits:0,vx:0});
+      }
+    }
     this.bind();
   }
   bind(){this.run.arena.hitFeature=(box,attack)=>this.hit(box,attack)}
@@ -77,21 +91,28 @@ export class Features{
   resolve(index:0|1|2):string{
     const g=this.run,p=g.arena.p,o=this.choice;
     if(index===2||!o||o.done){this.choice=undefined;return ''}
-    if(o.ruin){
+    if(o.event){
+      const error=resolveEvent(g,o,index,this.enemies(o).length>0);
+      if(error)return error;
+    }else if(o.ruin){
       if(this.enemies(o).length)return 'Encara hi ha enemics a prop.';
       if(index===1){
+        if(o.restored)return 'Ja has restaurat aquest testimoni.';
         if(g.cells<o.ruin.cost)return 'No tens prou cel·les per restaurar aquest lloc.';
-        g.cells-=o.ruin.cost;this.fragments++;o.restored=true;
+        g.cells-=o.ruin.cost;this.fragments++;o.restored=true;g.journey?.restored.add(o.kind);
         if(o.kind==='glasshouse')p.hp=min(p.maxHp,p.hp+p.maxHp*.25);
         else this.reveal(o,o.kind==='routes'?22:o.kind==='observatory'?18:12);
         g.say('Testimoni restaurat · +1 fragment');
       }else{this.reveal(o,8);g.say(o.ruin.lore,6)}
     }else if(o.choices){
+      if(this.enemies(o).length)return 'Encara hi ha enemics a prop.';
       const choice=o.choices[index],mods=g.f.modifiers??={};
-      const rank=min(3,(mods.ranks?.[choice.id]??0)+1);
+      g.journey?.altars.add(g.r.id);
+      const old=mods.ranks?.[choice.id]??0,rank=min(3,old+1);
       mods.ranks={...mods.ranks,[choice.id]:rank};
-      if(choice.id==='ritme')g.arena.skills.modifiers.ritme=rank;
-      g.say(choice.name+' · '+choice.text,4);
+      if(choice.id==='ritme'||choice.id==='flux')g.arena.skills.modifiers[choice.id]=rank;
+      if(old>=3){g.cells+=25;g.say('Rang màxim · +25 cel·les')}
+      else g.say(choice.name+' · Rang '+rank+' · '+choice.text,4);
     }
     this.choice=undefined;o.done=true;g.arena.cues.push('pickup');return '';
   }

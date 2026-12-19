@@ -2,6 +2,7 @@
  * tiles. Actor and object positions use the centre of their feet in pixels. */
 import type {EnemySize,Exceptional} from '../core/types';
 import {generateRegion,maxSeed} from './generation';
+import {type Encounter,Journey} from '../campaign/journey';
 import type {Site} from './sites';
 export type Point=[number,number];
 export type Lift={x:number;high:number;low:number;stops:number[];ladder?:boolean};
@@ -9,8 +10,8 @@ export type Secret={mouth:Point;bounds:[number,number,number,number]};
 export type Landmark={kind:'chest'|'bench'|'heart'|'trap'|'boss'|'portal'|'lore'|'ambush';x:number;y:number;id?:string;name?:string;left?:number;right?:number;phase?:number;dir?:number;wave?:Spawn[];reward?:{kind:string;n?:number;id?:string;curse?:boolean;vortex_gallery?:boolean;vortex_annex?:boolean;vault_guard?:number;guard?:Point}};
 export type Spawn={id:string;x:number;y:number;size:EnemySize;elite:boolean;level:number;key?:number;w?:number;h?:number;variant?:Exceptional};
 export type Ruin={kind:string;name:string;biomes:number[];color:[number,number,number];description:string;lore:string;label:string;cost:number};
-export type Discipline={id:'valor'|'arcana'|'ritme';name:string;text:string};
-export type Feature={key:string;kind:string;effect:string;name:string;prop:string;x:number;y:number;ruin?:Ruin;choices?:Discipline[]};
+export type Discipline={id:'valor'|'arcana'|'ritme'|'guarda'|'flux';name:string;text:string};
+export type Feature={key:string;kind:string;effect:string;name:string;prop:string;x:number;y:number;ruin?:Ruin;choices?:Discipline[];event?:Encounter};
 export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
   start:Point;portal:Point;next:number[];lifts:Lift[];secrets:Secret[];
@@ -19,7 +20,7 @@ export interface Region{
   decor:[string,number,number,string,string][];
   exterior?:[number,number];
   sites?:Site[];
-  features?:Feature[];storySpots?:Point[];
+  features?:Feature[];events?:Feature[];storySpots?:Point[];
   gallery?:{name:string;lo:number;hi:number;floor:number;landings:Point[];annex?:number};
   mystery?:{title:string;symbols:string[];rule:string;answer:number[];clue:string;story:string;spawn?:Point};
 }
@@ -36,10 +37,12 @@ export function regionChoice(query:URLSearchParams){
   if(query.has('bench')||!level||!/^[0-7]$/.test(level))return;
   return {id:Number(level),seed:parseSeed(query.get('llavor'))??seeds[0]};
 }
-export async function readRegion(id:number,seed:number){
+export async function readRegion(id:number,seed:number,journey?:Journey){
   const res=await fetch(import.meta.env.BASE_URL+'fixture/world/rules.json');
   if(!res.ok)throw Error('No s’han pogut carregar les regles del món');
-  return generateRegion(await res.json(),id,seed);
+  const rules=await res.json();
+  const path=journey??new Journey(rules.campaign);
+  return {region:generateRegion(rules,id,seed,path),path};
 }
 export function travelURL(current:string,id?:number,seed=seeds[0],visited:number[]=[]){
   const url=new URL(current),q=url.searchParams;

@@ -14,6 +14,7 @@ from deepcells.settings import TILE
 from deepcells.weapons import SKILLS, WEAPONS
 from world_sites import sites
 from world_rules import export_rules
+from journey_rules import encounter_samples, stock_samples
 
 
 SEEDS = (31749, 31750, 31751)
@@ -144,11 +145,12 @@ def _region(seed, n):
         for actor in enemies:
             if actor["key"] == key:
                 actor["variant"] = exceptional_enemies.SPAWN_KIND[room.spawns[key][3]["cls"]]
-    data["features"], data["storySpots"] = [], []
+    data["features"], data["storySpots"], data["events"] = [], [], []
     for o in g.expedition_objects:
         if o["effect"] != "event" or o["kind"] in rare_landmarks.SITES or o["kind"] == vortex_attunements.KIND:
             data["features"].append(o)
         else:
+            data["events"].append(o)
             data["storySpots"].append([o["x"], o["y"]])
     return data
 
@@ -162,6 +164,8 @@ def export_worlds(g, out, audit_dir):
     try:
         rules = export_rules()
         (folder / "rules.json").write_text(json.dumps(rules, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        (audit_dir / "encounters.json").write_text(json.dumps(encounter_samples()), encoding="utf-8")
+        (audit_dir / "market.json").write_text(json.dumps(stock_samples()), encoding="utf-8")
         references = audit_dir / "world"
         references.mkdir(exist_ok=True, parents=True)
         seeds = (*SEEDS, 0, 42, 1000000, 4294967295, 4, 10, 17, 40)

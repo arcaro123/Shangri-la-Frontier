@@ -65,8 +65,34 @@ def check(url):
         page.get_by_role("button", name="Sala de combat", exact=True).click()
         page.wait_for_url(url)
         ready()
+        # A cartographer is eight floor tiles to the right of this entrance.
+        # Retry G while walking so the test is independent of the display rate.
+        page.goto(url + "?mon=0&llavor=415")
+        ready()
+        discovery = page.locator("dialog.vx-discovery")
+        start = page.evaluate("vortexPreview.tick")
+        page.keyboard.down("d")
+        try:
+            for _ in range(120):
+                if discovery.is_visible() or page.evaluate("vortexPreview.tick") - start > 120:
+                    break
+                page.keyboard.press("g")
+                page.wait_for_timeout(50)
+        finally:
+            page.keyboard.up("d")
+        discovery.wait_for(timeout=5000)
+        assert discovery.locator("h2").text_content() == "Estudi dels passatges"
+        tick = page.evaluate("vortexPreview.tick")
+        discovery.locator("section button").first.click()
+        assert "prou cel·les" in discovery.locator("footer span").text_content()
+        assert page.evaluate("vortexPreview.tick") == tick
+        page.keyboard.press("ArrowDown")
+        page.keyboard.press("Enter")
+        discovery.wait_for(state="detached")
+        page.wait_for_function("t=>vortexPreview.tick>t", arg=tick)
+        assert not errors, errors
         browser.close()
-        print("World: arena, exploration, map pause, zoom, resume, biome change, seed and return passed")
+        print("World: arena, exploration, map pause, zoom, resume, biome change, seed, return and encounter passed")
 
 
 if __name__ == "__main__":
