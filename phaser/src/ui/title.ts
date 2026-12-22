@@ -3,6 +3,7 @@ import {hasSave} from '../saves/slots';
 import {imageURL} from '../core/fixture';
 import {options} from './options';
 import {prefs} from './preferences';
+import {privateLabEntry} from './private-launcher';
 
 export function titleScreen(){
   const title=document.createElement('section');
@@ -29,12 +30,15 @@ export function titleScreen(){
   button('Sala de combat',()=>location.assign('?sala=1'));
   button('Exploració lliure',()=>location.assign('?mon=0'));
   button('Opcions',settings);
+  const lab=privateLabEntry('title');
+  if(lab)title.append(lab);
   document.body.append(title);
   const items=Array.from(nav.querySelectorAll('button'));
   items[0].focus();
   document.addEventListener('keydown',ev=>{
     if(document.querySelector('dialog[open]'))return;
     if(ev.code==='F2'){ev.preventDefault();settings()}
+    if(lab?.contains(document.activeElement))return;
     if(ev.code==='ArrowDown'||ev.code==='ArrowUp'){
       ev.preventDefault();const step=ev.code==='ArrowUp'?-1:1;
       items[(items.indexOf(document.activeElement as HTMLButtonElement)+items.length+step)%items.length].focus();

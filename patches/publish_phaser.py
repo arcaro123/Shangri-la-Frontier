@@ -57,9 +57,31 @@ def smoke(root):
             failures = []
             page.on('pageerror', lambda e: failures.append(str(e)))
             page.on('response', lambda r: failures.append(f'{r.status}: {r.url}') if r.status >= 400 else None)
+            lab_url = 'https://vortex-laboratori-arnau.umberbow256.chatgpt.site/'
+            page.context.route(lab_url, lambda route: route.fulfill(status=200, body='Owner lab test stub'))
+
+            def check_lab_link():
+                link = page.get_by_role('link', name='Laboratori privat', exact=True)
+                assert link.get_attribute('href') == lab_url
+                assert link.get_attribute('target') == '_blank'
+                assert 'noopener' in link.get_attribute('rel')
+                with page.expect_popup() as popup:
+                    link.click()
+                popup.value.wait_for_url(lab_url)
+                popup.value.close()
+
             page.goto(url)
+            check_lab_link()
             page.get_by_role('button', name='Exploració lliure', exact=True).click()
             page.wait_for_function('window.vortexPreview?.tick>15')
+            page.keyboard.press('Escape')
+            check_lab_link()
+            page.keyboard.press('Escape')
+            page.get_by_role('dialog').wait_for(state='hidden')
+            with page.expect_popup() as popup:
+                page.keyboard.press('NumpadMultiply')
+            popup.value.wait_for_url(lab_url)
+            popup.value.close()
             page.keyboard.press('q')
             page.get_by_label('Mapa del bioma', exact=True).select_option('2')
             page.get_by_role('button', name='Explora', exact=True).click()
@@ -77,4 +99,4 @@ def smoke(root):
             assert not failures, failures
             browser.close()
         server.shutdown()
-    print('Phaser Pages smoke: title, two maps, and switching biomes passed.')
+    print('Phaser Pages smoke: title, private lab entry, two maps, and switching biomes passed.')

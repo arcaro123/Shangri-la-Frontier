@@ -3,6 +3,7 @@ import {finishOf,finishedDamage,finishedRecovery} from '../weapons/gear';
 import type {Expedition} from '../world/expedition';
 import type {Arena} from '../world/arena';
 import {panel} from '../sanctuary/menu';
+import {privateLabEntry} from './private-launcher';
 import {controls,defaults,keyName,prefs,rebind,storePreferences} from './preferences';
 
 type Options={arena?:Arena;run?:Expedition;done:()=>void;update:()=>void;leave?:()=>void;tab?:string};
@@ -32,6 +33,8 @@ export function options({arena,run,done,update,leave,tab='Pausa'}:Options){
       if(!h)button(row,'Santuari',()=>location.assign('?campanya=1'));
       if(!h||run?.r.id===-1)button(row,'Menú principal',()=>location.assign(location.href.split('?')[0]));
       button(row,'Pantalla completa',fullscreen);
+      const lab=privateLabEntry('pause');
+      if(lab)main.append(lab);
     }else if(view==='Equipament'&&arena){
       const {f,p}=arena,rack=add(main,'section');
       p.kit.forEach((id,i)=>{
