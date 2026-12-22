@@ -24,6 +24,7 @@ def publish(root, revision):
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts'], cwd=PHASER, check=True, timeout=180)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
+    # Both the HTTPS shortcut and the public build are separate from the owner site.
     dist = PHASER / 'dist'
     for bundle in (dist / 'assets').glob('*.js'):
         if 'Laboratori de Vortex' in bundle.read_text(encoding='utf-8'):

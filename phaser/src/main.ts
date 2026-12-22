@@ -11,6 +11,7 @@ import {worldFixture} from './world/expedition';
 import {encounter} from './enemies/duel';
 import {fromQuery} from './classes/loadout';
 import {loadFixture,offline} from './core/fixture';
+import './ui/private-launcher';
 import {CombatScene} from './rendering/scene';
 import {privateLab,openWorkbench,tuneLab,labBackdrop} from '@vortexLab';
 const message=document.getElementById('message')!;
