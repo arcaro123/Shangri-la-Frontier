@@ -1,0 +1,74 @@
+"""Build and smoke-test the Phaser edition alongside the existing Pages game."""
+import functools
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import threading
+
+SOURCE = Path(__file__).resolve().parents[1]
+PHASER = SOURCE / 'phaser'
+
+
+def publish(root, revision):
+    # The legacy Pages job has already unpacked, patched and built this game.
+    game = root.resolve().parents[1]
+    fixture = PHASER / 'public' / 'fixture'
+    subprocess.run(['python', 'phaser/scripts/export_fixture.py', str(game), str(fixture)],
+                   cwd=SOURCE, check=True, timeout=360)
+    subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
+                   cwd=PHASER, check=True, timeout=150)
+    subprocess.run(['npm', 'test', '--', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
+                    'tests/traversal.test.ts'], cwd=PHASER, check=True, timeout=180)
+    subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120)
+    dist = PHASER / 'dist'
+    # Serve resources as separate lazy-loaded files. Do not copy debug maps,
+    # audit traces or original source-game saves into the public site.
+    target = root / 'phaser'
+    shutil.copytree(dist, target, ignore=shutil.ignore_patterns('*.map'))
+    (target / 'version.txt').write_text(revision + '\n', encoding='utf-8')
+    smoke(root)
+
+
+class Quiet(SimpleHTTPRequestHandler):
+    def log_message(self, *_):
+        pass
+
+
+def smoke(root):
+    from playwright.sync_api import sync_playwright
+    handler = functools.partial(Quiet, directory=str(root.resolve()))
+    with ThreadingHTTPServer(('127.0.0.1', 0), handler) as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        url = f'http://127.0.0.1:{server.server_port}/phaser/'
+        with sync_playwright() as pw:
+            browser = pw.chromium.launch(
+                headless=True, executable_path=os.environ.get('VORTEX_CHROMIUM'),
+                args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
+            page = browser.new_page(viewport={'width': 1360, 'height': 768})
+            page.set_default_timeout(30000)
+            failures = []
+            page.on('pageerror', lambda e: failures.append(str(e)))
+            page.on('response', lambda r: failures.append(f'{r.status}: {r.url}') if r.status >= 400 else None)
+            page.goto(url)
+            page.get_by_role('button', name='Exploració lliure', exact=True).click()
+            page.wait_for_function('window.vortexPreview?.tick>15')
+            page.keyboard.press('m')
+            page.get_by_label('Mapa del bioma', exact=True).select_option('2')
+            page.get_by_role('button', name='Explora', exact=True).click()
+            page.wait_for_url('**tracat=2')
+            page.wait_for_function('window.vortexPreview?.tick>15')
+            page.keyboard.press('m')
+            page.get_by_text('Vortex · Cartografia · Mapa 2', exact=True).wait_for()
+            page.get_by_label('Bioma', exact=True).select_option('3')
+            page.get_by_label('Mapa del bioma', exact=True).select_option('1')
+            page.get_by_role('button', name='Explora', exact=True).click()
+            page.wait_for_url('**mon=3**')
+            page.wait_for_function('window.vortexPreview?.tick>15')
+            page.keyboard.press('m')
+            page.get_by_role('heading', name='Les Coves de Gel', exact=True).wait_for()
+            assert not failures, failures
+            browser.close()
+        server.shutdown()
+    print('Phaser Pages smoke: title, two maps, and switching biomes passed.')

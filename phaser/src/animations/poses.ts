@@ -1,0 +1,71 @@
+import {creaturePose,creatureFacing,creatureAlpha} from './creature';
+import {guardianPose} from './guardian';
+import {Fixture,clamp} from '../core/types';
+import {Player} from '../player/player';
+import {Enemy} from '../enemies/enemy';
+import type {OgreController} from '../bosses/ogre';
+export type Pose={sheet:string;index:number;anchor:[number,number];scale:number;scaleY?:number};
+function pose(f:Fixture,name:string,role:string,index:number,height:number,prefix=''):Pose{
+  let key=name+'_'+role;const geo=f.geometry[name];
+  if(prefix||!f.art[key])key='motion/'+prefix+key;
+  if(!f.art[key])throw Error('Falta el full '+key);
+  const n=f.art[key]??1;
+  return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*height/geo.height))/128}
+}
+/** Pass elapsed dialogue time only during an authored social gesture. */
+export function playerPose(f:Fixture,p:Player,socialAge?:number):Pose{
+  const a=p.attack,h=f.player.artHeight;
+  if(p.hp<=0)return pose(f,'player','death',Math.floor(p.deathAge/.78*f.clips.player.death),h);
+  if(socialAge!==undefined&&p.ground&&socialAge>=0&&socialAge<1)
+    return pose(f,'player','social',Math.floor(socialAge*8),h);
+  if(p.roll>0)return pose(f,'player','roll',Math.floor((1-p.roll/.34)*(f.clips.player.roll??1)),h);
+  if(p.stun>0||p.visual.hurt>0)return pose(f,'player','hurt',Math.floor((1-Math.max(p.stun,p.visual.hurt)/.28)*f.clips.player.hurt),h);
+  if(p.healT>0)return pose(f,'player','heal',Math.floor(p.healT/.6*f.clips.player.heal),h);
+  if(a){
+    const w=a.weapon,clip=w.clip?'player_atac_'+w.clip:'',t=a.t,stage=t<w.startup?0:t<w.startup+w.active?1:2;
+    const q=stage===0?t/w.startup:stage===1?(t-w.startup)/w.active:(t-w.startup-w.active)/(w.recovery*(a.last?1.4:1));
+    if(clip&&f.art[clip]){
+      let first=0,contact=7,recovery=9,last=f.art[clip]-1;
+      if(w.id==='escut'){contact=2;recovery=7}
+      if(w.clip?.startsWith('magia')){contact=4;recovery=6}
+      if(w.id==='espasa'||w.id==='daga'||w.id==='katana'){[first,contact,recovery,last]=[[0,1,3,3],[4,5,7,7],[8,9,11,12]][a.combo%3]}
+      const idx=stage===0?first+Math.floor(clamp(q,0,.9999)*(contact-first)):stage===1?contact+Math.floor(clamp(q,0,.9999)*(recovery-contact)):recovery+Math.floor(clamp(q,0,.9999)*(last-recovery+1));
+      return {sheet:clip,index:clamp(idx,0,f.art[clip]-1),anchor:[53/128,110/128],scale:Math.max(1,Math.floor(128*h/85))/128}
+    }
+    if(w.kind==='melee'&&w.style!=='whip'){
+      const i=stage===0?Math.floor(q*3):stage===1?3+Math.floor(q*2):5+Math.floor(q*(f.clips.player.heavy-5));
+      return pose(f,'player','heavy',i,h);
+    }
+    const path=w.style==='whip'?[[0,5],[6,9],[9,12]]:
+      w.proj==='dagger'?[[0,4],[6,8],[8,12]]:[[0,2],[6,6],[6,12]];
+    const [lo,hi]=path[stage];
+    return pose(f,'player','light',Math.floor(lo+(hi-lo)*clamp(q,0,1)+.5),h);
+  }
+  if(p.throwT>0)return pose(f,'player','light',8+Math.floor(clamp(1-p.throwT/Math.max(.2,p.throwDuration),0,.9999)*5),h);
+  if(p.slam&&!p.ground)return pose(f,'player','jump',10+Math.min(2,Math.floor(p.slamAge/.035)),h);
+  if(p.slamRecovery>0&&p.ground)return pose(f,'player','jump',Math.floor(p.slamRecovery/.16*3-.0001),h);
+  const motion=p.visual.sample(p,f.clips.player);return pose(f,'player',motion.role,motion.index,h)
+}
+export function enemyFacing(e:Enemy,sample:Pose){
+  return creatureFacing(e,sample.sheet.endsWith('_attack')?'attack':'');
+}
+export function enemyAlpha(f:Fixture,e:Enemy){
+  const n=e.spec.sheet;
+  if(e.spec.boss&&e.dead)return guardianPose(n,f.clips[n],{time:e.time,age:e.age,dead:true}).alpha;
+  return creatureAlpha(n,f.clips[n],e);
+}
+export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
+  const n=e.spec.sheet,c=f.clips[n];
+  // Pygame tracks state entry in world time. The guardian has a separate
+  // script clock, whose origin is the actor's initial world time.
+  const frame=boss?guardianPose(n,c,{
+    time:boss.time+(e.spec.initialTime??0),state:e.state,dead:e.dead,
+    age:e.dead||e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt),
+    vx:e.vx,vy:e.vy,ground:e.ground,face:e.face,hurtUntil:e.hurtUntil,
+    action:boss.action,actionAge:boss.time-boss.actionAt,swing:boss.swing,
+    tele:boss.tele,tell:boss.tell,warning:boss.special.warning,
+    pulse:boss.special.warning>0?1.10:0
+  }):creaturePose(n,c,e);
+  const prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
+  return pose(f,n,frame.role,frame.index,e.spec.artHeight,prefix);
+}

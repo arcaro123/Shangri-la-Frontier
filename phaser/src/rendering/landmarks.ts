@@ -1,0 +1,219 @@
+import {assetURL} from '../core/assets';
+import Phaser from 'phaser';
+import {TILE,type Landmark,type Region} from '../world/region';
+import {CABIN_HALF,cabinSignal,type Cabin,type Transit} from '../world/transit';
+import {keyName,prefs} from '../ui/preferences';
+
+const atlas='world-landmarks';
+const accents:Record<string,number>={
+  coves:0x82e678,panta:0xc4e654,mines:0xffaa46,cristall:0x6ef0ff,gel:0xbef0ff,
+  tron:0xff468c,exterior:0xffeca0,cripta:0x80cdca,fortalesa:0xdc8b91
+};
+type Picture=Phaser.GameObjects.Image;
+
+export function loadLandmarks(scene:Phaser.Scene,_region:Region){
+  if(scene.textures.exists(atlas))return;
+  const path='world/landmarks';
+  scene.load.atlas(atlas,assetURL(path+'.png'),assetURL(path+'.json'));
+}
+
+/** Keep Phaser objects proportional to the viewport, including the lights.
+ * Cabin positions and chest animation use simulation time, never frame count. */
+export class Landmarks{
+  private readonly rails:Phaser.GameObjects.Graphics;
+  private readonly sparks:Phaser.GameObjects.Graphics;
+  private readonly pictures:Picture[]=[];
+  private readonly lights:Picture[]=[];
+  private readonly signs:Phaser.GameObjects.Text[]=[];
+  private signed=0;
+  private readonly opened=new Map<number,number>();
+  private used=0;
+  private lit=0;
+
+  constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
+    this.rails=scene.add.graphics().setDepth(.1);
+    this.sparks=scene.add.graphics().setDepth(.65);
+  }
+
+  private image(frame:string,x:number,y:number,originY=1){
+    const i=this.used++;
+    const node=this.pictures[i]??=this.scene.add.image(0,0,atlas,frame).setDepth(.4);
+    if(node.frame.name!==frame)node.setFrame(frame);
+    return node.setOrigin(.5,originY).setPosition(Math.round(x),Math.round(y)).setVisible(true);
+  }
+
+  private glow(x:number,y:number,color:number,radius:number,alpha:number){
+    const i=this.lit++;
+    const light=this.lights[i]??=this.scene.add.image(0,0,atlas,'glow')
+      .setDepth(.55).setBlendMode(Phaser.BlendModes.ADD);
+    light.setPosition(x,y).setDisplaySize(radius*2,radius*2).setTint(color)
+      .setAlpha(alpha).setVisible(true);
+  }
+
+  private liftSign(c:Cabin,stop:number,time:number){
+    const status=cabinSignal(c,stop);
+    const color=status==='ready'?0xaef8ca:0xf9cb72,x=c.x,g=this.sparks;
+    const alpha=status==='incoming'&&!prefs.reduceMotion ? .76+.24*Math.cos(time*7) : 1;
+    g.fillStyle(color,.10*alpha).fillRect(x-CABIN_HALF,stop-4,CABIN_HALF*2,4);
+    for(let i=-CABIN_HALF;i<CABIN_HALF-4;i+=12)
+      g.fillStyle(color,.9*alpha).fillRect(x+i,stop-2,7,2);
+    for(const side of [-1,1]){
+      const pole=x+side*(CABIN_HALF-3);
+      g.fillStyle(0x171c2a,.9).fillRect(pole-3,stop-25,7,24).fillStyle(color,alpha).fillRect(pole-1,stop-24,3,7);
+    }
+    const label=status==='ready'?'ASCENSOR · '+(stop>c.high?keyName('KeyX')+' ↑':'')+
+      (stop>c.high&&stop<c.low?'   ':'')+(stop<c.low?keyName('KeyZ')+' ↓':''):
+      status==='incoming'?'ESPERA AQUÍ · EN CAMÍ':'ASCENSOR · '+keyName('KeyG')+' CRIDA';
+    this.stationLabel(x,stop-31,label,'#ffeabb');
+  }
+
+  private stationLabel(x:number,y:number,label:string,color:string){
+    const i=this.signed++;
+    const sign=this.signs[i]??=this.scene.add.text(0,0,'',{
+      fontFamily:'system-ui,sans-serif',fontSize:'10px',fontStyle:'bold',align:'center',color,
+      backgroundColor:'#141b27',padding:{x:6,y:3},stroke:'#101624',strokeThickness:1
+    }).setOrigin(.5,1).setDepth(.8);
+    if(sign.text!==label)sign.setText(label);
+    if(sign.style.color!==color)sign.setColor(color);
+    sign.setPosition(x,y).setVisible(true);
+  }
+
+
+  private lift(c:Cabin,top:number,time:number,marked:boolean){
+    const {x,high,low}=c,g=this.rails,y=Math.round(c.y);
+    // Only the visible part of long merged shafts is tessellated by Graphics.
+    const bottom=top+360;
+    const line=(u:number,a:number,b:number,w:number,color:number)=>{
+      a=Math.max(a,top-5);b=Math.min(b,bottom+5);
+      if(b>=a)g.fillStyle(color).fillRect(u-Math.floor(w/2),a,w,b-a+1);
+    };
+    if(c.ladder){
+      for(const post of [x-15,x+15]){
+        line(post,high-46,low,5,0x28201c);
+        line(post-1,high-46,low,2,0x9b7247);
+      }
+      const start=high-38;
+      for(let rung=start+18*Math.max(0,Math.ceil((top-5-start)/18));rung<Math.min(low,bottom+5);rung+=18){
+        g.fillStyle(0x493122).fillRect(x-16,rung-1,33,4)
+          .fillStyle(0xb38552).fillRect(x-15,rung-1,31,2);
+      }
+      return;
+    }
+    for(const side of [-1,1]){
+      const post=x+side*58;
+      line(post,high-52,low,4,0x2f2d3a);
+      line(post-2,high-53,low,1,0x635549);
+      line(post-side*3,high-49,y-1,2,0x725e4c);
+      const start=high-36;
+      g.fillStyle(0x937452);
+      for(let bolt=start+48*Math.max(0,Math.ceil((top-4-start)/48));bolt<Math.min(low,bottom+4);bolt+=48)
+        g.fillCircle(post,bolt,2);
+      if(high-49>=top-8&&high-49<=bottom+8)
+        g.fillStyle(0x282631).fillCircle(post,high-49,7).lineStyle(1,0xa38456).strokeCircle(post,high-49,5);
+    }
+    if(marked)for(const stop of c.stops)if(stop>=top-12&&stop<=bottom+44)this.liftSign(c,stop,time);
+    if(y>=top-13&&y<=bottom){
+      this.image('cabin',x,y,0);
+      if(marked){
+        this.sparks.lineStyle(2,0xaef8ca,.92).lineBetween(x-CABIN_HALF,y,x+CABIN_HALF,y);
+        if(c.target!==c.y)for(const side of [-1,1]){
+          const xx=x+side*(CABIN_HALF-10),dir=Math.sign(c.target-c.y);
+          this.sparks.fillStyle(0xffcd6f,.95).fillTriangle(xx-4,y-8-dir*3,xx+4,y-8-dir*3,xx,y-8+dir*4);
+        }
+      }
+    }
+  }
+
+  private chest(o:Landmark,i:number,t:number,cleared:boolean){
+    const {x,y,reward}=o;
+    const material=reward?.kind==='weapon'?'iron':reward?.kind==='skill'?'gold':'wood';
+    const color=reward?.curse?0xb06ce0:material==='iron'?0x6ec8ff:material==='gold'?0xffdc64:0xffbe5a;
+    if(cleared&&!this.opened.has(i))this.opened.set(i,t);
+    if(!cleared)this.opened.delete(i);
+    const age=t-(this.opened.get(i)??t);
+    const frame=!cleared?0:age<.09?1:age<.2?2:3;
+    this.rails.fillStyle(0,90/255).fillEllipse(x,y,56,8);
+    this.image(material+'-'+frame,x,y+2);
+    if(cleared){
+      if(age<.6)this.glow(x,y-34,color,90-60*age,1-age/.6);
+      return;
+    }
+    const phase=i*2.39,pulse=.75+.25*Math.sin(t*3+phase);
+    for(let k=0;k<6;k++)this.glow(x,y-32-k*26,color,44-k*3,.5*pulse*(1-k*.14));
+    this.glow(x,y-24,color,76,.65*pulse);
+    if(reward?.curse){
+      this.sparks.lineStyle(1,0xd396fc).beginPath().moveTo(x,y-30).lineTo(x+4,y-25)
+        .lineTo(x,y-20).lineTo(x-4,y-25).closePath().strokePath();
+      this.glow(x,y-25,0xbe6ef5,22,.4+.25*Math.sin(t*4));
+    }
+    const dx=Math.round((t*40+phase*10)%90)-44;
+    if(Math.abs(dx)<24)this.sparks.lineStyle(2,0xffffff).lineBetween(x+dx,y-44,x+dx+6,y-34);
+    this.sparks.fillStyle(0xfff5be);
+    for(let j=0;j<3;j++){
+      const a=t*2+j*2.1+phase;
+      this.sparks.fillCircle(Math.round(x+Math.cos(a)*30),Math.round(y-38+Math.sin(a*1.3)*18),2);
+    }
+  }
+
+  draw(left:number,top:number,time:number,transit:Transit,cleared:Set<number>,steps:number[],solved:boolean,unlocked:boolean){
+    this.rails.clear();this.sparks.clear();this.used=this.lit=this.signed=0;
+    const r=this.r,right=left+640,bottom=top+360;
+    for(const c of transit.lifts){
+      if(c.x>=left-76&&c.x<=right+76&&c.high-60<=bottom&&c.low+13>=top)this.lift(c,top,time,transit.walkable);
+    }
+    for(const c of r.climbs??[]){
+      if(c.x<left-78||c.x>right+78)continue;
+      for(const [stop,down] of [[c.high,true],[c.low,false]] as const){
+        if(stop<top-12||stop>bottom+32)continue;
+        // A quiet bronze wayfinding mark, distinct from the bright cabin.
+        this.sparks.lineStyle(1,0xe9a56d,.8).lineBetween(c.x-10,stop-4,c.x+10,stop-4);
+        const branch=r.branches?.find(b=>b.ends.some(([x,y])=>x*TILE+TILE/2===c.x&&y*TILE===stop));
+        const control=down?'↓ '+keyName('KeyS'):'↑ '+keyName('Space');
+        this.stationLabel(c.x+44,stop-19,branch?control+' · '+branch.name:control+(c.bend?(down?'  Baixa pels replans':'  Puja pels replans'):(down?'  Baixa':'  Salta')),
+          branch?'#aaf4e1':'#ffd7a3');
+      }
+    }
+    for(let i=0;i<r.objects.length;i++){
+      const o=r.objects[i],{x,y}=o;
+      if(x<left-150||x>right+150||y<top-150||y>bottom+210)continue;
+      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush')continue;
+      if(r.secrets.some(({bounds:[tx,ty,w,h]},j)=>!transit.found.has(j)&&x>=tx*TILE&&x<(tx+w)*TILE
+        &&y-1>=ty*TILE&&y-1<(ty+h)*TILE))continue;
+      switch(o.kind){
+        case 'chest':this.chest(o,i,time,cleared.has(i));break;
+        case 'bench':
+          this.image('bench-'+(Math.floor(time*8)%4),x,y);
+          this.glow(x,y-20,0xff8c3c,148,.42+.03*Math.sin(time*8));
+          break;
+        case 'heart':
+          if(!cleared.has(i)){
+            const cy=y-26+Math.sin(time*3)*2;
+            this.image('heart',x,cy,.5);
+            this.glow(x,cy,0x50ff78,54+6*Math.sin(time*5),.95);
+          }
+          break;
+        case 'portal':{
+          const theme=r.exterior&&x>=r.exterior[0]*TILE&&x<r.exterior[1]*TILE?'exterior':r.theme;
+          this.rails.fillStyle(0,90/255).fillEllipse(x,y,100,8);
+          this.image('door-'+theme+'-'+Number(unlocked),x,y+2);
+          this.glow(x,y-36,unlocked?accents[theme]:0xff4632,(unlocked?56:40)+4*Math.sin(time*3),unlocked?.7:.5);
+          break;
+        }
+        case 'lore':{
+          if(!transit.found.size||!o.id||(!solved&&(o.id==='return'||o.id==='vault')))break;
+          const active=solved||(o.id.startsWith('stone')&&steps.includes(Number(o.id.slice(5))));
+          this.image(o.id+'-'+r.id+'-'+Number(active),x,y);
+          break;
+        }
+      }
+    }
+    for(let i=0;i<r.secrets.length;i++){
+      if(transit.found.has(i))continue;
+      const [tx,ty]=r.secrets[i].mouth,x=tx*TILE+TILE/2,y=ty*TILE;
+      if(x>=left-16&&x<=right+16&&y>=top&&y<=bottom+TILE*3)this.image('wall-'+r.id,x,y);
+    }
+    for(let i=this.used;i<this.pictures.length;i++)this.pictures[i].setVisible(false);
+    for(let i=this.lit;i<this.lights.length;i++)this.lights[i].setVisible(false);
+    for(let i=this.signed;i<this.signs.length;i++)this.signs[i].setVisible(false);
+  }
+}

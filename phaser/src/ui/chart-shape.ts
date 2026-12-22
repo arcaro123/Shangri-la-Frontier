@@ -1,0 +1,41 @@
+import type {Point,Region} from '../world/region';
+
+export type Bounds={x0:number;y0:number;x1:number;y1:number};
+export type Edge=[number,number,number,number];
+export type Zone={x:number;y:number;rx:number;ry:number;type:'haven'|'danger'|'exit'};
+export function chartShape(r:Pick<Region,'w'|'h'|'grid'>,seen:(x:number,y:number)=>boolean,zones:readonly Zone[]){
+  const fills:Record<'route'|Zone['type'],Edge[]>={route:[],haven:[],danger:[],exit:[]};
+  const walls:Edge[]=[],frontier:Edge[]=[],decks:Edge[]=[],hazards:Edge[]=[];
+  const bounds={x0:r.w,y0:r.h,x1:0,y1:0};
+  const rock=(x:number,y:number)=>(r.grid[y]?.[x]??'#')==='#';
+  const fog=(x:number,y:number)=>x>=0&&y>=0&&x<r.w&&y<r.h&&!seen(x,y);
+  const known=(x:number,y:number)=>!rock(x,y)&&!fog(x,y);
+  const style=(x:number,y:number)=>zones.find(z=>Math.abs(x+.5-z.x)<=z.rx&&Math.abs(y+.5-z.y)<=z.ry)?.type??'route';
+  const add=(edge:Edge,x:number,y:number)=>{if(fog(x,y))frontier.push(edge);else if(rock(x,y))walls.push(edge)};
+  for(let y=0;y<r.h;y++){
+    let start=-1,previous:keyof typeof fills='route';
+    for(let x=0;x<=r.w;x++){
+      const shown=x<r.w&&known(x,y),type=shown?style(x,y):'route';
+      if(start!==-1&&(!shown||type!==previous)){fills[previous].push([start,y,x,y+1]);start=-1}
+      if(!shown)continue;
+      if(start===-1){start=x;previous=type}
+      bounds.x0=Math.min(bounds.x0,x);bounds.y0=Math.min(bounds.y0,y);
+      bounds.x1=Math.max(bounds.x1,x+1);bounds.y1=Math.max(bounds.y1,y+1);
+      add([x,y,x+1,y],x,y-1);
+      add([x,y+1,x+1,y+1],x,y+1);
+      add([x,y,x,y+1],x-1,y);
+      add([x+1,y,x+1,y+1],x+1,y);
+      if(r.grid[y][x]==='=')decks.push([x,y,x+1,y]);
+      if(r.grid[y][x]==='S')hazards.push([x,y,x+1,y+1]);
+    }
+  }
+  return {fills,walls,frontier,decks,hazards,bounds:bounds.x1>bounds.x0?bounds:undefined};
+}
+
+export function overviewFrame(w:number,h:number,b:Bounds|undefined,fallback:Point){
+  if(!b)return {x:fallback[0],y:fallback[1],scale:1};
+  const ww=b.x1-b.x0,hh=b.y1-b.y0;
+  // Fit all surveyed corridors, never the full undiscovered biome. Cap the
+  // magnification so finding a single room doesn't fill the entire screen.
+  return {x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,scale:Math.min(5,w*.81/Math.max(1,ww),h*.77/Math.max(1,hh))};
+}

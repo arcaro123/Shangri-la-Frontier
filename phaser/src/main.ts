@@ -1,0 +1,87 @@
+import {resources,sessions,Slots,Session} from './saves/slots';
+import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
+import {saves} from './saves/dialog';
+import {generateRegion} from './world/generation';
+import {prefs} from './ui/preferences';
+import {titleScreen} from './ui/title';
+import {Legacy} from './narrative/history';
+import {Journey} from './campaign/journey';
+import Phaser from 'phaser';
+import {campaignVariant,compactLayout,readRegion,regionChoice} from './world/region';
+import {worldFixture} from './world/expedition';
+import {encounter} from './enemies/duel';
+import {fromQuery} from './classes/loadout';
+import {loadFixture,offline} from './core/fixture';
+import {CombatScene} from './rendering/scene';
+const message=document.getElementById('message')!;
+const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
+let software:boolean|undefined;
+function scaleForWorld(){
+  if(software===undefined){
+    const gl=document.createElement('canvas').getContext('webgl');
+    if(!gl)throw Error('WebGL no disponible');
+    const info=gl.getExtension('WEBGL_debug_renderer_info');
+    const renderer=String(gl.getParameter(info?.UNMASKED_RENDERER_WEBGL??gl.RENDERER));
+    software=/swiftshader|llvmpipe|softpipe|software rasterizer|microsoft basic render/i.test(renderer);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  }
+  return prefs.quality==='fluid'||prefs.quality==='auto'&&software?1:1.5;
+}
+async function start(journey?:Journey){
+  if(mobile){message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
+  try{
+    if(!offline&&!location.search){message.textContent="";titleScreen();return}
+    const base=await loadFixture();
+    let query=new URLSearchParams(location.search);
+    const campaign=!offline&&!query.has('bench')&&query.get('campanya')==='1';
+    if(campaign&&!journey){
+      const c=await resources(base),slots=new Slots(c),session=new Session(slots);
+      let stored;
+      try{stored=slots.read()}catch{
+        message.textContent='La partida no s’ha pogut validar. Pots importar una còpia.';
+        await saves(()=>location.assign(location.href.split('?')[0]),session);return;
+      }
+      if(stored){
+        journey=revive(stored,c);session.checkpoint=stored.run;
+        query=resumeQuery(stored);
+      }else{
+        journey=new Journey(c.data);journey.home=new Legacy(c.book);
+        query=new URLSearchParams({campanya:'1'});
+      }
+      sessions.set(journey,session);history.replaceState(null,'','?'+query);
+    }
+    const choice=offline?undefined:regionChoice(query);
+    const session=journey&&sessions.get(journey);
+    const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
+      session.checkpoint?.events?new Journey(journey.data):journey,
+      session.checkpoint?(session.checkpoint.routeLayout??'classic'):compactLayout(campaignVariant(choice.seed,choice.id)))}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
+      journey?.home?{region:journey.home.region(),path:journey}:undefined;
+    const region=world?.region;
+    if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
+    const setup=fromQuery(base,query);
+    const interactive=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
+    const f:typeof interactive=offline||query.has('bench')?interactive:{...interactive,movementProfile:'agile'};
+    if((!f.actors.length&&region?.id!==-1)||!f.art.player_idle)throw Error('Fixture incomplet');
+    const preferred=scaleForWorld();
+    const scale=region&&region.id>=0?preferred:1.5;
+    // Release the previous renderer and its input handlers before loading
+    // the next biome. Only the live campaign object crosses a portal.
+    const travel=(url:string)=>{
+      history.replaceState(null,'',url);
+      message.textContent='VORTEX · Carregant…';
+      window.vortexPreview=undefined;
+      const path=world!.path;
+      if(session&&!new URL(url).searchParams.has('mon'))session.save(path);
+      const gl=(game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
+      game.events.once(Phaser.Core.Events.DESTROY,()=>setTimeout(()=>{
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        void start(path);
+      },0));
+      game.destroy(true);
+    };
+    const game=new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*scale),height:Math.round(f.height*scale),pixelArt:true,roundPixels:true,
+      disablePreFX:true,disablePostFX:true,clearBeforeRender:false,maxTextures:2,
+      backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f,region,world?.path,travel)],banner:false});
+  }catch(e){message.textContent='No s’ha pogut obrir VORTEX. '+String(e)}
+}
+void start();
