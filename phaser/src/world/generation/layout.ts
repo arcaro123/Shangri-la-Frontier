@@ -5,7 +5,7 @@ const {sin,cos,PI,abs,min,max}=Math;
 const limit=(v:number,mid:number,margin:number)=>max(mid-margin,min(mid+margin,v));
 const pair=(a:string,b:string)=>a<b?a+' '+b:b+' '+a;
 
-function corridor(r:Room,a:string,b:string,widths:Record<string,number>,optional:boolean,keepLift=false){
+function corridor(r:Room,a:string,b:string,widths:Record<string,number>,optional:boolean,keepLift=false,arenaBay=0){
   if(r.points[a][0]>r.points[b][0])[a,b]=[b,a];
   const [x0,f0]=r.points[a],[x1,f1]=r.points[b];
   if(x0===x1){
@@ -14,7 +14,36 @@ function corridor(r:Room,a:string,b:string,widths:Record<string,number>,optional
       // A one-way shelf stair in a single open chamber. The room center
       // remains climbable with a full-height jump, even on the first biome.
       // Widen alternating pockets without cutting any nearby arena gates.
-      r.climbs.push({x:px(x0),high:high*32,low:low*32,decks:[]});
+      const shaft=x0+arenaBay;
+      if(arenaBay){
+        // The combat room has a continuous stone floor; its staircase
+        // belongs to an adjoining side bay, outside both arena gates.
+        const side=Math.sign(arenaBay);
+        const cols=range(abs(arenaBay)+6,x0,side);
+        for(const floor of [high,low]){
+          for(const col of cols)r.dig(col,floor-5,floor);
+          for(const col of cols){
+            if(abs(col-x0)<=abs(arenaBay)+2&&r.tile(col,floor)!=='#')r.rows[floor][col]='#';
+          }
+          // If the shaft bay meets an existing corridor at a different
+          // height, rejoin it with small stone steps, never a four-tile lip.
+          let stepFloor=floor;
+          for(let offset=6;offset<=15;offset++){
+            const col=shaft+offset*side;
+            const connecting=r.paths.find(s=>{
+              const i=col-s.cols[0];
+              return i>=0&&i<s.cols.length&&abs(s.floors[i]-floor)<=7;
+            });
+            if(!connecting)break;
+            const target=connecting.floors[col-connecting.cols[0]];
+            stepFloor=limit(target,stepFloor,1);
+            r.dig(col,stepFloor-5,stepFloor);
+            r.rows[stepFloor][col]='#';
+            if(stepFloor===target)break;
+          }
+        }
+      }
+      r.climbs.push({x:px(shaft),high:high*32,low:low*32,decks:[],...(arenaBay?{routeX:px(x0)}:{})});
       return;
     }
     for(let x=x0-2;x<=x0+2;x++)r.dig(x,high-2,low);
@@ -64,6 +93,7 @@ function pits(r:Room){
     let made=0;
     for(let i=7;i<s.cols.length-8;i++){
       const left=s.cols[i],f=s.floors[i];
+      if(r.flatArenas&&r.nearShaft(px(left),f*32))continue;
       if(!range(9,left-3).every(x=>r.tile(x,f-1)==='.'&&r.tile(x,f)==='#'&&r.tile(x,f+1)==='#'&&r.tile(x,f+2)==='#'))continue;
       if(done.some(([x,y,w])=>abs(left-x)<w+7&&abs(f-y)<4))continue;
       const width=(i+r.id)%2?3:4;
@@ -85,7 +115,8 @@ function passages(r:Room,key:string,side:number,width:number){
   r.carve('secret',cols,floors,tops);
   r.reward(cols[17],floors[17],{kind:'cells',n:r.rng.int(115,165)});
   const top=min(...tops);
-  r.secrets.push({mouth:[cols[3],floors[3]],bounds:[min(cols[3],cols[20]),top,18,max(...floors)-top+1]});
+  r.secrets.push({mouth:[cols[3],floors[3]],bounds:[min(cols[3],cols[20]),top,18,max(...floors)-top+1],
+    ...(r.flatArenas?{areas:cols.slice(3).map((col,j)=>[col,tops[j+3],1,floors[j+3]-tops[j+3]] as [number,number,number,number])}:{})});
   r.points.secret=[cols[17],floors[17]];r.edges.push([key,'secret']);
 
   const end=r.main.at(-1)!,[ex,ef]=r.points[end];
@@ -119,11 +150,13 @@ function carveClimbs(r:Room){
       }
       r.platform(x-4,high,9);
       shaft.decks.push([x,high]);
-      for(let y=high+2;y<low;y+=2){
-        const dx=offset(y);
-        r.platform(x+dx-3,y,7);
+      const count=Math.ceil((low-high)/(r.flatArenas?4:2));
+      for(let i=1;i<count;i++){
+        const y=r.flatArenas?high+Math.round(i*(low-high)/count):high+i*2;
+        const dx=offset(y),half=r.flatArenas?2:3;
+        r.platform(x+dx-half,y,half*2+1);
         shaft.decks.push([x+dx,y]);
-        if((y-high)%6===2)r.torches.push([x+dx+2*turn,y-2]);
+        if(i%(r.flatArenas?2:3)===1)r.torches.push([x+dx+2*turn,y-2]);
       }
       continue;
     }
@@ -263,12 +296,25 @@ export function layout(r:Room){
   const vertical=new Set<string>();
   const liftEdges=[...core].filter(e=>{const [a,b]=e.split(' ');return a[0]===b[0]&&!bosses.has(a)&&!bosses.has(b)});
   const heritageLift=woven&&!lateral&&!graded&&(n===1||n===6)&&liftEdges.length?liftEdges[(r.seed+n)%liftEdges.length]:undefined;
-  for(const edge of [...edges].sort()){
+  const flat=new Set([...bosses.keys(),c.fight]);
+  const sorted=[...edges].sort();
+  // Carve ordinary corridors first. A side bay can then join a
+  // neighboring passage without leaving a slit across an arena floor.
+  const ordered=r.flatArenas?[...sorted.filter(e=>e[0]!==e[3]),...sorted.filter(e=>e[0]===e[3])]:sorted;
+  for(const edge of ordered){
     const [a,b]=edge.split(' ');
-    r.edges.push([a,b]);
     if(points[a][0]===points[b][0]){vertical.add(a);vertical.add(b)}
-    corridor(r,a,b,widths,!core.has(edge),edge===heritageLift);
+    let bay=0;
+    if(r.flatArenas&&points[a][0]===points[b][0]&&(flat.has(a)||flat.has(b))){
+      const x=points[a][0];
+      const score=(side:number)=>nodes.filter(k=>Math.sign(points[k][0]-x)===side&&
+        (edges.has(pair(a,k))||edges.has(pair(b,k)))).length;
+      const side=score(-1)===score(1)?mirror:score(-1)<score(1)?-1:1;
+      bay=side*(max(widths[a],widths[b])+7);
+    }
+    corridor(r,a,b,widths,!core.has(edge),edge===heritageLift,bay);
   }
+  r.edges.push(...sorted.map(e=>e.split(' ') as [string,string]));
   for(const k of nodes){
     const [x,f]=points[k],w=widths[k],boss=bosses.get(k),arena=!!boss||k===c.fight;
     const roof=boss?height:arena?12:7+(+k+n)%5;
@@ -286,24 +332,35 @@ export function layout(r:Room){
     if(kind==='boss'||kind==='ambush'){
       const left=x-w+2,right=x+w-2;
       for(const col of [left,right])for(let row=f-roof-1;row<f;row++)r.doors.add(row*r.w+col);
-      r.arenas.push({kind,x0:x-w,x1:x+w+1,roof,x:px(x),y:32*f,left:(left+1)*32,right:right*32,...boss});
-      for(const [offset,up,length] of boss?decks:[[-8,2,4],[4,3,5]])r.platform(x+offset,f-up,length);
-      if(boss)r.marks.push({kind,x:px(x),y:f*32,left:32*(left+1),right:32*right,...boss});
+      const box={kind,x:px(x),y:32*f,left:(left+1)*32,right:right*32,
+        ...(r.flatArenas?{ceiling:(f-roof)*32}:{}),...boss} as const;
+      r.arenas.push({...box,x0:x-w,x1:x+w+1,roof});
+      if(!r.flatArenas)for(const [offset,up,length] of boss?decks:[[-8,2,4],[4,3,5]])r.platform(x+offset,f-up,length);
+      if(boss)r.marks.push(box);
     }else if(!fixed.has(k)&&!vertical.has(k)){
       const xx=x+[-3,0,3][(mode+Number(k))%3]-2;
-      for(const up of mode===1?[3,6]:[3]){
+      for(const up of r.flatArenas?[4]:mode===1?[3,6]:[3]){
         const y=f-up;
         if(range(5,xx).every(tx=>[y-2,y-1,y].every(ty=>r.tile(tx,ty)==='.')))r.platform(xx,y,5);
       }
     }
   }
-  if(woven)carveClimbs(r);
+  if(woven&&!r.flatArenas)carveClimbs(r);
   for(const lift of r.lifts)r.platform(Math.floor(lift.x/32)-2,lift.high/32,5);
   for(const k of [start,c.rest]){
     const [x,y]=points[k];r.marks.push({kind:'bench',x:px(x-6),y:32*y});
   }
   r.start=[px(points[start][0]),32*points[start][1]];
   passages(r,secret.key,secret.side,widths[secret.key]);
+  if(r.flatArenas){
+    carveClimbs(r);
+    for(const a of r.arenas){
+      const f=a.y/32,l=a.left!/32,right=a.right!/32;
+      // Preserve the arena's stone slab even if independent routes overlap
+      // its footprint on another level. No holes or drop-through platforms.
+      r.rows[f].fill('#',l,right);
+    }
+  }
   pits(r);
   if(lateral)balconies(r);
   return nodes.filter(k=>!fixed.has(k));

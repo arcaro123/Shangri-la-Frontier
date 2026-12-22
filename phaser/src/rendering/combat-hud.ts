@@ -6,7 +6,12 @@ import type {Arena} from '../world/arena';
 // Avoid regenerating rounded Graphics paths or uploading text every frame.
 export class CombatHud{
  private hotkeys=new Map<Phaser.GameObjects.Text,()=>string>();
- bindings(){for(const [node,value] of this.hotkeys)node.setText(value())}
+ private menuNodes:Phaser.GameObjects.Text[]=[];
+ bindings(){
+  for(const [node,value] of this.hotkeys)node.setText(value());
+  let x=946;
+  for(const node of this.menuNodes){node.setX(x);x-=node.width+8}
+ }
  private root:Phaser.GameObjects.Container;
  private hp:Phaser.GameObjects.Text;
  private boss:Phaser.GameObjects.Text;
@@ -63,13 +68,13 @@ export class CombatHud{
     node.on('pointerdown',action);
     node.on('pointerover',()=>node.setColor('#fff2d6').setBackgroundColor('#56412b'));
     node.on('pointerout',()=>node.setColor('#f3d9a1').setBackgroundColor('#29231f'));
-    return node;
+    this.menuNodes.push(node);return node;
    };
    const menu=menuButton(946,'B   Equipament',choose);
    const bestiary=journal?menuButton(938-menu.width,'N   Bestiari',journal):undefined;
    hot(menu,()=>keyName('KeyB')+(hall?'   Forja':'   Equipament'));
    if(bestiary)hot(bestiary,()=>keyName('KeyN')+'   Bestiari');
-   if(travel)hot(menuButton(930-menu.width-(bestiary?.width??0),'',travel),()=>f.exploring?keyName('KeyM')+(hall?'   Serveis':'   Mapa'):'V   Explora');
+   if(travel)hot(menuButton(930-menu.width-(bestiary?.width??0),'',travel),()=>f.exploring?keyName('KeyQ')+(hall?'   Serveis':'   Mapa'):'V   Explora');
    this.shield=label(76,45,12,'#8bd6ff');
    this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
     .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
@@ -92,6 +97,7 @@ export class CombatHud{
    label(948,513,10,'#9b9ba8').setOrigin(1,0).setText('VORTEX · SALA DE PROVES');
   }
   this.icons=[add(scene.add.image(35,508,'hud-weapon_'+f.kit[0]).setDisplaySize(36,36)),add(scene.add.image(315,508,'hud-weapon_'+f.kit[1]).setDisplaySize(36,36))];
+  this.bindings();
  }
  private text(node:Phaser.GameObjects.Text,value:string,color?:string){if(node.text!==value)node.setText(value);if(color&&node.style.color!==color)node.setColor(color)}
  private bar(node:Phaser.GameObjects.Rectangle,w:number,color?:number){if(node.displayWidth!==w)node.displayWidth=w;if(color!==undefined&&node.fillColor!==color)node.setFillStyle(color);node.setVisible(w>0)}
@@ -105,8 +111,8 @@ export class CombatHud{
   this.text(this.hp,Math.max(0,Math.trunc(p.hp))+' / '+p.maxHp);
   if(this.ending){
    const win=!this.f.exploring&&!!e?.dead&&a.enemies.every(enemy=>enemy.dead);
-   this.ending.setVisible(p.hp<=0||win);
-   if(this.ending.visible)this.text(this.ending,(p.hp<=0?'Has caigut':'Sala superada')+'\nRetorn · Torna-hi     B · Equipament');
+   this.ending.setVisible(p.hp>0&&win);
+   if(this.ending.visible)this.text(this.ending,'Sala superada'+'\nRetorn · Torna-hi     B · Equipament');
   }
   if(this.flask){
    this.text(this.flask,p.healT>0?'Cura '+Math.round(p.healT/.6*100)+'%':'Flascó × '+p.flasks,p.flasks?'#dfefe9':'#967b7c');

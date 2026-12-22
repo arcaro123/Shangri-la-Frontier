@@ -3,7 +3,9 @@ import {imageURL} from '../core/fixture';
 import type {Legacy} from '../narrative/history';
 import {clamp} from '../core/types';
 import type {Expedition} from '../world/expedition';
+import {keyName} from '../ui/preferences';
 import {guildMenu} from './menu';
+import {residentSilhouette} from './resident-art';
 
 export function loadHall(scene:Phaser.Scene,h:Legacy){
   for(const [id] of h.book.bays){
@@ -24,8 +26,10 @@ export class Hall{
   private rooms:Phaser.GameObjects.Image[]=[];
   private actors:Record<string,Phaser.GameObjects.Sprite>={};
   private marks:Phaser.GameObjects.Text[]=[];
+  private kit:Phaser.GameObjects.Graphics;
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,readonly travel:(url:string)=>void,readonly options:()=>void){
     const h=this.h=run.journey!.home!;
+    this.kit=scene.add.graphics().setDepth(.96);
     const label=(x:number,y:number,text:string,size=14)=>scene.add.text(x,y,text,{fontFamily:'sans-serif',fontSize:size+'px',color:'#ffe5ae',
       fontStyle:'bold',backgroundColor:'#101720e0',padding:{x:10,y:5}}).setResolution(1.5).setOrigin(.5,0).setScale(2/3).setDepth(10);
     for(const [id,col] of h.book.bays){
@@ -62,18 +66,22 @@ export class Hall{
       if(Math.abs(col*32+16-px)<=240)place=h.book.titles[id];
     });
     this.marks.forEach(m=>m.setAlpha(Math.abs(px-m.x)<65?1:.72));
+    this.kit.clear();
     for(const [id,s] of Object.entries(this.actors)){
       const [x,y]=h.book.people[id].position;
       s.setVisible(h.residents(id)&&x>left-90&&x<left+730);
       if(!s.visible)continue;
       const phase=t+x/120,walking=Math.cos(phase)>.35,near=Math.abs(x-px)<90;
       const row=near?5:walking?1:id==='bram'||id==='iora'||id==='tarek'?3:0;
-      s.setPosition(x+Math.round(Math.sin(phase)*16),y+4).setFlipX(near?px<x:Math.cos(phase)<0).setFrame(row*8+Math.floor(phase*7)%8);
+      const frame=Math.floor(phase*7)%8,flip=near?px<x:Math.cos(phase)<0;
+      const at=x+Math.round(Math.sin(phase)*16);
+      s.setPosition(at,y+4).setFlipX(flip).setFrame(row*8+frame);
+      residentSilhouette(this.kit,id,at,y+4,flip,row===1?frame:0);
     }
     const key=this.near(),person=h.book.people[key??''];
     const hints=['Santuari   ·   '+(place||'Galeria')+'   ·   '+run.journey!.fragments+' fragments',
-      key?'G    '+(person?'Parla amb '+person.name:services[key]):'M   Serveis del santuari',
-      'P   Expedició     ·     M   Serveis     ·     Esc   Opcions'];
+      key?'G    '+(person?'Parla amb '+person.name:services[key]):keyName('KeyQ')+'   Serveis del santuari',
+      keyName('KeyP')+'   Expedició     ·     '+keyName('KeyQ')+'   Serveis     ·     Esc   Opcions'];
     this.labels.forEach((v,i)=>{if(v.text!==hints[i])v.setText(hints[i]);v.setPosition(left+320,this.top+[53,284,78][i])});
   }
   openMap(close:()=>void,id='play'){

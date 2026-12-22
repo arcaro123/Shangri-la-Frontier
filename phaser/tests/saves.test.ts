@@ -75,3 +75,26 @@ it('uses a generated safe entry point on an old layout',()=>{
   expect(result.save.run!.bench).toEqual(generateRegion(rules,3,run.seed).start);
   expect(result.notes.length).toBeGreaterThan(1);
 });
+
+it('autosaves after killing split slime children and preserves their ids when reloading',()=>{
+  const j=fresh();j.home!.seed=415;
+  const r=generateRegion(rules,0,415),g=new Expedition(worldFixture(c.f,r,new URLSearchParams()),r,'',j);
+  const defeated=['field-3','field-3/L','field-3/R','field-3/L/R','chest-1/L'];
+  defeated.forEach(k=>g.rewards.defeated.add(k));
+  const db=new Map<string,string>(),slots=new Slots(c,{getItem:k=>db.get(k)??null,setItem:(k,v)=>{db.set(k,v)}});
+  slots.write(snapshot(j,g,new Chart(r)));
+  const saved=slots.read()!;
+  expect(saved.run?.dead).toEqual(defeated);
+  const j2=revive(saved,c),r2=generateRegion(rules,0,415),g2=new Expedition(worldFixture(c.f,r2,new URLSearchParams()),r2,'',j2);
+  restore(g2,saved.run!);
+  expect([...g2.rewards.defeated]).toEqual(defeated);
+});
+it('can autosave when the active update fits but the automatic backup is too large',()=>{
+  const db=new Map<string,string>();
+  const slots=new Slots(c,{getItem:k=>db.get(k)??null,setItem:(k,v)=>{
+    if(k===slot.backup)throw new DOMException('full','QuotaExceededError');
+    db.set(k,v);
+  }});
+  const first=snapshot(fresh());slots.write(first);slots.write({...first,fragments:25});
+  expect(slots.read()?.fragments).toBe(25);
+});

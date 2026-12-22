@@ -1,5 +1,5 @@
 export const controls:Record<string,string>={KeyA:'Esquerra',KeyD:'Dreta',Space:'Salta',KeyS:'Baixa',KeyC:'Esquiva',KeyJ:'Arma esquerra',KeyK:'Arma dreta',
-  KeyE:'Habilitat 1',KeyR:'Habilitat 2',KeyF:'Flascó',KeyG:'Interactua',KeyX:'Puja',KeyZ:'Baixa amb ascensor',KeyB:'Equipament',KeyN:'Bestiari',KeyM:'Mapa',KeyP:'Expedició'};
+  KeyE:'Habilitat 1',KeyR:'Habilitat 2',KeyF:'Flascó',KeyG:'Interactua',KeyX:'Puja',KeyZ:'Baixa amb ascensor',KeyB:'Equipament',KeyN:'Bestiari',KeyQ:'Mapa',KeyP:'Expedició'};
 const key='vortex.phaser.preferences.v1';
 export function defaults(){
   const reduceMotion=typeof matchMedia==='function'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -16,7 +16,15 @@ export function normalize(raw:unknown){
   }
   for(const name of ['minimap','fps','reduceMotion'] as const)if(typeof r[name]==='boolean')out[name]=r[name];
   if(r.bindings&&typeof r.bindings==='object'){
-    const pairs=Object.keys(controls).map(k=>[k,r.bindings![k]]);
+    // Move the old default from M to Q, preserving deliberate rebindings.
+    const rawBindings={...r.bindings};
+    if(rawBindings.KeyQ===undefined&&allowed(rawBindings.KeyM)){
+      const former=rawBindings.KeyM;
+      rawBindings.KeyQ=former==='KeyM'?'KeyQ':former;
+      if(former==='KeyM')for(const k of Object.keys(rawBindings))
+        if(k!=='KeyM'&&k!=='KeyQ'&&rawBindings[k]==='KeyQ')rawBindings[k]='KeyM';
+    }
+    const pairs=Object.keys(controls).map(k=>[k,rawBindings[k]]);
     if(pairs.every(([,v])=>allowed(v))&&new Set(pairs.map(([,v])=>v)).size===pairs.length)out.bindings=Object.fromEntries(pairs);
   }
   return out;

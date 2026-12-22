@@ -1,3 +1,4 @@
+import {SPIDER_DROP_TELL} from './tells';
 import {approach,clamp} from '../core/types';
 import type {Tiles} from '../physics/tiles';
 import type {Arena} from '../world/arena';
@@ -53,6 +54,9 @@ export function splitSlime(e:Enemy,a:Arena):Enemy[]{
       if(!free(a.tiles,x,y,w,h))continue;
       const spawn=new Enemy({...combatProfile(a.f,child),id:e.spec.id+'/'+(d<0?'L':'R'),x,y,size,split:true,
         elite:false,face:1,ground:false,home:[cx,y+h/2],cool:1.2},a.f.seed);
+      spawn.encounterBounds=e.encounterBounds;
+      spawn.stayInEncounter(a.tiles);
+      spawn.prevX=spawn.x;spawn.prevY=spawn.y;
       spawn.vx=d*120;spawn.vy=-200;
       result.push(spawn);
       break;
@@ -109,8 +113,15 @@ function spider(e:Enemy,a:Arena,dt:number,canStart:boolean){
       e.vx=e.vy=0;
       e.y=e.anchorY+18+Math.sin(e.time*2)*2;
       if(Math.abs(dx)<150&&dy>0&&a.tiles.clear(e.cx,e.cy,p.cx,p.cy)){
+        // Hanging spiders need the same chance to react as ground attackers.
+        // Leave the native reference recording untouched.
+        if(a.enemyPolish){
+          if(e.timer<=0){e.timer=SPIDER_DROP_TELL;break}
+          e.timer-=dt;
+          if(e.timer>0)break;
+        }
         e.enter('drop',0);e.flying=false;
-      }
+      }else e.timer=0;
       break;
     case 'drop':
       e.face=sign(dx);

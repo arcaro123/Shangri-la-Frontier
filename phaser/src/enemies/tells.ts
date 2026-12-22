@@ -1,6 +1,7 @@
 import {clamp} from '../core/types';
 import type {Enemy} from './enemy';
 
+export const SPIDER_DROP_TELL=.25;
 export type TellKind='strike'|'shot'|'dive'|'leap'|'slam'|'charge'|'spell'|'heal'|'drop';
 export type TellPhase='prepare'|'active'|'recover';
 export type AttackTell={phase:TellPhase;kind:TellKind;progress:number;face:number;intensity:number;aimX?:number;aimY?:number};
@@ -28,6 +29,7 @@ export function attackTell(e:Enemy):AttackTell|null{
   const state=e.state;
   let phase:TellPhase,q:number,face=e.face;
   if(state==='windup'||state==='n3_channel'){phase='prepare';q=progress(.55)}
+  else if(state==='hang'&&e.timer>0){phase='prepare';q=clamp(1-e.timer/SPIDER_DROP_TELL,0,1)}
   else if(state==='attack'||state==='slam'||state==='land_attack'||state==='charge'||state==='leap'||state==='drop'||
     (state==='air'&&(kind!=='leap'||e.spec.sheet!=='slime'||e.jumpingAttack)&&!e.ground)){
     phase='active';q=progress(.45);

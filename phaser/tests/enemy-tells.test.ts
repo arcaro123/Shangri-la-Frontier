@@ -72,6 +72,20 @@ describe('Distinct live attack tells',()=>{
     for(let i=0;i<20&&e.state==='windup';i++)defenderAI(e,a,dt,true);
     expect(a.shots.filter(s=>s.active&&s.hostile).map(s=>s.vx>0)).toEqual([true,true,true]);
   });
+  it('warns before a hanging spider drops and cancels if the player leaves',()=>{
+    const e=actor('Spider'),a=arena(e);
+    e.anchorY=e.y-18;e.enter('hang',0);e.flying=true;
+    a.p.x=e.cx-a.p.w/2;a.p.y=e.y+e.h+25;
+    jumperAI(e,a,dt,true);
+    expect(attackTell(e)).toMatchObject({phase:'prepare',kind:'drop'});
+    for(let i=0;i<8;i++)jumperAI(e,a,dt,true);
+    expect(e.state).toBe('hang');
+    a.p.x+=250;jumperAI(e,a,dt,true);
+    expect(attackTell(e)).toBeNull();
+    a.p.x-=250;
+    for(let i=0;i<20&&e.state==='hang';i++)jumperAI(e,a,dt,true);
+    expect(e.state).toBe('drop');
+  });
   it('makes the spider land visibly before resuming pursuit',()=>{
     const e=actor('Spider');
     const a=arena(e);

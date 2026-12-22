@@ -36,7 +36,7 @@ def verify(url):
             click('Comença →')
             page.wait_for_function('window.vortexPreview?.tick>15 && localStorage.getItem("vortex.phaser.campaign.v1") && JSON.parse(localStorage.getItem("vortex.phaser.campaign.v1")).run?.level===0')
             ready()
-            page.keyboard.press('m')
+            page.keyboard.press('q')
             page.locator('.vx-chart').wait_for()
             page.keyboard.press('Escape')
             page.locator('.vx-chart').wait_for(state='detached')

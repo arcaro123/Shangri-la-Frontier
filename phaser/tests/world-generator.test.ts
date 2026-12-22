@@ -32,7 +32,7 @@ describe('Browser world generation against native build_level',()=>{
   it('keeps zero, arbitrary seeds and the unsigned limit through a portal',()=>{
     for(const seed of [0,1,23482,2**31,maxSeed]){
       const url=new URL(travelURL('https://vortex.test/?mon=0',2,seed,[0]));
-      expect(regionChoice(url.searchParams)).toEqual({id:2,seed});
+      expect(regionChoice(url.searchParams)).toEqual({id:2,seed,variant:1});
     }
     for(const text of ['','1.2','3e2','-1','4294967296','NaN','0xf',null])expect(parseSeed(text)).toBeUndefined();
     for(const seed of [-1,1.5,maxSeed+1,Infinity,NaN])expect(()=>generateRegion(rules,0,seed)).toThrow();

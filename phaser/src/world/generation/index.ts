@@ -96,8 +96,8 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
       spawnKeys.set(object,key);objects.push(object);
     }
   });
-  for(const {kind,left,right,y,wave,reward,name} of r.arenas){
-    if(kind==='ambush')objects.push({kind,x:(left!+right!)/2,y,left,right,wave,reward,name});
+  for(const {kind,left,right,y,wave,reward,name,ceiling} of r.arenas){
+    if(kind==='ambush')objects.push({kind,x:(left!+right!)/2,y,left,right,wave,reward,name,...(ceiling!==undefined?{ceiling}:{})});
   }
   objects.push(...r.lore,{kind:'portal',x:r.portal[0],y:r.portal[1]});
   finishFeatures(r,plan,enemies);

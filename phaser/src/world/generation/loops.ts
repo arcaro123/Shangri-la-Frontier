@@ -98,7 +98,7 @@ function build(r:Room,p:Plan,index:number){
     for(let tx=x-2;tx<=x+2;tx++)r.dig(tx,high,low);
     const decks:Point[]=[];
     const compact=r.compact;
-    for(let y=high,i=0;y<low;y+=r.routeLayout==='graded'||compact?2:3,i++){
+    for(let y=high,i=0;y<low;y+=r.flatArenas?4:r.routeLayout==='graded'||compact?2:3,i++){
       const wide=i===0||r.routeLayout==='lateral'||r.routeLayout==='graded'||compact;
       const left=wide?x-2:x-2+(i%2);
       r.platform(left,y,wide?5:4);

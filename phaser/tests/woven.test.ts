@@ -48,10 +48,10 @@ for(const seed of [...seeds,0,42,maxSeed,424242])it('reconstructs and traverses 
   }
 },30000);
 
-it('labels newly discovered jump routes separately from elevators',()=>{
+it('does not clutter the map with discovered jump routes',()=>{
   const r=generateRegion(rules,1,31749,undefined,'woven'),c=new Chart(r),s=r.climbs![0];
-  const empty=new Set<number>(),marks=()=>c.markers(...r.start,empty,empty);
-  expect(marks().some(m=>m.kind==='climb')).toBe(false);
+  const empty=new Set<number>(),marks=()=>c.markers(...r.start,empty);
   c.reveal(s.x,s.high-16,empty);
-  expect(marks().filter(m=>m.kind==='climb'&&m.x===s.x/TILE)).toContainEqual({kind:'climb',x:s.x/TILE,y:(s.high-16)/TILE});
+  expect(c.seen(Math.floor(s.x/TILE),Math.floor((s.high-16)/TILE))).toBe(true);
+  expect(marks().every(m=>['player','entry','locked','chest','opened','bench'].includes(m.kind))).toBe(true);
 });

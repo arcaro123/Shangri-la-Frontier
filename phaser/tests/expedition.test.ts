@@ -268,11 +268,11 @@ describe('Exploration with the original layouts and combat actors',()=>{
     const url=travelURL('https://vortex.test/juga/?duel=Knight&classe=mag&guardia=ArchMage&fase=2',5,31751,g.visited);
     const q=new URL(url).searchParams;
     expect(Object.fromEntries(q)).toEqual({classe:'mag',mon:'5',llavor:'31751',ruta:'0,1,3,7,6'});
-    expect(regionChoice(q)).toEqual({id:5,seed:31751});
+    expect(regionChoice(q)).toEqual({id:5,seed:31751,variant:1});
     q.set('bench','1');
     expect(regionChoice(q)).toBeUndefined();
     expect(regionChoice(new URLSearchParams('mon=8'))).toBeUndefined();
-    expect(regionChoice(new URLSearchParams('mon=0&llavor=42'))).toEqual({id:0,seed:42});
+    expect(regionChoice(new URLSearchParams('mon=0&llavor=42'))).toEqual({id:0,seed:42,variant:1});
   });
 });
 

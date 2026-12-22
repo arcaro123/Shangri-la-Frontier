@@ -7,7 +7,7 @@ import {fromQuery} from '../src/classes/loadout';
 import {generateRegion} from '../src/world/generation';
 import type {Rules} from '../src/world/generation/room';
 import {Expedition,worldFixture} from '../src/world/expedition';
-import {seeds,TILE,type RouteLayout} from '../src/world/region';
+import {hasFlatArenas,seeds,TILE,type RouteLayout} from '../src/world/region';
 
 const rules:Rules=JSON.parse(readFileSync('public/fixture/world/rules.json','utf8'));
 const base:Fixture=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8'));
@@ -20,7 +20,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
   const distance=rest?72:armored?65:78;
   const r=generateRegion(rules,n,seed,journey,routeLayout);
   const q=new URLSearchParams('classe=tanc&j='+sword+'&k=tom_llamps&e=barrera&r=cura&mode=legend');
-  const modern=routeLayout!=='classic';
+  const modern=routeLayout!=='classic',sparse=hasFlatArenas(routeLayout);
   const fixture=worldFixture({...fromQuery(base,q),movementProfile:'agile',weaponFootwork:modern},r,q);
   // New route geometry can change boss arrival timing; give the test driver
   // extra training health so it checks traversability, not encounter balance.
@@ -35,6 +35,8 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     const [tx,ty]=r.points[current],x=(tx+.5)*TILE,y=ty*TILE;
     const dx=x-p.cx,dy=y-(p.y+p.h);
     const feet=p.y+p.h;
+    const prevY=r.points[prev][1]*TILE;
+    const via=sparse&&r.points[prev][0]===tx?r.climbs?.find(l=>(l.routeX??l.x)===x&&l.high===Math.min(y,prevY)&&l.low===Math.max(y,prevY)):undefined;
     if(returning&&Math.abs(returning[0]-p.cx)<10&&Math.abs(returning[1]-feet)<5&&p.ground){
       returning=undefined;timeout=0;
     }
@@ -56,7 +58,11 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     if(p.hp<p.maxHp*.7&&!a.skills.cooldowns[1]&&!last.has('skill2'))keys.add('skill2');
     if(!a.skills.cooldowns[0]&&g.fighting&&!last.has('skill1'))keys.add('skill1');
     if(g.active){
-      const e=(a.director??a.ogre).e,dd=e.cx-p.cx,vert=e.cy-p.cy;
+      const e=g.active.kind==='ambush'
+        ?a.enemies.filter(e=>!e.dead&&e.encounterBounds).sort((a,b)=>Math.hypot(a.cx-p.cx,a.cy-p.cy)-Math.hypot(b.cx-p.cx,b.cy-p.cy))[0]
+        :(a.director??a.ogre).e;
+      if(!e){g.step(1/60,{held:keys,pressed:new Set()});continue}
+      const dd=e.cx-p.cx,vert=e.cy-p.cy;
       const dist=Math.abs(dd);
       if(dist>distance||dd*p.face<0)keys.add(dd>0?'right':'left');
       if(p.ground&&vert<-100&&dist<170||last.has('jump')&&p.vy<0)keys.add('jump');
@@ -73,6 +79,17 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
       if(Math.abs(dx)<9&&Math.abs(dy)<5&&p.ground){
         if(current==='portal'){g.use();if(g.departure)break}
         else {waypoint++;timeout=0}
+      }else if(via&&Math.abs(dy)>5){
+        const {high,low}=via;
+        const look=Math.min(low,Math.max(high,feet+Math.sign(dy)*42));
+        const t=(look-high)/(low-high);
+        const entering=feet<=high+5&&dy>0||feet>=low-5&&dy<0;
+        const target=entering?via.x:via.x+Math.round((via.bend??0)*Math.sin(Math.PI*t)**2)*TILE;
+        if(Math.abs(target-p.cx)>8)keys.add(target>p.cx?'right':'left');
+        if(dy<-5&&Math.abs(target-p.cx)<5*TILE){
+          if(p.ground&&!last.has('jump')||!p.ground&&p.airJump>0&&p.vy>=-45&&!last.has('jump'))keys.add('jump');
+          if(last.has('jump')&&(p.vy<-45||p.airJump===0)&&p.vy<0)keys.add('jump');
+        }else if(dy>0&&(!entering||Math.abs(target-p.cx)<3*TILE)&&dy>Math.max(3,Math.max(0,p.vy)/60+1))keys.add('down');
       }else if(r.points[prev][0]===tx&&Math.abs(dx)<(routeLayout.startsWith('compact')?7*TILE:14)&&Math.abs(dy)>5){
         const climb=r.climbs?.find(l=>l.x===x&&l.high===Math.min(y,r.points[prev][1]*TILE)&&l.low===Math.max(y,r.points[prev][1]*TILE));
         if(climb?.bend){
@@ -99,7 +116,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         if(dy>Math.max(3,Math.max(0,p.vy)/60+1))keys.add('down');
       }else if(Math.abs(dx)>5)keys.add(dx>0?'right':'left');
       if(p.ground&&p.hitWall&&Math.abs(dx)>20)keys.add('jump');
-      if(last.has('jump')&&p.vy<0)keys.add('jump');
+      if(!via&&last.has('jump')&&p.vy<0)keys.add('jump');
     }
     if(!g.transit.riding&&!g.active){
       if(g.prompt.includes('Descansa')||g.prompt.includes('Cor de vida'))g.use();
@@ -169,4 +186,8 @@ for(const seed of seeds)for(let n=0;n<8;n++)it('walks compact '+seed+' / '+n+' f
 
 for(const seed of seeds)for(let n=0;n<8;n++)it('walks compact alternate '+seed+' / '+n+' from entry to portal',()=>{
   walk(seed,n,n===5||n===6?'gran':'guadanya',undefined,'compact-alt');
+},30000);
+
+for(const seed of seeds)for(let n=0;n<8;n++)for(const type of ['compact-flat','compact-flat-alt'] as const)it('walks '+type+' '+seed+' / '+n+' from entry to portal',()=>{
+  walk(seed,n,n===5||n===6?'gran':'guadanya',undefined,type);
 },30000);

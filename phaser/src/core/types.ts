@@ -1,3 +1,5 @@
+import type {Gear} from '../weapons/gear';
+
 export type Action='left'|'right'|'jump'|'dash'|'attack'|'attack2'|'down'|'skill1'|'skill2'|'heal'|'spring'|'brace';
 export type Box={x:number;y:number;w:number;h:number};
 export interface Weapon{ id:string;name:string;kind:string;style:string;
@@ -21,7 +23,7 @@ export interface SkillSpec{name:string;dmg:number;cd:number;color:number[]}
 export interface CombatModifiers{
   branches?:Record<string,string[]>;engravings?:Record<string,string[]>;mastery?:Record<string,number>;
   ranks?:Partial<Record<'valor'|'ritme'|'guarda'|'arcana'|'flux',number>>;
-  gear?:{id:string;q:number;mods:string[]}[];mutations?:string[];
+  gear?:Gear[];mutations?:string[];
   guild?:{effect:string;rank:number};relics?:string[];
   dmgLvl?:number;tact?:number;brut?:number;surv?:number;
   hearts?:number;extraFlasks?:number;doubleJump?:boolean;

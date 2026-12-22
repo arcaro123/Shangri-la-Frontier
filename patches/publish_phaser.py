@@ -20,7 +20,8 @@ def publish(root, revision):
     subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
                    cwd=PHASER, check=True, timeout=150)
     subprocess.run(['npm', 'test', '--', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
-                    'tests/traversal.test.ts'], cwd=PHASER, check=True, timeout=180)
+                    'tests/traversal.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
+                    'tests/field-visuals.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts'], cwd=PHASER, check=True, timeout=180)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120)
     dist = PHASER / 'dist'
     # Serve resources as separate lazy-loaded files. Do not copy debug maps,
@@ -54,19 +55,19 @@ def smoke(root):
             page.goto(url)
             page.get_by_role('button', name='Exploració lliure', exact=True).click()
             page.wait_for_function('window.vortexPreview?.tick>15')
-            page.keyboard.press('m')
+            page.keyboard.press('q')
             page.get_by_label('Mapa del bioma', exact=True).select_option('2')
             page.get_by_role('button', name='Explora', exact=True).click()
             page.wait_for_url('**tracat=2')
             page.wait_for_function('window.vortexPreview?.tick>15')
-            page.keyboard.press('m')
+            page.keyboard.press('q')
             page.get_by_text('Vortex · Cartografia · Mapa 2', exact=True).wait_for()
             page.get_by_label('Bioma', exact=True).select_option('3')
             page.get_by_label('Mapa del bioma', exact=True).select_option('1')
             page.get_by_role('button', name='Explora', exact=True).click()
             page.wait_for_url('**mon=3**')
             page.wait_for_function('window.vortexPreview?.tick>15')
-            page.keyboard.press('m')
+            page.keyboard.press('q')
             page.get_by_role('heading', name='Les Coves de Gel', exact=True).wait_for()
             assert not failures, failures
             browser.close()

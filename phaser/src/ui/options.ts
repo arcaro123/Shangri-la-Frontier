@@ -1,4 +1,5 @@
 import {imageURL} from '../core/fixture';
+import {finishOf,finishedDamage,finishedRecovery} from '../weapons/gear';
 import type {Expedition} from '../world/expedition';
 import type {Arena} from '../world/arena';
 import {panel} from '../sanctuary/menu';
@@ -39,8 +40,10 @@ export function options({manage,arena,run,done,update,leave,tab='Pausa'}:Options
         add(a,'img').src=imageURL('hud-weapon_'+id);
         add(a,'small',keyName(i?'KeyK':'KeyJ')+'  ·  '+(j?.data.qualities[gear?.q??0]??'Arma'));
         add(a,'h3',f.weapons[id].name);
+        if(gear?.finish)add(a,'p',finishOf(gear).name);
         add(a,'p',f.weapons[id].desc??'');
-        add(a,'strong','Dany base '+f.weapons[id].dmg+'  ·  '+(f.modifiers?.mastery?.[id]??0)+' XP');
+        add(a,'strong','Dany base '+finishedDamage(f.weapons[id].dmg,gear).toLocaleString('ca')+'  ·  '+finishedRecovery(f.weapons[id].recovery,gear).toLocaleString('ca',{maximumFractionDigits:2})+' s de recuperació');
+        add(a,'p',(f.modifiers?.mastery?.[id]??0)+' XP de mestratge');
         for(const m of gear?.mods??[])add(a,'p',f.rules!.affixes[m][7]);
         const skill=f.skills?.[f.classInfo.skills?.[i]??''];
         if(skill)add(a,'p',keyName(i?'KeyR':'KeyE')+' · '+skill.name+' · '+skill.cd+' s');

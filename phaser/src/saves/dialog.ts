@@ -3,12 +3,7 @@ import {stage} from './migrate';
 import {check,readJSON,type Snapshot} from './snapshot';
 import {Slots,slot,resources,type Session} from './slots';
 
-function download(raw:string){
-  const href=URL.createObjectURL(new Blob([raw],{type:'application/json'})),a=document.createElement('a');
-  a.href=href;a.download='VORTEX-Phaser-'+new Date().toISOString().slice(0,10)+'.json';
-  a.click();setTimeout(()=>URL.revokeObjectURL(href),3000);
-}
-export async function saves(done:()=>void,session?:Session,live?:()=>Snapshot){
+export async function saves(done:()=>void,session?:Session){
   const {dialog,title,add,main,button,status,cancel,nav}=panel();
   title('Desaments');cancel.textContent='Torna';
   dialog.onclose=()=>{dialog.remove();done()};
@@ -52,16 +47,11 @@ export async function saves(done:()=>void,session?:Session,live?:()=>Snapshot){
         const {save,notes}=stage(raw,c);preview(save,notes);
       }catch{failure()}
     };
-    const exportBtn=button(nav,'Exporta la partida',()=>{
-      try{download(live?JSON.stringify(check(live(),c)):slots.get(slot.active)!);status.textContent='Còpia exportada.'}catch{failure()}
-    });
-    exportBtn.disabled=!live&&!slots.get(slot.active);
     for(const [key,name] of [[slot.backup,'Últim desament anterior'],[slot.protected,'Abans de la importació']]){
       const raw=slots.get(key);if(!raw)continue;
       button(nav,name,()=>{generation++;stageArea.replaceChildren();try{preview(check(readJSON(raw),c),['Revisa la còpia abans de recuperar-la.'])}catch{failure()}});
     }
     const clean=add(area,'article');add(clean,'h3','Torna a començar');
-    add(clean,'p','Guarda una còpia si vols conservar més d’una campanya.');
     button(clean,'Prepara una campanya nova',()=>{
       generation++;
       const {save}=stage([JSON.stringify({fragments:0,restoration:0,unlocked:[]})],c);

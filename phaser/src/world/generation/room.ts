@@ -1,6 +1,6 @@
 import type {Campaign} from '../../campaign/journey';
 import type {EnemySize} from '../../core/types';
-import type {Climb,Discipline,Landmark,Lift,Point,Region,RouteBranch,RouteLayout,Ruin,Secret,Spawn} from '../region';
+import {hasFlatArenas,isCompact,mapVariant,type Climb,type Discipline,type Landmark,type Lift,type Point,type Region,type RouteBranch,type RouteLayout,type Ruin,type Secret,type Spawn} from '../region';
 import type {Site} from '../sites';
 import {WorldRandom} from './random';
 import {secondCharts} from './second-charts';
@@ -37,6 +37,7 @@ export const important=(m:Mark)=>m.kind!=='enemy'&&m.kind!=='heart';
 export class Room{
   readonly chart:Chart;
   readonly compact:boolean;
+  readonly flatArenas:boolean;
   readonly rng:WorldRandom;
   readonly layout:WorldRandom;
   readonly main:string[];
@@ -62,9 +63,10 @@ export class Room{
   rows:string[][]=[];
   w=0;h=0;
   constructor(readonly rules:Rules,readonly id:number,readonly seed:number,readonly routeLayout:RouteLayout='classic'){
-    const original=rules.charts[id],alternate=routeLayout==='compact-alt'?secondCharts[id]:undefined;
+    const original=rules.charts[id],alternate=mapVariant(routeLayout)===2?secondCharts[id]:undefined;
     this.chart=alternate?{...original,...alternate,branches:[...alternate.branches]}:original;
-    this.compact=routeLayout==='compact'||routeLayout==='compact-alt';
+    this.compact=isCompact(routeLayout);
+    this.flatArenas=hasFlatArenas(routeLayout);
     this.main=this.chart.main.split(' ');
     this.mystery={...this.chart.mystery};
     this.layout=new WorldRandom(seed*1093+id*79);

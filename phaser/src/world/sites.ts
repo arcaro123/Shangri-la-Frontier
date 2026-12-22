@@ -32,7 +32,6 @@ export class Sites{
           s.delay-=dt;
           if(s.delay<=0){
             s.phase='warning';s.t=s.warning;
-            result.message=s.name+' · està a punt de canviar';result.duration=2;
           }
         }
         continue;
@@ -42,19 +41,11 @@ export class Sites{
         s.phase=next[s.phase];
         s.t=s.phase==='rest'?9:s[s.phase];
         if(s.phase==='active'&&this.fracture>=4)s.t*=1.25;
-        if(level&&dx<250){
-          if(s.phase==='open'&&!s.claimed){
-            result.message=s.name+' · reserva accessible!';result.duration=2;
-          }else if(s.phase==='warning'){
-            result.message=s.name+' · canvi imminent';result.duration=1.8;
-          }
-        }
       }
       if(!level)continue;
       if(s.phase==='active'&&dx<radius&&p.roll<=0)result.speed=Math.min(result.speed,s.slow);
       else if(s.phase==='open'&&dx<40&&!s.claimed){
         s.claimed=true;result.reward=s.reward;
-        result.message='Reserva del bioma descoberta! +'+s.reward+' cèl·lules';result.duration=2.5;
       }
     }
     return result;
@@ -68,8 +59,10 @@ export class Sites{
       const q=phase==='active'?1:phase==='warning'?Math.max(.15,1-t/s.warning):.1;
       g.lineStyle(2,tint(.48));
       for(const d of [-radius,0,radius])g.lineBetween(x+d-5,y-2,x+d+5,y-2);
-      if(phase==='warning'){
-        g.lineStyle(2,tint(.45+.45*Math.sin(t*9)**2)).beginPath().moveTo(x-radius,y-4)
+      if(phase==='warning'||phase==='active'){
+        const accent=phase==='active'?0xe87262:0xf5c168;
+        g.fillStyle(accent,phase==='active'?.22:.1).fillRect(x-radius,y-8,radius*2,8);
+        g.lineStyle(2,accent,phase==='active'?.85:.45+.35*Math.sin(t*9)**2).beginPath().moveTo(x-radius,y-4)
           .lineTo(x-radius,y-11).lineTo(x+radius,y-11).lineTo(x+radius,y-4).strokePath();
       }
       if(theme==='panta'||theme==='cripta'){
@@ -105,7 +98,8 @@ export class Sites{
         }
       }
       if(phase==='open'&&!s.claimed){
-        g.lineStyle(2,tint(.9)).beginPath().moveTo(x,y-28).lineTo(x+11,y-15)
+        g.fillStyle(0x8befd0,.18).fillCircle(x,y-16,22);
+        g.lineStyle(2,0xa6ffdb,.94).beginPath().moveTo(x,y-28).lineTo(x+11,y-15)
           .lineTo(x,y-3).lineTo(x-11,y-15).closePath().strokePath();
         g.fillStyle(tint(.6)).beginPath().moveTo(x,y-23).lineTo(x+6,y-15)
           .lineTo(x,y-8).lineTo(x-6,y-15).closePath().fillPath();

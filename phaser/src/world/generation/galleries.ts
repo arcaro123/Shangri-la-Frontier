@@ -59,6 +59,7 @@ export function vault(r:Room){
     for(const x of extra)r.dig(x,roof,fy);
     const [left,top,w,h]=r.secrets[0].bounds,lo=min(left,...extra),y0=min(top,roof);
     r.secrets[0].bounds=[lo,y0,max(left+w,max(...extra)+1)-lo,max(top+h,fy)-y0];
+    r.secrets[0].areas?.push([min(...extra),roof,length,fy-roof]);
     r.torches.push([extra[length-3],roof+1]);
     m.spawn=[px(extra[length-2]),fy*32];
     r.lore.push({kind:'lore',id:'vault',name:'Cambra interior',x:px(extra[1]),y:fy*32});
@@ -121,7 +122,7 @@ export function galleries(r:Room){
     const bottom=fs[col-lo];
     for(let x=col-2;x<=col+2;x++){
       r.dig(x,floor,cs[x-lo]);r.rows[floor][x]='=';
-      for(let y=bottom-3;y>floor;y-=3)if(r.tile(x,y)==='.')r.rows[y][x]='=';
+      for(let y=bottom-(r.flatArenas?4:3);y>floor;y-=r.flatArenas?4:3)if(r.tile(x,y)==='.')r.rows[y][x]='=';
     }
     landings.push([col,bottom]);
   }

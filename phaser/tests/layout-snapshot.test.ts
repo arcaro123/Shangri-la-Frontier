@@ -14,7 +14,7 @@ const c:Catalog={book:fixture('home/home'),data:rules.campaign,f:fixture('fixtur
 
 it('retains the right generated world for each supported campaign checkpoint',()=>{
   const journey=new Journey(rules.campaign);journey.home=new Legacy(c.book);journey.home.intro=true;journey.home.seed=415;
-  for(const layout of ['classic','woven','branched','lateral','graded','compact','compact-alt'] as const){
+  for(const layout of ['classic','woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt'] as const){
     const old=generateRegion(rules,3,415,journey,layout);
     const g=new Expedition(worldFixture(c.f,old,new URLSearchParams()),old,'',journey),chart=new Chart(old);
     chart.reveal(...old.start,g.transit.found);

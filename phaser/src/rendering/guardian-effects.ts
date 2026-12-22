@@ -8,9 +8,10 @@ export function rgb(color:number[]|undefined,fallback:number){
   return color?(color[0]<<16)|(color[1]<<8)|color[2]:fallback;
 }
 
-export function hazardEffect(g:Graphics,h:Hazard){
+export function hazardEffect(g:Graphics,h:Hazard,benchmark=false){
   const {x,y,w,h:height}=h.box(),color=rgb(h.color,0xffc878);
   if(h.delay&&h.delay>0){
+    if(!benchmark)return; // The neutral enemy icon replaces pre-attack target overlays.
     const duration=h.maxDelay??h.delay;
     if(duration<=.2)return;
     const q=1-h.delay/duration,bar=6+14*q;
@@ -26,14 +27,14 @@ export function hazardEffect(g:Graphics,h:Hazard){
   }
 }
 
-export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame){
+export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame,benchmark=false){
   const {e,special:s}=b;
   if(e.dead)return;
   if(b.major){
     const phase=frame.phase;
     const hue=(b.kind==='DragonBoss'?[0xf4b65b,0xff7252,0x92ceff]:[0xb0e6dd,0xf984a5,0x71d8ff])[phase-1];
-    if(b.tele>0)g.lineStyle(2,hue).lineBetween(e.cx-20,e.y-7,e.cx+20,e.y-7);
-    if(phase>=2&&(/_(phase|windup|attack|attack_alt)$/.test(frame.pose.sheet))){
+    if(benchmark&&b.tele>0)g.lineStyle(2,hue).lineBetween(e.cx-20,e.y-7,e.cx+20,e.y-7);
+    if(phase>=2&&(benchmark? /_(phase|windup|attack|attack_alt)$/: /_(phase|attack|attack_alt)$/).test(frame.pose.sheet)){
       for(let j=0;j<5+phase;j++){
         const theta=b.time*(1.8+phase*.3)+j*2*Math.PI/(5+phase);
         const r=29+phase*6+5*Math.sin(b.time*4+j);
@@ -42,7 +43,7 @@ export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame){
       }
     }
   }
-  if(s.warning<=0)return;
+  if(!benchmark||s.warning<=0)return;
   const w=s.width,c=s.color,y=b.floor;
   for(const x of s.zones){
     g.lineStyle(1,c).strokeRect(x-w,y-92,2*w,92)

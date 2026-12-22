@@ -1,9 +1,10 @@
-import {restore,snapshot} from '../saves/snapshot';
+import {restore} from '../saves/snapshot';
 import {sessions} from '../saves/slots';
 import {saves} from '../saves/dialog';
 import {Hall,loadHall} from '../sanctuary/hall';
 import {prologue} from '../narrative/intro';
 import {options} from '../ui/options';
+import {deathScreen} from '../ui/death';
 import {translate,prefs} from '../ui/preferences';
 import type {Journey} from '../campaign/journey';
 import Phaser from 'phaser';
@@ -33,6 +34,8 @@ import {attackTell} from '../enemies/tells';
 import {drawAttackSignal} from './attack-signals';
 import {openBestiary} from '../ui/bestiary';
 import {openLoadout} from '../ui/loadout-dialog';
+import {swapWeapons} from '../ui/weapon-swap';
+import {finishOf} from '../weapons/gear';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
 import {offline,imageURL} from '../core/fixture';
@@ -40,11 +43,12 @@ declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captur
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   private choosing=false;
+  private diedAt?:number;
   private depart=(url:string)=>{this.leaving=true;this.travel!(url)};
   private lastSave=0;
   private leaving=false;
   private persist(){
-    if(!this.leaving&&this.journey?.home&&this.run){
+    if(!this.leaving&&this.arena.p.hp>0&&this.journey?.home&&this.run){
       sessions.get(this.journey)?.save(this.journey,this.run,this.field instanceof FieldView?this.field.map:undefined);
       this.lastSave=this.arena.ticks;
     }
@@ -178,7 +182,7 @@ export class CombatScene extends Phaser.Scene{
     if(!this.bench){
       this.input.mouse?.disableContextMenu();
       this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
-        if(this.choosing||objects.length||pointer.button>2||pointer.button===1)return;
+        if(this.choosing||this.arena.p.hp<=0||objects.length||pointer.button>2||pointer.button===1)return;
         const key=pointer.button===2?'attack2':'attack';
         this.held.add(key);this.edges.add(key);
       });
@@ -191,7 +195,7 @@ export class CombatScene extends Phaser.Scene{
     }
     const map:Record<string,Action>={KeyX:'spring',KeyZ:'brace',KeyE:'skill1',KeyR:'skill2',KeyF:'heal',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
-      if(this.choosing||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
+      if(this.choosing||(!this.bench&&this.arena.p.hp<=0)||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
       this.audio.unlock();
       const code=this.bench?ev.code:translate(ev.code);
       if(!this.bench&&(code==='Escape'||code==='F2')){ev.preventDefault();this.pauseGame();return}
@@ -199,15 +203,16 @@ export class CombatScene extends Phaser.Scene{
         if(this.field instanceof Hall&&['KeyP','KeyG','Enter'].includes(code)){
           const id=code==='KeyP'?'play':this.field.near()??'play';this.explore(id);return;
         }
-        if(code==='KeyM'){this.explore();return}
-        if(code==='Enter'&&this.arena.p.hp<=0){
-          this.run.retry();this.arena=this.run.arena;
-          this.flow=new GuardianFlow();this.bossFrame=undefined;
-          this.statusPlate.clear();this.bossStatus.setVisible(false);
-          this.previousBoss?.setVisible(false);this.monument?.setVisible(false);
+        if(code==='KeyQ'){this.explore();return}
+        if(code==='KeyG'||code==='Enter'){
+          if(this.run.use()){
+            if(this.run.weaponLoot.selected){
+              this.choosing=true;this.held.clear();this.edges.clear();
+              swapWeapons(this.run,()=>this.resumeGame());
+            }else this.persist();
+          }
           return;
         }
-        if(code==='KeyG'||code==='Enter'){if(this.run.use())this.persist();return}
         if(code==='KeyX'&&this.run.use(-1))return;
         if(code==='KeyZ'&&this.run.use(1))return;
       }else if(!this.bench&&code==='KeyV'){this.explore();return}
@@ -263,17 +268,18 @@ export class CombatScene extends Phaser.Scene{
   }
   private resumeGame(){this.persist();this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
   private pauseGame(tab='Pausa'){
+    if(this.arena.p.hp<=0)return;
     this.choosing=true;this.held.clear();this.edges.clear();
     const j=this.journey;
     this.persist();
     const session=j&&sessions.get(j);
-    options({tab,manage:session?()=>void saves(()=>this.resumeGame(),session,()=>snapshot(j!,this.run,this.field instanceof FieldView?this.field.map:undefined)):undefined,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
+    options({tab,manage:session?()=>void saves(()=>this.resumeGame(),session):undefined,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
       done:()=>this.resumeGame(),leave:j?.home&&this.run&&this.field instanceof FieldView?()=>{
         j.fragments=this.run!.features.fragments;j.reset();this.depart(travelURL(location.href));
       }:undefined});
   }
   private explore(id='play'){
-    if(this.bench||this.choosing)return;
+    if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     if(!this.field){location.replace(travelURL(location.href,0));return}
     this.choosing=true;this.held.clear();this.edges.clear();
     if(this.field instanceof Hall)this.field.openMap(()=>this.resumeGame(),id);
@@ -281,7 +287,7 @@ export class CombatScene extends Phaser.Scene{
   }
   private lastEntry='DragonBoss';
   private bestiary(entry=this.lastEntry){
-    if(this.bench||this.choosing)return;
+    if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     this.choosing=true;
     this.held.clear();this.edges.clear();
     openBestiary(this.f,entry,selected=>{
@@ -296,7 +302,7 @@ export class CombatScene extends Phaser.Scene{
     });
   }
   private chooseKit(){
-    if(this.bench||this.choosing)return;
+    if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     if(this.journey?.home){
       if(this.field instanceof Hall)this.explore('forge');else this.pauseGame('Equipament');
       return;
@@ -317,6 +323,18 @@ export class CombatScene extends Phaser.Scene{
       this.choosing=false;
       this.last=performance.now();
     });
+  }
+  private returnAfterDeath(){
+    const j=this.journey;
+    if(j?.home&&this.run){
+      j.home.defeats++;
+      j.fragments=this.run.features.fragments;
+      j.reset();
+      this.depart(travelURL(location.href));
+    }else{
+      // Do not open or modify an existing campaign when dying in free play.
+      location.assign('?santuari=visita');
+    }
   }
   private showReport(report:unknown){
     const r=report as {fps:number|null;steady:{fps:number|null;p95:number|null};stalls50:number};
@@ -354,7 +372,9 @@ export class CombatScene extends Phaser.Scene{
     const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){const input=this.inputForTick();
       if(this.run){
         const previous=this.arena.director;
+        const reward=this.run.secretReward,offering=this.run.secretOffering;
         this.run.step(DT,input);
+        if(this.run.secretReward!==reward||this.run.secretOffering!==offering)this.persist();
         if(this.arena.director!==previous){
           this.flow=new GuardianFlow();this.bossFrame=undefined;
           if(this.arena.director?.major&&!this.previousBoss)this.previousBoss=this.add.sprite(0,0,'player_idle',0).setDepth(.95).setVisible(false);
@@ -389,9 +409,11 @@ export class CombatScene extends Phaser.Scene{
     const grip=restingGrip?portraitGrip(restingGrip,pos[0],feet,stance.angle):null;
     this.weapon.setVisible(grip!==null);
     if(grip){
-      const key=id+':'+Number(drawn)+':'+p.face;
+      const item=this.f.modifiers?.gear?.[p.lastSlot];
+      const finish=finishOf(item?.id===id?item:undefined);
+      const key=id+':'+Number(drawn)+':'+p.face+':'+finish.tint;
       if(key!==this.weaponKey){this.weaponKey=key;this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
-        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed)}
+        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setTint(finish.tint)}
       this.weapon.setAngle(grip.angle).setPosition(grip.x,grip.y);
     }
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
@@ -437,15 +459,19 @@ export class CombatScene extends Phaser.Scene{
           if(this.monument.texture.key!==key)this.monument.setTexture(key);
           this.monument.setVisible(!e.dead);
         }
-        guardianEffects(this.effects,director,frame);
+        guardianEffects(this.effects,director,frame,this.bench);
       }
       this.drawActor(this.sprites[i+1],pose,pos[0],bottom,frame?.face??enemyFacing(e,pose),opacity>0);
       this.sprites[i+1].setAlpha(opacity);
       const tell=this.bench?null:attackTell(e);
-      const warning=!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&(this.bench?e.state==='windup'&&Math.floor(e.time*16)%2===0:tell?.phase==='prepare');
+      const warning=this.bench&&!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
       this.warnings[i].setVisible(warning);
       if(warning)this.warnings[i].setPosition(pos[0],pos[1]-e.h-31);
       if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
+      const guardian=director?.e===e?director:ogre?.e===e?ogre:undefined;
+      const winding=guardian?guardian.tele>0||guardian.special.warning>0||guardian.special.chain>0:
+        tell?.phase==='prepare'&&tell.kind!=='heal'&&e.stun<=0;
+      if(!this.bench&&winding)drawAttackSignal(this.signals,pos[0],bottom-e.h-9);
       if(!e.spec.boss){
         const cat=e.spec.category??'normal';
         if(e.hp<e.maxHp||cat==='gran'){
@@ -453,7 +479,6 @@ export class CombatScene extends Phaser.Scene{
           const colors:Record<string,number>={normal:0xdc4646,gran:0xe86e3c,dist:0xf0af3c,volador:0xe664af};
           this.effects.fillStyle(0x18080c).fillRect(bx-1,by-1,bw+2,bh+2).fillStyle(colors[cat]??colors.normal).fillRect(bx,by,bw*Math.max(0,e.hp/e.maxHp),bh);
         }
-        if(tell)drawAttackSignal(this.signals,tell,pos[0],pos[1]-e.h,prefs.reduceMotion);
         if(this.bench&&warning)this.effects.fillStyle(0xffe646).fillRect(pos[0]-2,pos[1]-e.h-39,4,12).fillRect(pos[0]-2,pos[1]-e.h-24,4,4);
         if(this.bench&&e.state==='windup'&&e.stun<=0){
           const x=Math.round(pos[0]),y=Math.round(e.y-11),c=0xdfdba8,frac=Math.max(0,Math.min(1,e.age/Math.max(.01,e.age+e.timer)));
@@ -466,7 +491,7 @@ export class CombatScene extends Phaser.Scene{
     if(boss){
       const special=boss.special,active=special.phase===boss.phase();
       let status='',progress:number|null=null,color=director?.special.color??0xd79e67;
-      if(!boss.e.dead){
+      if(!boss.e.dead&&this.bench){
         if(director&&director.phaseChange>0){status='Canvi de fase';progress=director.phaseChange/.95}
         else if(active&&special.warning>0){status=director?.special.label??'Resplendor del gegant';progress=special.warning/(director?.special.tell??1.10)}
         else if(active&&special.chain>0)status='Segona pulsació';
@@ -495,10 +520,10 @@ export class CombatScene extends Phaser.Scene{
       const label=this.arena.labels[i],node=this.combatLabels[i];node.setVisible(!!label);
       if(label){if(node.text!==label.text)node.setText(label.text);if(node.style.color!==label.color)node.setColor(label.color);node.setPosition(label.x,label.y)}
     }
-    if(ogre&&!ogre.e.dead&&ogre.special.warning>0){
+    if(this.bench&&ogre&&!ogre.e.dead&&ogre.special.warning>0){
       for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
     }
-    for(const h of this.arena.hazards)hazardEffect(this.effects,h);
+    for(const h of this.arena.hazards)hazardEffect(this.effects,h,this.bench);
     for(const s of this.arena.shots)if(s.active){
       if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(rgb(s.color,0xff965a)).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2).fillStyle(0xfff0c8).fillTriangle(s.x-s.w/6,s.y+s.h/2,s.x,s.y,s.x+s.w/6,s.y+s.h/2)}
       else if(s.kind==='bullet'){
@@ -533,11 +558,19 @@ export class CombatScene extends Phaser.Scene{
       if(prefs.fps)this.fpsLabel.setText(Math.round(this.game.loop.actualFps)+' FPS');
     }
     this.hud.update(this.arena,left,top);
-    if(this.run?.features.choice&&!this.choosing){
+    if(!this.bench&&p.hp<=0){
+      this.diedAt??=now;
+      if(prefs.reduceMotion||now-this.diedAt>=410){
+        this.choosing=true;this.held.clear();this.edges.clear();
+        deathScreen(()=>this.returnAfterDeath());
+        return;
+      }
+    }
+    if(p.hp>0&&this.run?.features.choice&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();
       discovery(this,this.run,()=>this.resumeGame());
     }
-    if(this.run?.departure&&this.field&&!this.choosing){
+    if(p.hp>0&&this.run?.departure&&this.field&&!this.choosing){
       this.choosing=true;this.held.clear();this.edges.clear();
       this.field.exit(()=>{this.last=performance.now();this.choosing=false});
     }

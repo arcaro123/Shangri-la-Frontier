@@ -1,5 +1,7 @@
-import {parseSeed,seeds,TILE,isCompact,type MapVariant,type Point,type Region,type Landmark} from '../world/region';
+import {parseSeed,seeds,TILE,isCompact,mapVariant,type MapVariant,type Point,type Region} from '../world/region';
 import styles from './chart.css?inline';
+import {translate} from './preferences';
+import {inSecret} from '../world/secret-room';
 import {chartShape,overviewFrame,type Edge,type Zone} from './chart-shape';
 
 type Controls={
@@ -11,26 +13,16 @@ type Controls={
 };
 const biomes=['Les Profunditats','Les Mines Oblidades','El Pantà Fosc','Les Coves de Gel',
   'Les Coves de Cristall','El Camí cap a la Llum','La Fortalesa Carmesina','La Ciutat Enfonsada'];
-type Symbol=Landmark['kind']|'player'|'entry'|'secret'|'lift'|'climb'|'branch'|'ladder'|'locked';
+type Symbol='player'|'entry'|'locked'|'chest'|'opened'|'bench';
 const symbols:Record<Symbol,[string,string,string]>={
   player:['Tu','#87f4b8','M0 -7L6 6L0 3L-6 6Z'],
-  boss:['Guardià','#f77170','M-7 -5L-3 -1L0 -7L3 -1L7 -5L5 5H-5Z'],
-  portal:['Sortida','#6ed9f0','M-5 6V-1L0 -6L5 -1V6Z'],
-  locked:['Porta tancada','#aab4c3','M-5 6V-1L0 -6L5 -1V6ZM-2 0L2 4M2 0L-2 4'],
+  entry:['Porta d’entrada','#a2cbb1','M-6 -6V6H6M-3 0H6L2 -4M6 0L2 4'],
+  locked:['Porta tancada','#bfd0e2','M-5 6V-1L0 -6L5 -1V6ZM-2 0L2 4M2 0L-2 4'],
+  chest:['Cofre tancat','#f7cd6f','M-6 -4H6V5H-6ZM-6 0H6M0 -1V2'],
+  opened:['Cofre obert','#b1a38f','M-6 0H6V5H-6ZM-6 0L-8 -5H4L6 0'],
   bench:['Foguera','#ffa25e','M-6 4L-4 -1L-2 1L1 -7L5 -2L6 4L0 6Z'],
-  lift:['Ascensor','#b6d1ea','M-6 -7H6V7H-6ZM-3 -2L0 -5L3 -2M-3 2L0 5L3 2'],
-  climb:['Pas de salt','#f4be81','M-7 6H2M-3 1H7M-7 -4H2M5 -4L7 -7L9 -4'],
-  branch:['Bifurcació','#85efd6','M0 7V0L-6 -5M0 0L6 -5M-6 -1V-5H-2M2 -5H6V-1'],
-  ladder:['Escala','#eabc8b','M-4 -7V7M4 -7V7M-4 -4H4M-4 0H4M-4 4H4'],
-  chest:['Cofre','#f7cd6f','M-6 -4H6V5H-6ZM-6 0H6M0 -1V2'],
-  secret:['Secret','#cea6ef','M0 -7L6 0L0 7L-6 0Z'],
-  heart:['Vida','#ff899c','M0 6L-6 0Q-8 -8 0 -4Q8 -8 6 0Z'],
-  lore:['Inscripció','#ddc695','M-4 6V-5Q0 -8 4 -5V6ZM-2 -2H2M-2 1H2'],
-  ambush:['Emboscada','#ed9c73','M-5 -6L5 6M5 -6L-5 6M-6 3L-3 6M3 6L6 3'],
-  entry:['Entrada','#a2cbb1','M-6 -6V6H6M-3 0H6L2 -4M6 0L2 4'],
-  trap:['Trampa','#f08f77','M0 -7L7 6H-7ZM0 -2V1M0 3V4']
 };
-type Marker={kind:Symbol;x:number;y:number;name?:string};
+type Marker={kind:Symbol;x:number;y:number};
 const order=Object.keys(symbols) as Symbol[];
 const clamp=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(v,hi));
 const passable=(tile:string)=>tile==='.'||tile==='=';
@@ -92,48 +84,38 @@ export class Chart{
       const span=Math.floor(Math.sqrt(4*(radius*radius-dy*dy)));
       for(let col=Math.max(0,tx-span);col<=Math.min(r.w-1,tx+span);col++){
         const key=row*r.w+col;
-        if(this.fog[key]||hidden.some(({bounds:[a,b,w,h]})=>col>=a&&col<a+w&&row>=b&&row<b+h))continue;
+        if(this.fog[key]||hidden.some(s=>inSecret(s,col,row)))continue;
         this.fog[key]=1;
         if(passable(r.grid[row][col]))this.explored++;
       }
     }
   }
-  markers(x:number,y:number,found:Set<number>,cleared:Set<number>){
+  markers(x:number,y:number,cleared:Set<number>){
     const r=this.r,all:Marker[]=[{kind:'player',x:x/TILE,y:y/TILE}];
-    const add=(kind:Symbol,px:number,py:number,name?:string)=>{
-      if(this.seen(Math.floor(px/TILE),Math.floor(py/TILE)))all.push({kind,x:px/TILE,y:py/TILE,...(name?{name}:{})});
+    const add=(kind:Symbol,px:number,py:number)=>{
+      if(this.seen(Math.floor(px/TILE),Math.floor(py/TILE)))all.push({kind,x:px/TILE,y:py/TILE});
     };
     add('entry',r.start[0],r.start[1]-24);
-    const locked=r.objects.some((o,i)=>o.kind==='boss'&&!cleared.has(i));
-    add(locked?'locked':'portal',r.portal[0],r.portal[1]-24);
+    if(r.objects.some((o,i)=>o.kind==='boss'&&!cleared.has(i)))add('locked',r.portal[0],r.portal[1]-24);
     r.objects.forEach((o,i)=>{
-      if(o.kind!=='portal'&&(o.kind==='bench'||!cleared.has(i)))add(o.kind,o.x,o.y-16);
+      if(o.kind==='bench')add('bench',o.x,o.y-16);
+      if(o.kind==='chest')add(cleared.has(i)?'opened':'chest',o.x,o.y-16);
     });
-    for(const o of r.features??[])if(o.effect==='event'||o.kind==='cart')add(o.kind==='cart'?'lift':'lore',o.x,o.y-18);
-    for(const l of r.lifts)for(const stop of l.stops)add(l.ladder?'ladder':'lift',l.x,stop-16);
-    for(const b of r.branches??[])for(const [x,y] of b.ends)add('branch',(x+.5)*TILE,y*TILE-16,b.name);
-    for(const l of r.climbs??[])for(const stop of [l.high,l.low])add('climb',l.x,stop-16);
-    r.secrets.forEach(({mouth:[a,b]},i)=>{if(found.has(i))add('secret',(a+.5)*TILE,(b-.5)*TILE)});
     return all.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
   }
 
-
   open(x:number,y:number,found:Set<number>,options:Controls){
     this.reveal(x,y,found);
-    const r=this.r,marks=this.markers(x,y,found,options.cleared);
-    const zones=marks.flatMap((m):Zone[]=>{
-      const type=m.kind==='boss'||m.kind==='ambush'?'danger':m.kind==='bench'?'haven':m.kind==='portal'||m.kind==='locked'?'exit':null;
-      return type?[{x:m.x,y:m.y,rx:type==='danger'?9:5,ry:4,type}]:[];
-    });
+    const r=this.r,marks=this.markers(x,y,options.cleared);
+    const zones=marks.flatMap((m):Zone[]=>m.kind==='bench'||m.kind==='locked'?
+      [{x:m.x,y:m.y,rx:5,ry:4,type:m.kind==='bench'?'haven':'exit'}]:[]);
     const map=chartShape(r,(x,y)=>this.seen(x,y),zones);
     const rects=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges)p.rect(x,y,a-x,b-y);return p};
     const lines=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges){p.moveTo(x,y);p.lineTo(a,b)}return p};
     const fills=[['#354b95',rects(map.fills.route)],['#94621a',rects(map.fills.haven)],
       ['#8a3367',rects(map.fills.danger)],['#245f69',rects(map.fills.exit)]] as const;
-    const walls=lines(map.walls),decks=lines(map.decks),frontier=lines(map.frontier),hazards=rects(map.hazards);
+    const walls=lines(map.walls),decks=lines(map.decks),frontier=lines(map.frontier);
     const glyphs=new Map(order.map(key=>[key,new Path2D(symbols[key][2])]));
-    const priority=['player','portal','locked','boss','bench','chest','secret','lift','heart','entry','ambush','branch','climb','ladder','lore','trap'] as Symbol[];
-    marks.sort((a,b)=>priority.indexOf(a.kind)-priority.indexOf(b.kind));
     const dialog=document.createElement('dialog');
     dialog.className='vx-chart';
     dialog.setAttribute('aria-labelledby','vx-chart-title');
@@ -167,7 +149,7 @@ export class Chart{
     if(options.campaign)get('footer').style.display='none';
     get('h2').textContent=r.name;
     const variant=get<HTMLSelectElement>('[aria-label="Mapa del bioma"]');
-    variant.value=r.routeLayout==='compact-alt'?'2':'1';
+    variant.value=String(mapVariant(r.routeLayout));
     if(isCompact(r.routeLayout))get('.plate small').textContent='Vortex · Cartografia · Mapa '+variant.value;
     const level=get<HTMLSelectElement>('[aria-label="Bioma"]'),seed=get<HTMLInputElement>('[aria-label="Llavor"]');
     biomes.forEach((name,i)=>level.add(new Option(name,String(i))));
@@ -185,7 +167,6 @@ export class Chart{
     const legend=get('.legend');
     for(const kind of new Set(marks.map(m=>m.kind))){
       const [label,color,path]=symbols[kind],item=document.createElement('span');
-      if(kind==='climb')item.title='Puja saltant de replà en replà. Mantén S o fletxa avall per baixar.';
       item.innerHTML=`<svg aria-hidden="true" viewBox="-9 -9 18 18"><path stroke="${color}" fill="${kind==='player'||kind==='bench'?color:'none'}" stroke-width="1.7" stroke-linejoin="round" d="${path}"/></svg>${label}`;
       legend.append(item);
     }
@@ -205,7 +186,6 @@ export class Chart{
       const left=w/2-cx*scale,top=h/2-cy*scale;
       ctx.save();ctx.translate(left,top);ctx.scale(scale,scale);
       for(const [color,path] of fills){ctx.fillStyle=color;ctx.fill(path)}
-      ctx.fillStyle='#be6e67';ctx.fill(hazards);
       const stroke=(path:Path2D,color:string,width:number)=>{ctx.strokeStyle=color;ctx.lineWidth=width/scale;ctx.stroke(path)};
       ctx.lineCap='square';ctx.lineJoin='miter';
       stroke(decks,'#9bafe8b0',Math.min(2.2,scale*.55));
@@ -219,7 +199,7 @@ export class Chart{
         const px=left+mark.x*scale,py=top+mark.y*scale;
         if(px<0||px>w||py<0||py>h||occupied.some(([a,b])=>(px-a)**2+(py-b)**2<289))continue;
         occupied.push([px,py]);
-        const [title,color]=symbols[mark.kind],label=mark.name??title;
+        const [label,color]=symbols[mark.kind];
         ctx.save();ctx.translate(px,py);
         if(mark.kind==='player'){ctx.shadowBlur=14;ctx.shadowColor=color;ctx.scale(1.25,1.25)}
         ctx.beginPath();ctx.fillStyle='#0c1520';ctx.arc(0,0,8.5,0,2*Math.PI);ctx.fill();
@@ -228,7 +208,7 @@ export class Chart{
         if(mark.kind==='player'||mark.kind==='bench'){ctx.fillStyle=color;ctx.fill(glyph)}
         ctx.stroke(glyph);
         ctx.restore();
-        if((mark.kind==='player'||mark.kind==='portal'||mark.kind==='locked'||mark.kind==='boss'||z>=1)&&['player','boss','portal','locked','bench','secret','lift','climb','branch','chest'].includes(mark.kind)){
+        if(mark.kind==='player'||mark.kind==='locked'||z>=1){
           ctx.font='600 12px system-ui';ctx.textAlign='center';
           const width=ctx.measureText(label).width+14;
           if(px>width/2&&px<w-width/2&&py>37&&!occupied.some(([a,b])=>Math.abs(a-px)<width/2+9&&Math.abs(b-py+25)<18)){
@@ -261,7 +241,7 @@ export class Chart{
     };
     dialog.onkeydown=ev=>{
       ev.stopPropagation();
-      if(ev.key==='Escape'||ev.code==='KeyM'){
+      if(ev.key==='Escape'||(ev.target!==seed&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey&&translate(ev.code)==='KeyQ')){
         ev.preventDefault();if(!ev.repeat)dialog.close();return;
       }
       if(ev.target===seed){

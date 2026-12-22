@@ -12,7 +12,7 @@ it('reconstructs both selected layouts for each biome from their shareable URL',
     const href=travelURL(base,id,31749,[],type);
     const q=regionChoice(new URL(href).searchParams)!;
     expect(q).toEqual({id,seed:31749,variant:type});
-    expect(compactLayout(q.variant)).toBe(type===1?'compact':'compact-alt');
+    expect(compactLayout(q.variant)).toBe(type===1?'compact-flat':'compact-flat-alt');
   }
   expect(new URL(travelURL(base)).searchParams.has('tracat')).toBe(false);
   for(let id=0;id<8;id++)expect(campaignVariant(31749,id)).not.toBe(campaignVariant(31750,id));
@@ -21,8 +21,8 @@ it('reconstructs both selected layouts for each biome from their shareable URL',
 it('builds sixteen unique branched maps; each second map keeps its biome mechanics',()=>{
   const shapes=new Set<string>();
   for(let id=0;id<8;id++){
-    const a=generateRegion(r,id,seeds[0],undefined,'compact');
-    const b=generateRegion(r,id,seeds[0],undefined,'compact-alt');
+    const a=generateRegion(r,id,seeds[0],undefined,'compact-flat');
+    const b=generateRegion(r,id,seeds[0],undefined,'compact-flat-alt');
     // Compare the authored chamber/edge structure, not merely seed,
     // rendering or a mirror of the same horizontal branch count.
     expect(b.main).not.toEqual(a.main);
@@ -43,7 +43,7 @@ it('builds sixteen unique branched maps; each second map keeps its biome mechani
 
 it('generates the alternate maps at seed extremes and across repeated expeditions',()=>{
   for(const seed of [0,42,4294967295,...Array.from({length:24},(_,i)=>Math.imul(i+1,2654435761)>>>0)])for(let id=0;id<8;id++){
-    const world=generateRegion(r,id,seed,undefined,'compact-alt');
+    const world=generateRegion(r,id,seed,undefined,'compact-flat-alt');
     expect(world.branches!.length,seed+' / '+id).toBeGreaterThanOrEqual(1);
     expect(world.portal.every(Number.isFinite)).toBe(true);
     expect(world.climbs?.filter(c=>c.bend).length).toBeGreaterThanOrEqual(2);

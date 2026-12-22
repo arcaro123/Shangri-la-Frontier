@@ -1,6 +1,6 @@
 # Desaments de campanya
 
-La campanya de Phaser té un espai independent al navegador. No busca fitxers ni claus de Pygame. El menú **Desaments** permet exportar una còpia i triar manualment un fitxer JSON de Phaser o un parell de fitxers del joc anterior.
+La campanya de Phaser té un espai independent al navegador. No busca fitxers ni claus de Pygame. El menú **Desaments** permet recuperar desaments automàtics i importar un fitxer JSON de Phaser o un parell de fitxers del joc anterior.
 
 | Clau | Contingut |
 |---|---|
@@ -9,9 +9,9 @@ La campanya de Phaser té un espai independent al navegador. No busca fitxers ni
 | `vortex.phaser.campaign.v1.before-import` | Còpia protegida fins a la pròxima importació confirmada |
 | `vortex.phaser.preferences.v1` | Controls, volums i qualitat |
 
-La validació de tipus, límits i catàlegs precedeix l’escriptura de la clau activa. Si no hi ha espai, l’última partida continua disponible. Si una altra pestanya l’ha modificada, la sessió avisa i permet exportar una còpia. En cas de dany a la clau activa, es pot descarregar el contingut i triar una còpia anterior.
+La validació de tipus, límits i catàlegs precedeix l’escriptura de la clau activa. Si no hi ha espai, l’última partida continua disponible. Si una altra pestanya l’ha modificada, la sessió avisa i no sobreescriu. En cas de dany a la clau activa, es pot recuperar un desament anterior.
 
-La partida es reprèn a la foguera o a l’entrada del bioma. En sortir d’un refugi es desen les compres i la ruta nova. Un canvi de domini, de navegador o de perfil pot deixar el desament fora de l’abast. Exporta una còpia abans de canviar d’entorn.
+La partida es reprèn a la foguera o a l’entrada del bioma. En sortir d’un refugi es desen les compres i la ruta nova. Un canvi de domini, de navegador o de perfil pot deixar el desament fora de l’abast.
 
 ## Migració des de Pygame
 

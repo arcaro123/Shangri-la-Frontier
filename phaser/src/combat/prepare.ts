@@ -1,6 +1,7 @@
 import type {CombatModifiers,Weapon} from '../core/types';
 import type {Player} from '../player/player';
 import {createAttack,type Attack} from './attack';
+import {applyFinish} from '../weapons/gear';
 
 function prepareWeapon(w:Weapon,m:CombatModifiers){
   const branches=m.branches?.[w.id]??[];
@@ -77,6 +78,7 @@ export function prepareAttack(p:Player,base:Weapon,combo:number,slot:number,prev
   const w:Weapon={...base,tags:[...base.tags]};
   const startupFloor=base.startup*.72;
   const recoveryFloor=base.recovery*(rules?.floors[w.id]??0);
+  applyFinish(w,m.gear?.[slot]);
   prepareWeapon(w,m);
   balance(w,startupFloor,recoveryFloor);
   const a=createAttack(w,combo,p.face);

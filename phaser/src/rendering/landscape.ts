@@ -2,6 +2,7 @@ import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
 import {prefs} from '../ui/preferences';
+import {fieldLight} from './field-lighting';
 
 type Image=Phaser.GameObjects.Image;
 type Part={x:number;y:number;frame:string;depth:number;theme:string;lamp?:number;glow?:number};
@@ -119,7 +120,8 @@ export class Landscape{
   private readonly slots:Image[]=[];
   private readonly fires:{part:Part;image:Image;glow?:Image}[]=[];
   private readonly skies:{name:string;speed:number;a:Image;b:Image;w:number;h:number}[]=[];
-  private readonly fog:Image[]=[];
+  private readonly lights:Image[]=[];
+  private lit=0;
   private used=0;
   private tileX=NaN;
   private tileY=NaN;
@@ -145,11 +147,6 @@ export class Landscape{
         this.skies.push({name,speed:name==='exterior'?.12:speed,a,b:sky(),w:a.width,h:a.height});
       }
     }
-    if(scene.game.canvas.width===WIDTH)return;
-    for(let i=0;i<3;i++){
-      const fog=scene.add.image(0,0,'land-'+r.theme,'fog').setOrigin(0).setDepth(-10).setBlendMode('ADD');
-      this.fog.push(fog);
-    }
   }
 
   private paint(theme:string,frame:string,x:number,y:number,depth:number){
@@ -162,7 +159,6 @@ export class Landscape{
       if(item.texture.key!==key)item.setTexture(key,frame);
       else if(item.frame.name!==frame)item.setFrame(frame);
       item.setPosition(x,y).setVisible(true);
-      if(item.depth===-4)item.clearTint().setScale(1).setAlpha(1).setBlendMode('NORMAL');
       if(item.rotation)item.setRotation(0);
     }
     if(item.depth!==depth)item.setDepth(depth);
@@ -171,7 +167,7 @@ export class Landscape{
   }
 
   private refresh(tx:number,ty:number){
-    this.tileX=tx;this.tileY=ty;this.used=0;this.fires.length=0;
+    this.tileX=tx;this.tileY=ty;this.used=this.lit=0;this.fires.length=0;
     const {r}=this;
     for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
       this.paint(biome(r,x),landscapeFrame(r.grid,x,y),x*TILE,y*TILE,-7);
@@ -183,13 +179,15 @@ export class Landscape{
       if(!p.glow&&!['prop-chain','prop-banner'].includes(p.frame))continue;
       let glow:Image|undefined;
       if(p.glow){
-        const radius=p.lamp!==undefined?116:46;
-        glow=this.paint(p.theme,'glow',x+image.width/2-radius,y+(p.lamp!==undefined?8:image.height/2)-radius,-4);
-        glow.setDisplaySize(2*radius,2*radius).setTint(p.glow).setBlendMode('ADD');
+        const radius=p.lamp!==undefined?86:39,i=this.lit++;
+        glow=this.lights[i]??=fieldLight(this.scene,-4);
+        glow.setPosition(x+image.width/2,y+(p.lamp!==undefined?8:image.height/2))
+          .setDisplaySize(2*radius,2*radius).setTint(p.glow).setVisible(true);
       }
       this.fires.push({image,glow,part:p});
     }
     for(let i=this.used;i<this.slots.length;i++)this.slots[i].setVisible(false);
+    for(let i=this.lit;i<this.lights.length;i++)this.lights[i].setVisible(false);
   }
 
   draw(left:number,top:number,time:number){
@@ -203,19 +201,15 @@ export class Landscape{
       a.setVisible(name===active).setPosition(x,y);
       b.setVisible(name===active&&x+w<left+WIDTH+1).setPosition(x+w,y);
     }
-    for(let i=0;i<this.fog.length;i++){
-      const x=((i*280+time*(6+3*i)-left*.22)%1067+1067)%1067-427;
-      this.fog[i].setVisible(active!=='exterior'&&!prefs.reduceMotion).setPosition(left+Math.floor(x),top+172+i*47);
-    }
     for(const {image,glow,part} of this.fires){
       if(part.lamp!==undefined){
         const frame='flame-'+(Math.floor(time*8+part.lamp)%4);
         if(image.frame.name!==frame)image.setFrame(frame);
-        glow?.setAlpha(prefs.reduceMotion?.38:.38+.04*Math.sin(time*8+part.x)+.02*Math.sin(time*17-part.x));
+        glow?.setAlpha(prefs.reduceMotion?.18:.18+.025*Math.sin(time*8+part.x)+.01*Math.sin(time*17-part.x));
       }else{
         const amp=part.frame==='prop-lantern'?5:part.frame==='prop-chain'?2.5:part.frame==='prop-banner'?3:0;
         if(amp)image.setAngle(prefs.reduceMotion?0:amp*Math.sin(time*1.3+part.x*.013));
-        glow?.setAlpha(prefs.reduceMotion?.45:.45+.045*Math.sin(time*2+part.x));
+        glow?.setAlpha(prefs.reduceMotion?.24:.24+.025*Math.sin(time*2+part.x));
       }
     }
   }

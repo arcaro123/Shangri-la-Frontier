@@ -28,15 +28,15 @@ describe('Fog and exploration chart',()=>{
     expect(c.seen(-1,1)).toBe(false);
     expect(c.seen(36,20)).toBe(true);
   });
-  it('hides unknown landmarks, reveals all lift stops and updates the portal after a victory',()=>{
-    const c=new Chart(region),found=new Set<number>(),cleared=new Set<number>();
-    const marks=()=>c.markers(...region.start,found,cleared).map(m=>m.kind);
-    c.reveal(...region.start,found);
-    expect(marks()).toEqual(['player','boss','locked','lift','lift','lift','entry']);
-    found.add(0);cleared.add(0);
-    c.reveal(...region.start,found);
-    expect(marks()).toEqual(['player','portal','lift','lift','lift','chest','secret','entry']);
-    cleared.add(1);
-    expect(marks()).not.toContain('chest');
+  it('shows only visited doors, the player, fire and both states of a chest',()=>{
+    const r={...region,objects:[...region.objects,{kind:'bench' as const,x:32*34,y:32*22},{kind:'trap' as const,x:32*30,y:32*18}]};
+    const c=new Chart(r),found=new Set<number>(),cleared=new Set<number>();
+    const marks=()=>c.markers(...r.start,cleared).map(m=>m.kind);
+    c.reveal(...r.start,found);
+    expect(marks()).toEqual(['player','entry','locked','bench']);
+    found.add(0);c.reveal(...r.start,found);
+    expect(marks()).toEqual(['player','entry','locked','chest','bench']);
+    cleared.add(0);cleared.add(1);
+    expect(marks()).toEqual(['player','entry','opened','bench']);
   });
 });

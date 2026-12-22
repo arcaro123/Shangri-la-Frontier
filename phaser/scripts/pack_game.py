@@ -48,14 +48,17 @@ Pots reduir el moviment visual des de les opcions (F2).
 Extreu la carpeta sencera i obre VORTEX.html amb Chrome o Edge en un ordinador amb WebGL.
 Mantén la carpeta dades al costat de VORTEX.html. Pots jugar sense connexió.
 
-Campanya obre el pròleg. Prem Esc per ometre’l. Al santuari, prem P per començar o M per visitar els serveis.
+Campanya obre el pròleg. Prem Esc per ometre’l. Al santuari, prem P per començar o Q per visitar els serveis.
 Mou-te amb A i D, salta amb espai, esquiva amb C i interactua amb G.
-Prem M per veure les sales explorades. 0 torna a la vista general i 3 et localitza.
+Prem Q per veure les sales explorades. 0 torna a la vista general i 3 et localitza.
 Ataca amb J i K o amb els dos botons del ratolí. E i R activen habilitats. Mantén F per curar-te.
+Si veus una esquerda lluminosa, acosta-t’hi. A dins, llegeix la pista amb G i activa els segells.
+Tria un dels dos pedestals i queda-t’hi quiet fins que s’ompli l’anell.
+L’arma triada cau a terra. Prem G per comparar-la amb les teves.
 Esc obre la pausa i F2 dona accés a les opcions.
 
-A Desaments, exporta la partida abans de moure el joc o canviar de navegador.
-Alguns navegadors restringeixen l’emmagatzematge de fitxers locals. Conserva una còpia del JSON.
+El joc desa la campanya automàticament en aquest navegador. La còpia de
+prova és independent de la versió de Tot. Si mors, prem Torna al santuari.
 Per importar una partida antiga, tria meta.json i savegame_arquitectura.json junts i revisa la informació.
 """)
     print('Portable build:', len(files), 'assets,', target.stat().st_size, 'bytes', hashlib.sha256(target.read_bytes()).hexdigest())

@@ -1,13 +1,14 @@
-import type {CombatModifiers,Fixture} from '../core/types';
+import type {Fixture} from '../core/types';
 import type {Expedition} from '../world/expedition';
 import {WorldRandom} from '../world/generation/random';
 import type {Campaign,Journey} from './journey';
+import {common,copyGear,type Gear} from '../weapons/gear';
+export type {Gear} from '../weapons/gear';
 
-export type Gear=NonNullable<CombatModifiers['gear']>[number];
 type Offer={item:Gear;price:number;sold:boolean};
 const need='No tens prou cel·les.';
 const {max,min}=Math;
-export function common(id:string):Gear{return {id,q:0,mods:[]}}
+
 
 function available(f:Fixture,rules:Campaign,item:Gear){
   const affixes=f.rules!.affixes;
@@ -66,7 +67,7 @@ export class Refuge{
     j.ranks={...g.f.modifiers?.ranks};
     this.gear=j.gear=g.arena.p.kit.map((id,i)=>{
       const item=g.f.modifiers?.gear?.[i];
-      return item?.id===id?{...item,mods:item.mods.slice()}:common(id);
+      return item?.id===id?copyGear(item):common(id);
     });
     let reward=j.take('delivery');
     for(const k of ['traveler','missing'])if(j.benefits[k]){

@@ -1,8 +1,8 @@
 import {Rewards} from '../progression/rewards';
 import {applyLegacy} from '../progression/guild';
 import type {Journey} from '../campaign/journey';
-import {clamp,type ActorSpec,type Fixture,type Input} from '../core/types';
-import {Enemy} from '../enemies/enemy';
+import {clamp,type Action,type ActorSpec,type Fixture,type Input} from '../core/types';
+import {Enemy,type EnemyBounds} from '../enemies/enemy';
 import {combatProfile,difficulty} from '../enemies/difficulty';
 import {hangSpider} from '../enemies/jumpers';
 import {challenge} from '../bosses/challenge';
@@ -13,6 +13,8 @@ import {keyName} from '../ui/preferences';
 import {Pitfalls} from './pitfalls';
 import {Features} from './features';
 import {Sites} from './sites';
+import {WeaponLoot} from './weapon-loot';
+import {enhancedSecret,secretPads,OFFER_STILL,type SecretPad} from './secret-room';
 
 function profile(f:Fixture,s:Spawn,key:string):ActorSpec{
   const sheet=f.roster![s.id];
@@ -72,6 +74,8 @@ export function advanceSeal(m:NonNullable<Region['mystery']>,steps:number[],inde
 const idle:Input={held:new Set(),pressed:new Set()};
 export class Expedition{
   readonly rewards:Rewards;
+  readonly weaponLoot=new WeaponLoot(this);
+  private readonly ambushChests=new Set<number>();
   readonly transit:Transit;
   readonly pitfalls:Pitfalls;
   readonly sites:Sites;
@@ -83,6 +87,47 @@ export class Expedition{
   arena:Arena;
   notice='';noticeTime=0;
   steps:number[]=[];solved=false;cells=0;
+  secretReward=false;
+  secretPulse?:{kind:'found'|'wrong'|'right'|'solved'|'reward';tick:number};
+  private secretFeedback(kind:NonNullable<Expedition['secretPulse']>['kind']){
+    if(enhancedSecret(this.r))this.secretPulse={kind,tick:this.arena.ticks};
+  }
+  secretOffering=false;
+  secretPads:SecretPad[]=[];
+  secretMeter=0;
+  secretPad=-1;
+  offerSecret(){
+    if(!enhancedSecret(this.r)||!this.solved||this.secretReward||this.secretOffering)return false;
+    const anchor=this.r.objects.find(o=>o.id==='vault')??this.r.objects.find(o=>o.id==='stone1');
+    if(!anchor)return false;
+    this.secretPads=secretPads(this.r,this.f,anchor);
+    this.secretOffering=this.secretPads.length>0;
+    this.secretFeedback('solved');
+    return this.secretOffering;
+  }
+  private stepSecret(dt:number,input:Input){
+    const p=this.arena.p;
+    if(!enhancedSecret(this.r)||!this.solved||p.hp<=0||this.active||this.departure)return;
+    const vault=this.r.objects.find(o=>o.id==='vault');
+    if(!this.secretOffering&&!this.secretReward&&vault){
+      const inReach=Math.abs(p.cx-vault.x)<85&&Math.abs(p.y+p.h-vault.y)<38&&
+        this.arena.tiles.clear(p.cx,p.cy,vault.x,vault.y-24);
+      if(this.vault?.dead||inReach)this.finishVault(this.r.objects.indexOf(vault),vault);
+    }
+    if(!this.secretOffering||this.secretReward)return;
+    const still=p.ground&&!p.attack&&!p.roll&&p.stun<=0&&Math.abs(p.vx)<13&&
+      !['left','right','jump','dash','attack','attack2','skill1','skill2'].some(a=>input.held.has(a as Action));
+    const i=still?this.secretPads.findIndex(o=>Math.abs(o.x-p.cx)<=17&&Math.abs(o.y-(p.y+p.h))<=3):-1;
+    if(i!==this.secretPad){this.secretPad=i;this.secretMeter=0;}
+    if(i<0)return;
+    this.secretMeter=Math.min(1,this.secretMeter+dt/OFFER_STILL);
+    if(this.secretMeter<1)return;
+    const pad=this.secretPads[i];
+    this.weaponLoot.spawn({kind:'chest',x:pad.x,y:pad.y},pad.gear.id,pad.gear);
+    this.secretReward=true;this.secretOffering=false;this.secretPad=-1;
+    this.arena.cues.push('chest');
+    this.secretFeedback('reward');
+  }
   encounter=-1;departure=false;
   private serial=0;
   private vault?:Enemy;
@@ -137,9 +182,11 @@ export class Expedition{
     this.setPosition(this.checkpoint);
     this.say('Retorn a la foguera');
   }
-  private spawn(s:Spawn,prefix:string){
-    const e=new Enemy(profile(this.f,s,prefix+(++this.serial)),this.f.seed);
+  private spawn(s:Spawn,prefix:string,bounds?:EnemyBounds,fixed?:string){
+    const e=new Enemy(profile(this.f,s,fixed??prefix+(++this.serial)),this.f.seed);
     if(e.spec.sheet==='spider')hangSpider(e,this.arena);
+    e.encounterBounds=bounds;e.stayInEncounter(this.arena.tiles);
+    e.prevX=e.x;e.prevY=e.y;
     this.arena.enemies.push(e);
     return e;
   }
@@ -149,8 +196,8 @@ export class Expedition{
     this.transit.lock({left:o.left!,right:o.right!,floor:o.y});
     if(o.kind==='ambush'){
       this.wave='wave-'+i+'-';
-      for(const s of o.wave??[])this.spawn(s,this.wave);
-      this.say('Emboscada',1.6);
+      const bounds={left:o.left!,right:o.right!,top:o.ceiling??o.y-14*TILE,floor:o.y};
+      for(const s of o.wave??[])this.spawn(s,this.wave,bounds);
       return;
     }
     const spec=combatProfile(this.f,this.f.bosses![o.id!]);
@@ -161,7 +208,6 @@ export class Expedition{
       home:[x,feet-spec.h/2],face:a.p.cx<x?-1:1},this.f.seed);
     this.f.guardianId=o.id;this.f.floor=o.y;
     a.enemies.push(e);a.bindGuardian(e);a.cues.push('boss');
-    this.say(o.name??'Guardià',1.5);
   }
   private encounters(){
     const a=this.arena,p=a.p;
@@ -187,7 +233,7 @@ export class Expedition{
         if(j.equipped.has('memory'))this.cells+=j.equipped.has('seed')?30:20;
       }
       if(o.kind==='ambush'&&o.reward){
-        this.r.objects.push({kind:'chest',x:o.x,y:o.y,name:o.name,id:o.reward.id??o.reward.kind,reward:o.reward});
+        this.addAmbushChest(this.r.objects.indexOf(o));
         p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
         this.say('Emboscada superada · Obre el cofre de recompensa');
       }else this.say(this.unlocked?'Guardià derrotat · Portal obert':'Guardià derrotat');
@@ -195,6 +241,13 @@ export class Expedition{
       p.x=clamp(p.x,o.left!,o.right!-p.w);
       if(p.y+p.h>o.y+3)this.setPosition([p.cx,o.y]);
     }
+  }
+  /** Recreate already earned ambush chests when restoring their checkpoint. */
+  addAmbushChest(i:number){
+    const o=this.r.objects[i];
+    if(o?.kind!=='ambush'||!o.reward||this.ambushChests.has(i))return;
+    this.ambushChests.add(i);
+    this.r.objects.push({kind:'chest',x:o.x,y:o.y,name:o.name,id:o.reward.id??o.reward.kind,reward:o.reward});
   }
   private nearest(){
     const {p,tiles}=this.arena;
@@ -217,13 +270,14 @@ export class Expedition{
   get prompt(){
     const p=this.arena.p;
     if(p.hp<=0||this.active)return '';
-    if(this.transit.riding)return this.transit.fixedRide?'':'En marxa · '+keyName('KeyA')+' / '+keyName('KeyD')+' Mou-te · '+keyName('Space')+' Salta';
+    if(this.transit.riding)return '';
     if(this.transit.waiting(p))return 'Espera a la marca · L’ascensor està arribant';
+    if(this.weaponLoot.nearest())return keyName('KeyG')+'   Compara les armes';
     const o=this.r.objects[this.nearest()];
     const l=this.transit.near(p);
     if(l&&o?.kind!=='chest'){
       if(Math.abs(l.y-p.y-p.h)>=12)return keyName('KeyG')+'   Crida l’ascensor i espera a la marca';
-      return [this.transit.near(p,-1)?keyName('KeyX')+'   Puja':'',this.transit.near(p,1)?keyName('KeyZ')+'   Baixa':''].filter(Boolean).join('     ');
+      return '';
     }
     if(!o){
       const feature=this.features.near();
@@ -240,34 +294,51 @@ export class Expedition{
     else if(o.id==='return'){
       const [x,y]=this.r.secrets[0].mouth;
       this.setPosition([(x+.5)*TILE,y*TILE]);this.say('Entrada del passadís secret');
-    }else if(o.id==='vault'){
-      const id:Record<number,string>={1:'Golem',4:'Knight',7:'Skeleton'};
-      if(id[this.r.id]&&!this.vault&&m.spawn){
-        const [x,y]=m.spawn;
-        this.vault=this.spawn({id:id[this.r.id],x,y,level:0,elite:false,size:'mitja'},'vault-');
-        this.vault.cool=1.4;
-      }
-      if(this.vault&&!this.vault.dead)this.say('Guardià de la cambra interior');
-      else{
-        this.cleared.add(i);this.journey?.records.add(this.r.id);
-        if(this.vault&&this.journey&&!this.journey.guardians.has(this.r.id)){
-          if(this.journey.home)this.features.fragments+=2;
-          this.journey.guardians.add(this.r.id);
-        }
-        this.say(m.story,7);
-      }
-    }else if(this.solved)this.say(m.story,6);
-    else{
+    }else if(o.id==='vault')this.finishVault(i,o);
+    else if(this.solved){
+      if(!this.r.objects.some(item=>item.id==='vault'))this.offerSecret();
+      this.say(m.story,6);
+    }else{
       const answer=advanceSeal(m,this.steps,Number(o.id!.slice(-1)));
       this.steps=answer.steps;this.solved=answer.solved;
-      if(this.solved&&this.journey?.home)this.features.fragments+=this.journey.home.record(this.journey,this.r.id);
+      this.secretFeedback(this.solved?'solved':answer.wrong?'wrong':'right');
+      if(this.solved){
+        if(this.journey?.home)this.features.fragments+=this.journey.home.record(this.journey,this.r.id);
+        // Some seeds have no safe space behind the seal. The offerings open
+        // here instead of forcing the player to look for an unbuilt vault.
+        if(!this.r.objects.some(item=>item.id==='vault'))this.offerSecret();
+      }
       this.say(this.solved?'Segell resolt · '+m.story:answer.wrong?'El segell es reinicia. Torna a llegir la pista.':
         'Segell · '+(this.steps.map(j=>m.symbols[j]).join(' / ')||'Apagat'),this.solved?7:3);
     }
   }
+  private finishVault(i:number,o:Landmark){
+    if(this.cleared.has(i))return;
+    const m=this.r.mystery!;
+      const id:Record<number,string>={1:'Golem',4:'Knight',7:'Skeleton'};
+      const fixed='vault-guardian-'+this.r.id;
+      const before=this.rewards.defeated.has(fixed)||[...this.rewards.defeated].some(key=>/^vault-\d+$/.test(key));
+      if(id[this.r.id]&&!this.vault&&!before&&m.spawn){
+        const [x,y]=m.spawn;
+        this.vault=this.spawn({id:id[this.r.id],x,y,level:0,elite:false,size:'mitja'},'vault-',undefined,fixed);
+        this.vault.cool=1.4;
+      }
+      if(this.vault&&!this.vault.dead)return;
+      this.cleared.add(i);this.journey?.records.add(this.r.id);
+      if(id[this.r.id]&&(before||this.vault?.dead)&&this.journey&&!this.journey.guardians.has(this.r.id)){
+        if(this.journey.home)this.features.fragments+=2;
+        this.journey.guardians.add(this.r.id);
+      }
+      this.offerSecret();
+      this.say(m.story,7);
+  }
   use(dir=0){
     const a=this.arena,p=a.p;
     if(p.hp<=0||this.active||this.transit.riding||this.departure||this.features.choice)return false;
+    if(!dir){
+      const drop=this.weaponLoot.nearest();
+      if(drop){this.weaponLoot.choose(drop);return true}
+    }
     const i=this.nearest(),o=this.r.objects[i];
     if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){a.cues.push('lift');if(!this.transit.riding)this.say('L’ascensor és de camí · Espera a la marca',2);return true}
     if(dir)return false;
@@ -288,12 +359,7 @@ export class Expedition{
         return false;
       }
       if(item?.kind==='cells')this.cells+=item.n??0;
-      if(item?.id&&item.kind==='weapon'&&this.f.weapons[item.id]&&!p.kit.includes(item.id)){
-        const h=this.journey?.home;
-        if(h&&!h.unlocked.includes(item.id))h.unlocked.push(item.id);
-        p.kit[p.lastSlot]=item.id;p.comboT=0;
-        if(this.f.modifiers?.gear)this.f.modifiers.gear[p.lastSlot]={id:item.id,q:0,mods:[]};
-      }
+      if(item?.id&&item.kind==='weapon'&&Object.hasOwn(this.f.weapons,item.id))this.weaponLoot.spawn(o,item.id);
       if(item?.id&&item.kind==='skill'&&this.f.skills?.[item.id]){
         const slots=[...(this.f.classInfo.skills??['granada','trampa'])] as [string,string];
         if(!slots.includes(item.id))slots[0]=item.id;
@@ -324,10 +390,12 @@ export class Expedition{
     if(this.transit.found.size>found){
       const h=this.journey?.home;
       if(h&&!h.found.includes(this.r.id))h.found.push(this.r.id);
-      this.say('Passadís secret descobert');
+      this.secretFeedback('found');
+      if(!enhancedSecret(this.r))this.say('Passadís secret descobert');
     }
     this.rewards.update();
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
+    this.stepSecret(dt,input);
   }
 }

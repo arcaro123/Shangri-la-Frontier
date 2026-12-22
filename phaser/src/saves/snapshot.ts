@@ -5,12 +5,13 @@ import type {Fixture} from '../core/types';
 import type {Expedition} from '../world/expedition';
 import type {Region} from '../world/region';
 import type {Chart} from '../ui/chart';
+import {finishes} from '../weapons/gear';
 
 const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
 const id=z.string().regex(/^[A-Za-z0-9_:.-]{1,96}$/).refine(k=>!Object.hasOwn(Object.prototype,k));
 const ids=z.array(id).max(10000),levels=z.array(level).max(8);
 const dict=<T extends z.ZodTypeAny>(type:T)=>z.record(id,type);
-const gear=z.object({id,q:count.max(4),mods:ids.max(4)});
+const gear=z.object({id,q:count.max(4),mods:ids.max(4),finish:count.max(finishes.length-1).optional()});
 const history=z.object({
   intro:z.boolean(),restoration:count.max(3),seed:z.number().int().min(0).max(4294967295),role:id,
   trial:count.max(2),fracture:count.max(5),unlockedFracture:count.max(5),
@@ -22,13 +23,14 @@ const history=z.object({
 });
 const point=z.tuple([num,num]);
 const checkpoint=z.object({
-  portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
+  portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
   hp:num.positive(),flasks:count.max(100),maxFlasks:count.max(100),slot:count.max(1),
-  ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:ids,used:ids,found:z.array(count),
-  steps:z.array(count).max(20),solved:z.boolean(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
+  ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:z.array(z.string().regex(/^[A-Za-z0-9_:.-]{1,96}(?:\/[LR]){0,2}$/)).max(10000),used:ids,found:z.array(count),
+  steps:z.array(count).max(20),solved:z.boolean(),secretReward:z.literal(true).optional(),secretOffering:z.literal(true).optional(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
   events:z.array(z.object({kind:id,x:num,y:num,prop:id})).max(32).optional(),
   fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
-  sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000)
+  sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000),
+  weaponsOnGround:z.array(z.object({x:num,y:num,gear})).max(512).optional()
 });
 const schema=z.object({
   format:z.literal('vortex.phaser'),version:z.literal(1),home:history,run:checkpoint.optional(),
@@ -66,7 +68,9 @@ export function check(value:unknown,{f,book,data}:Catalog){
     require(r.skills.every(k=>Object.hasOwn(f.skills!,k))&&r.skills[0]!==r.skills[1]);
     require(s.maxHp>0&&r.hp<=s.maxHp&&r.flasks<=r.maxFlasks&&!s.completed.includes(r.level));
     require(!r.events||r.events.every(e=>Object.hasOwn(data.scenes,e.kind)));
-    require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&item.mods.every(k=>data.compatible[item.id].includes(k))));
+    const validGear=(item:z.infer<typeof gear>)=>Object.hasOwn(f.weapons,item.id)&&item.mods.every(k=>data.compatible[item.id]?.includes(k));
+    require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&validGear(item)));
+    require(!r.weaponsOnGround||r.weaponsOnGround.every(o=>validGear(o.gear)));
   }
   return s;
 }
@@ -93,9 +97,10 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
       hp:p.hp>0?p.hp:p.maxHp,flasks:p.hp>0?p.flasks:p.maxFlasks,maxFlasks:p.maxFlasks,slot:p.lastSlot,
       ammo:p.ammo,cooldowns:active.arena.skills.cooldowns,cleared:[...active.cleared],dead:[...active.rewards.defeated],
       used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
-      steps:active.steps,solved:active.solved,seal:active.features.seal,protected:active.features.protected,
+      steps:active.steps,solved:active.solved,secretReward:active.secretReward?true:undefined,secretOffering:active.secretOffering?true:undefined,seal:active.features.seal,protected:active.features.protected,
       companion:active.features.companion,events:active.r.events,fog:map?.save()??[],
-      sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops
+      sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops,
+      weaponsOnGround:active.weaponLoot.drops
     }:undefined};
   for(const name of collections)Object.assign(saved,{[name]:[...j[name]]});
   return schema.parse(saved);
@@ -119,14 +124,18 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   g.checkpoint=b?[b.x,b.y]:r.start;g.setPosition(s.portal?r.portal:g.checkpoint);
   p.hp=p.shownHp=Math.min(p.maxHp,s.hp);p.flasks=Math.min(s.flasks,p.maxFlasks);p.lastSlot=s.slot;
   Object.assign(p.ammo,s.ammo);a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];
+  // Cleared ambushes were recorded in encounter order, the same order used
+  // to append their chests. Restore them before marking opened chests.
+  for(const i of new Set(s.cleared))g.addAmbushChest(i);
   for(const i of s.cleared)if(r.objects[i]&&['chest','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
   for(const k of s.dead)g.rewards.defeated.add(k);
   for(const e of a.enemies)if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
   for(const o of v.objects)if(s.used.includes(o.key))o.done=true;
   v.seal=s.seal;v.protected=s.protected;v.companion=s.companion;
-  g.solved=s.solved;g.steps=s.steps;
+  g.solved=s.solved;g.steps=s.steps;g.secretReward=s.secretReward??false;if(s.secretOffering)g.offerSecret();
   for(const i of s.found)if(r.secrets[i])g.transit.found.add(i);
   for(const i of s.sites)if(g.sites.states[i])g.sites.states[i].claimed=true;
   g.rewards.drops.push(...s.drops);
+  g.weaponLoot.drops.push(...(s.weaponsOnGround??[]));
   map?.restore(s.fog);g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
 }

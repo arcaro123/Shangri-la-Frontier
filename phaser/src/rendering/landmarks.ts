@@ -1,6 +1,8 @@
 import {assetURL} from '../core/assets';
-import Phaser from 'phaser';
+import type Phaser from 'phaser';
+import {fieldLight} from './field-lighting';
 import {TILE,type Landmark,type Region} from '../world/region';
+import {enhancedSecret,inSecret} from '../world/secret-room';
 import {CABIN_HALF,cabinSignal,type Cabin,type Transit} from '../world/transit';
 import {keyName,prefs} from '../ui/preferences';
 
@@ -44,10 +46,9 @@ export class Landmarks{
 
   private glow(x:number,y:number,color:number,radius:number,alpha:number){
     const i=this.lit++;
-    const light=this.lights[i]??=this.scene.add.image(0,0,atlas,'glow')
-      .setDepth(.55).setBlendMode(Phaser.BlendModes.ADD);
+    const light=this.lights[i]??=fieldLight(this.scene,.35);
     light.setPosition(x,y).setDisplaySize(radius*2,radius*2).setTint(color)
-      .setAlpha(alpha).setVisible(true);
+      .setAlpha(Math.min(alpha*.50,.38)).setVisible(true);
   }
 
   private liftSign(c:Cabin,stop:number,time:number){
@@ -61,8 +62,7 @@ export class Landmarks{
       const pole=x+side*(CABIN_HALF-3);
       g.fillStyle(0x171c2a,.9).fillRect(pole-3,stop-25,7,24).fillStyle(color,alpha).fillRect(pole-1,stop-24,3,7);
     }
-    const label=status==='ready'?'ASCENSOR · '+(stop>c.high?keyName('KeyX')+' ↑':'')+
-      (stop>c.high&&stop<c.low?'   ':'')+(stop<c.low?keyName('KeyZ')+' ↓':''):
+    const label=status==='ready'?'ASCENSOR':
       status==='incoming'?'ESPERA AQUÍ · EN CAMÍ':'ASCENSOR · '+keyName('KeyG')+' CRIDA';
     this.stationLabel(x,stop-31,label,'#ffeabb');
   }
@@ -139,7 +139,6 @@ export class Landmarks{
       return;
     }
     const phase=i*2.39,pulse=.75+.25*Math.sin(t*3+phase);
-    for(let k=0;k<6;k++)this.glow(x,y-32-k*26,color,44-k*3,.5*pulse*(1-k*.14));
     this.glow(x,y-24,color,76,.65*pulse);
     if(reward?.curse){
       this.sparks.lineStyle(1,0xd396fc).beginPath().moveTo(x,y-30).lineTo(x+4,y-25)
@@ -167,18 +166,17 @@ export class Landmarks{
         if(stop<top-12||stop>bottom+32)continue;
         // A quiet bronze wayfinding mark, distinct from the bright cabin.
         this.sparks.lineStyle(1,0xe9a56d,.8).lineBetween(c.x-10,stop-4,c.x+10,stop-4);
-        const branch=r.branches?.find(b=>b.ends.some(([x,y])=>x*TILE+TILE/2===c.x&&y*TILE===stop));
-        const control=down?'↓ '+keyName('KeyS'):'↑ '+keyName('Space');
-        this.stationLabel(c.x+44,stop-19,branch?control+' · '+branch.name:control+(c.bend?(down?'  Baixa pels replans':'  Puja pels replans'):(down?'  Baixa':'  Salta')),
-          branch?'#aaf4e1':'#ffd7a3');
+        // A visual landing edge, not a keyboard label or route instruction.
+        const d=down?1:-1;
+        this.sparks.lineStyle(1,0xe9a56d,.55).lineBetween(c.x-10,stop-4,c.x-14,stop-4+d*3)
+          .lineBetween(c.x+10,stop-4,c.x+14,stop-4+d*3);
       }
     }
     for(let i=0;i<r.objects.length;i++){
       const o=r.objects[i],{x,y}=o;
       if(x<left-150||x>right+150||y<top-150||y>bottom+210)continue;
       if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush')continue;
-      if(r.secrets.some(({bounds:[tx,ty,w,h]},j)=>!transit.found.has(j)&&x>=tx*TILE&&x<(tx+w)*TILE
-        &&y-1>=ty*TILE&&y-1<(ty+h)*TILE))continue;
+      if(r.secrets.some((s,j)=>!transit.found.has(j)&&inSecret(s,x/TILE,(y-1)/TILE)))continue;
       switch(o.kind){
         case 'chest':this.chest(o,i,time,cleared.has(i));break;
         case 'bench':
@@ -201,6 +199,7 @@ export class Landmarks{
         }
         case 'lore':{
           if(!transit.found.size||!o.id||(!solved&&(o.id==='return'||o.id==='vault')))break;
+          if(enhancedSecret(r))break; // The illustrated shrine is rendered by SecretView.
           const active=solved||(o.id.startsWith('stone')&&steps.includes(Number(o.id.slice(5))));
           this.image(o.id+'-'+r.id+'-'+Number(active),x,y);
           break;

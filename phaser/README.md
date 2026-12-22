@@ -16,11 +16,11 @@ La qualitat automàtica fa servir **Detall** a 960 × 540 en GPU i **Fluïdesa**
 
 ## Campanya
 
-Obre `?campanya=1` per veure el pròleg. Prem **Esc** per ometre’l. Al santuari, parla amb els habitants amb **G**, visita els serveis amb **M** i prepara una expedició amb **P**. Tria la classe, el camí i la llavor. Els fragments prop de les fogueres serveixen per restaurar el santuari i aprendre tècniques. Busca els segells i parla amb els habitants després de cada expedició. Les decisions canvien el final.
+Obre `?campanya=1` per veure el pròleg. Prem **Esc** per ometre’l. Al santuari, parla amb els habitants amb **G**, visita els serveis amb **Q** i prepara una expedició amb **P**. Tria la classe, el camí i la llavor. Els fragments prop de les fogueres serveixen per restaurar el santuari i aprendre tècniques. Busca els segells i parla amb els habitants després de cada expedició. Les decisions canvien el final.
 
 ## Desaments
 
-A **Campanya**, pots reprendre l’expedició des de l’última foguera o l’entrada del bioma. Les compres del refugi es consoliden quan tries la ruta. Fes servir **Desaments** a la portada o a la pausa per exportar una còpia, restaurar-la o importar els fitxers del joc anterior. Consulta [el detall de la conversió i els límits](src/saves/README.md).
+A **Campanya**, pots reprendre l’expedició des de l’última foguera o l’entrada del bioma. Les compres del refugi es consoliden quan tries la ruta. Fes servir **Desaments** a la portada o a la pausa per recuperar un desament anterior o importar els fitxers del joc anterior. Consulta [el detall de la conversió i els límits](src/saves/README.md).
 
 ## Exploració F6
 
@@ -33,12 +33,14 @@ Obre la versió de prova en un ordinador amb teclat, ratolí i WebGL. Prem **V**
 | Descansar, obrir un cofre, llegir pistes o travessar el portal | G o Retorn |
 | Cridar l’ascensor, pujar o baixar | G, X o Z. Si la cabina és lluny, espera que arribi abans de triar la direcció |
 | Tornar a l’última foguera després de morir | Retorn |
-| Obrir el mapa i posar el joc en pausa | M. Mou el mapa arrossegant, amplia amb 1, redueix amb 2 i centra amb 3 |
+| Obrir el mapa i posar el joc en pausa | Q. Mou el mapa arrossegant, amplia amb 1, redueix amb 2 i centra amb 3 |
 | Obrir l’equipament o el bestiari | B o N |
+
+Als mapes nous, fixa’t en les esquerdes prop del personatge. Dins la sala secreta, llegeix la pista al faristol amb **G** i activa els símbols que descriu. Els encaixos mostren el progrés. El segell allibera dos pedestals, un amb una arma àgil i un altre amb una de reforçada. Si hi ha guardià, derrota’l primer. Queda’t quiet sobre un pedestal fins que s’ompli l’anell: només te’n pots endur una. L’arma cau a terra i la pots comparar amb G o deixar-la allà. El descobriment, el segell i la recompensa es desen amb la partida.
 
 El mapa es descobreix a mesura que avances. Cerca els passadissos secrets i llegeix la pista per resoldre el segell de cada bioma. Quan la zona de color canviï i aparegui un rombe, acosta-t’hi per recollir la reserva. Derrota tots els guardians del bioma per obrir el portal. El portal conserva la ruta, la llavor, la classe, les armes i les habilitats.
 
-Al mapa pots triar entre vuit biomes. Escriu una llavor entre **0 i 4294967295** o prem **A l’atzar**. Amb **Explora** el navegador genera el mapa i inicia una visita nova. Per repetir el traçat, conserva l’enllaç o apunta’t el bioma i la llavor. Prem **M** o **Esc** per reprendre la visita actual. **Sala de combat** torna a la pràctica. Aplicar una configuració d’equipament nova reinicia el mapa. Començar un duel des del bestiari surt de l’exploració.
+Al mapa pots triar entre vuit biomes. Escriu una llavor entre **0 i 4294967295** o prem **A l’atzar**. Amb **Explora** el navegador genera el mapa i inicia una visita nova. Per repetir el traçat, conserva l’enllaç o apunta’t el bioma i la llavor. Prem **Q** o **Esc** per reprendre la visita actual. **Sala de combat** torna a la pràctica. Aplicar una configuració d’equipament nova reinicia el mapa. Començar un duel des del bestiari surt de l’exploració.
 
 Segueix els senyals de fletxa amunt per pujar a les galeries. Prem **G** davant de l’altar de ressonància per escollir una disciplina. Als llocs excepcionals pots examinar el testimoni o gastar cel·les per restaurar-lo. **Esc** et permet marxar sense decidir. Prova `?mon=2&llavor=10` per buscar l’Hivernacle de la llum al Pantà Fosc.
 
@@ -56,7 +58,7 @@ Després de derrotar els guardians, activa el portal amb **G**. Pots continuar e
 | Mutacions | Tria’n fins a tres i confirma. La primera selecció és gratuïta a cada refugi. Canviar-la costa 40 cel·les. |
 | Relíquies | Equipa fins a dues de les set relíquies. Les combinacions actives apareixen a sota. |
 
-La ruta conserva la vida màxima, les cel·les, les armes i habilitats, les millores i les decisions mentre passes pels portals. En exploració lliure, recarregar la pàgina, començar una altra exploració amb **M**, canviar l’equip amb **B** o sortir a la sala de pràctica reinicia la progressió de la ruta. L’enllaç reprodueix el traçat. Aquesta versió no llegeix ni escriu els desaments de la campanya original.
+La ruta conserva la vida màxima, les cel·les, les armes i habilitats, les millores i les decisions mentre passes pels portals. En exploració lliure, recarregar la pàgina, començar una altra exploració amb **Q**, canviar l’equip amb **B** o sortir a la sala de pràctica reinicia la progressió de la ruta. L’enllaç reprodueix el traçat. Aquesta versió no llegeix ni escriu els desaments de la campanya original.
 
 ## Duels de la fase 5
 

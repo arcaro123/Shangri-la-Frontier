@@ -4,6 +4,7 @@ import {parseSeed,travelURL} from '../world/region';
 import {restoreCost,build,reason,learn} from '../progression/guild';
 import styles from '../ui/refuge.css?inline';
 import {prologue} from '../narrative/intro';
+import {outfits,residentCrest} from './resident-art';
 
 export function panel(){
   const dialog=document.createElement('dialog');
@@ -12,7 +13,14 @@ export function panel(){
   .vx-guild nav{overflow:auto;flex-shrink:0}.vx-guild nav button{white-space:nowrap}
   .vx-guild .selected{color:#181d26;background:#f2c780;border-color:#ffe8b5}
   .vx-guild select,.vx-guild input{font:15px system-ui;color:#eee8df;border:1px solid #5d7087;background:#111b26;padding:7px;margin:4px 8px;max-width:230px}
-  .vx-guild .face{float:left;width:136px;image-rendering:pixelated;margin-right:20px}
+  .vx-guild .resident{position:relative;display:grid;place-items:center;min-height:110px;margin:0 0 11px;overflow:hidden;
+    background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--resident) 26%,#111b29),#121b27 70%);border:1px solid color-mix(in srgb,var(--resident) 50%,#1a2636);border-radius:8px}
+  .vx-guild .resident img{width:103px;height:103px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 4px #0e1020)}
+  .vx-guild .resident svg{position:absolute;width:24px;height:24px;top:8px;left:8px;padding:4px;box-sizing:content-box;background:#161c28;border-radius:4px;border:1px solid currentColor}
+  .vx-guild .resident figcaption{color:inherit;font:600 10px system-ui;letter-spacing:.065em;text-transform:uppercase;padding:3px 5px 7px;text-align:center}
+  .vx-guild .face{float:left;width:142px;margin-right:19px}
+  .vx-guild .face img{width:126px;height:126px}
+  @media(max-width:600px){.vx-guild .face{width:105px;margin-right:12px}.vx-guild .face img{width:95px;height:95px}}
   .vx-guild blockquote{margin:8px 0 15px;line-height:1.55;font:20px/1.45 Georgia;color:#e8dfcb}
   .vx-guild .start{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .vx-guild button:disabled{opacity:.68}
@@ -40,6 +48,20 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
   const j=run.journey!,h=j.home!,d=h.book,f=run.f;
   const {dialog,main,nav,cancel,status,add,button,title}=panel();
   let selected='paths',after=close;
+  function resident(parent:HTMLElement,key:string,face=false){
+    const figure=add(parent,'figure');
+    figure.className='resident'+(face?' face':'');
+    const outfit=outfits[key];
+    if(outfit){
+      const color='#'+outfit.light.toString(16).padStart(6,'0');
+      figure.style.setProperty('--resident',color);
+      figure.style.color=color;
+      figure.insertAdjacentHTML('beforeend',residentCrest(key));
+    }
+    const pic=add(figure,'img');pic.alt='';pic.src=imageURL('home/'+key+'_portrait');
+    if(outfit)add(figure,'figcaption',outfit.kind);
+    return figure;
+  }
   const tabs:Record<string,string>={play:'Expedició',people:'Habitants',archive:'Missions',hall:'Restauració',forge:'Forja',tutorial:'Guia'};
   function open(id:string,notice=''){
     const npc=d.people[id],tab=npc?'people':id;
@@ -89,12 +111,12 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
       for(const [key,p] of Object.entries(d.people)){
         const ready=h.residents(key);
         const a=card(people,p.name,ready?'Confiança '+(j.trust[key]??0):'Restauració necessària · '+(key==='luma'?1:2));
-        const portrait=add(a,'img');portrait.src=imageURL('home/'+key+'_portrait');a.prepend(portrait);
+        a.prepend(resident(a,key));
         button(a,'Parla',()=>open(key)).disabled=!ready;
       }
     }else if(npc){
       const greet=h.greet(j,id),trust=j.trust[id];
-      const pic=add(main,'img');pic.className='face';pic.src=imageURL('home/'+id+'_portrait');
+      resident(main,id,true);
       add(main,'small','Confiança '+trust+'   ·   Records '+(h.stories[id]??0)+'/'+npc.story.length);
       add(main,'blockquote',notice||greet);
       const row=add(main,'div');row.className='start';

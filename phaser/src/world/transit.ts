@@ -1,5 +1,6 @@
 import type {Body,Tiles} from '../physics/tiles';
 import {TILE,type Lift,type Region} from './region';
+import {inSecret} from './secret-room';
 
 export type Cabin=Lift & {y:number;target:number;riding:boolean};
 type Rider=Body & {readonly cx:number;readonly cy:number};
@@ -107,8 +108,8 @@ export class Transit{
 
   step(p:Rider,dt:number,tiles?:Tiles){
     const tx=p.cx/TILE,ty=p.cy/TILE;
-    this.r.secrets.forEach(({bounds:[x,y,w,h]},i)=>{
-      if(tx>=x&&tx<x+w&&ty>=y&&ty<y+h)this.found.add(i);
+    this.r.secrets.forEach((s,i)=>{
+      if(inSecret(s,tx,ty))this.found.add(i);
     });
     for(const l of this.lifts){
       const gap=l.target-l.y;

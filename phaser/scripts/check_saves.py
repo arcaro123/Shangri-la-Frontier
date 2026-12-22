@@ -1,6 +1,7 @@
 """Use an isolated browser profile and synthetic Pygame saves only."""
 import functools
 import json
+import os
 from pathlib import Path
 import threading
 from http.server import ThreadingHTTPServer
@@ -14,7 +15,7 @@ def verify(url):
     data = json.loads(Path('phaser/phaser-audit/save-samples.json').read_text())[2]
     errors = []
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(headless=True, args=[
+        browser = pw.chromium.launch(headless=True, executable_path=os.getenv('VORTEX_CHROMIUM'), args=[
             '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'])
         page = browser.new_page(viewport={'width': 960, 'height': 540})
         page.on('pageerror', lambda e: errors.append(str(e)))
@@ -44,7 +45,7 @@ def verify(url):
         page.keyboard.press('Escape')
         ready()
         assert value()['home']['intro']
-        page.keyboard.press('m')
+        page.keyboard.press('q')
         click('Habitants')
         page.get_by_role('button', name='Parla', exact=True).first.click()
         click('Escolta la seva història')
@@ -63,10 +64,7 @@ def verify(url):
         assert value()['trust']['iora'] == 1
         page.keyboard.press('Escape')
         click('Desaments')
-        with page.expect_download() as info:
-            click('Exporta la partida')
-        copy = json.loads(info.value.path().read_text())
-        assert copy['home']['seed'] == 415 and copy['run']['level'] == 0
+        assert page.get_by_role('button', name='Exporta la partida').count() == 0
         picker = page.get_by_label('Fitxers de partida')
         current = value()
         picker.set_input_files(upload('wrong.json', {'version': 999}))
@@ -92,7 +90,7 @@ def verify(url):
         assert page.evaluate('localStorage.getItem("meta.json")') == 'reference-profile'
         assert page.evaluate('localStorage.getItem("savegame_arquitectura.json")') == 'reference-run'
         assert not errors, errors
-        print('Saves: profile, reload, expedition, export, rejected file, native pair, confirmation and rollback passed')
+        print('Saves: profile, reload, expedition, no export, rejected file, native pair, confirmation and rollback passed')
         browser.close()
 
 

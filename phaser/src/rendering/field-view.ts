@@ -1,3 +1,4 @@
+import {SecretView} from './secret-view';
 import {MiniMap} from '../ui/minimap';
 import {openRefuge} from '../ui/refuge';
 import type Phaser from 'phaser';
@@ -7,6 +8,8 @@ import {TILE,travelURL} from '../world/region';
 import {Chart} from '../ui/chart';
 import {Landscape} from './landscape';
 import {FeatureView} from './feature-view';
+import {WeaponLootView} from './weapon-loot';
+import {sealedZone} from './zone-cues';
 import {Landmarks} from './landmarks';
 import {TerrainTone} from './terrain-tone';
 import {prefs} from '../ui/preferences';
@@ -20,11 +23,13 @@ export class FieldView{
   private tone:TerrainTone;
   private lead=0;
   private featureView:FeatureView;
+  private weaponLootView:WeaponLootView;
   private overlay:Phaser.GameObjects.Graphics;
   private prompt:Text;
   private notice:Text;
   private stats:Text;
   private shade:Phaser.GameObjects.Image;
+  private readonly secrets:SecretView;
   private x=NaN;
   private y=NaN;
   left=0;top=0;
@@ -33,7 +38,9 @@ export class FieldView{
     this.land=new Landscape(scene,r);
     this.tone=new TerrainTone(scene,r);
     this.marks=new Landmarks(scene,r);
+    this.secrets=new SecretView(scene);
     this.featureView=new FeatureView(scene,run);
+    this.weaponLootView=new WeaponLootView(scene);
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.overlay=scene.add.graphics().setDepth(2.5);
@@ -66,8 +73,10 @@ export class FieldView{
     this.land.draw(left,top,t);
     this.tone.draw(left,top);
     this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked);
+    this.secrets.draw(run,left,top,t);
     this.shade.setPosition(left,top);
     const g=this.overlay.clear();
+    this.weaponLootView.draw(run.weaponLoot,left,top);
     for(const o of run.rewards.shards){
       const y=o.y+Math.sin(3*t)*3;
       g.fillStyle(0x78edff,.22).fillCircle(o.x,y,14).fillStyle(0xd5feff).fillTriangle(o.x,y-9,o.x-6,y,o.x+6,y)
@@ -76,21 +85,19 @@ export class FieldView{
     for(const d of run.rewards.drops)g.fillStyle(0x32d4d8,.3).fillCircle(d.x,d.y,8).fillStyle(0xa6fffd).fillCircle(d.x,d.y,4);
     run.pitfalls.draw(g,left,top,t);
     run.sites.draw(g,left,top,t);
-    if(run.active){
-      const o=run.active;
-      for(const x of [o.left!,o.right!]){
-        g.fillStyle(0x30222b,.78).fillRect(x-4,o.y-280,8,280);
-        g.lineStyle(2,0xf18b68,.7).lineBetween(x,o.y-280,x,o.y);
-      }
+    for(let i=0;i<r.objects.length;i++){
+      const o=r.objects[i];
+      if((o.kind==='boss'||o.kind==='ambush')&&!run.cleared.has(i))
+        sealedZone(g,o,o===run.active,left,top,prefs.reduceMotion?0:t);
     }
-    const hint=this.featureView.draw(g,left,top,t);
+    this.featureView.draw(g,left,top,t);
     for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
     run.features.reveals.length=0;
     this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
     this.mini.draw(this.map,run,left,top);
     this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' cel·les');
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
-    this.label(this.prompt,320,278,run.prompt||(p.hp>0&&!run.active?hint:''));
+    this.label(this.prompt,320,278,run.prompt);
   }
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;

@@ -4,14 +4,45 @@ import {heavyAI,heavyCrush} from './heavy';
 import {jumperAI} from './jumpers';
 import {rareArcher,variantTick} from './variants';
 import {social} from './social';
-import {ActorSpec,Fixture,approach,overlap} from '../core/types';
+import {ActorSpec,Fixture,approach,clamp,overlap} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
 import {Pursuit} from './pursuit';
 import {Player} from '../player/player';
+export type EnemyBounds={left:number;right:number;top:number;floor:number};
 export type EnemyState='idle'|'windup'|'attack'|'recover'|'hurt'|'dead'|'return'|'bones'|'charge'|'dizzy'|'leap'|'land_attack'|'slam'|'chase'|'air'|'hang'|'drop'|'stagger'|'fade'|'appear'|'n3_channel'|'n3_reposition';
 export class Enemy implements Body{
   readonly pursuit=new Pursuit();
   summoner?:Enemy;
+  encounterBounds?:EnemyBounds;
+  /** A wave actor can't be knocked, pushed or fly through the arena gates. */
+  stayInEncounter(tiles:Tiles){
+    const b=this.encounterBounds;
+    if(!b)return;
+    const x=clamp(this.x,b.left,b.right-this.w),y=clamp(this.y,b.top,b.floor-this.h);
+    if(x===this.x&&y===this.y)return;
+    if(x!==this.x){
+      this.hitWall=this.x>x?1:-1;
+      if(this.hitWall*this.vx>0)this.vx=0;
+    }
+    if(y!==this.y){
+      if(this.y>y){this.ground=true;if(this.vy>0)this.vy=0}
+      else{this.hitCeiling=true;if(this.vy<0)this.vy=0}
+    }
+    if(tiles.fits(this,x,y)){
+      this.x=x;this.y=y;this.safePosition=[x,y];
+    }else{
+      // A sloping ceiling may touch the corner reached by a flyer. Fall
+      // back to the last legal pose, not to the field outside the arena.
+      const [oldX,oldY]=[this.prevX,this.prevY];
+      if(oldX>=b.left&&oldX+this.w<=b.right&&oldY>=b.top&&oldY+this.h<=b.floor&&tiles.fits(this,oldX,oldY)){
+        this.x=oldX;this.y=oldY;
+      }else{
+        this.x=clamp(this.homeX,b.left,b.right-this.w);
+        this.y=b.floor-this.h;
+      }
+      this.vx=this.vy=0;
+    }
+  }
   private rng=1;
   random(){this.rng=(Math.imul(this.rng,1664525)+1013904223)>>>0;return this.rng/4294967296}
   anchorY=32;recoverAt=-Infinity;jumpingAttack=false;
@@ -32,7 +63,7 @@ export class Enemy implements Body{
     if(this.timer<=commitIn)this.aimLocked=true;
   }
   shotAt=-Infinity;shotFace=1;hurtUntil=0;
-  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;visualDuration=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
+  x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;visualDuration=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;safePosition?:[number,number];flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
   constructor(readonly spec:ActorSpec,seed=31749){
     this.state=spec.state??(spec.sheet==='spider'?'chase':'idle');
     this.variant=spec.variant;this.ascension=spec.ascension;
@@ -181,6 +212,7 @@ export class Enemy implements Body{
     const loco=(v:EnemyState)=>v==='idle'||v==='chase'||v==='return';if(!settling&&!tactic&&!approachTarget&&!pursuing&&!flyingPursuit&&!wasStunned&&this.stun<=0&&loco(oldState)&&loco(this.state)&&(bat||this.ground)){const target=this.vx;this.vx=approach(oldVx,target,(Math.abs(target)<Math.abs(oldVx)||oldVx*target<0?(bat?580:760):(bat?430:520))*dt);if(bat)this.vy=approach(oldVy,this.vy,430*dt);else if(Math.abs(this.vx)>1&&this.vy>=0&&!tiles.safeStep(this,this.vx>0?1:-1))this.vx=0}
     if(!this.flying)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
     tiles.move(this,dt,(tactic||pursuing)&&this.pursuit.drop);
+    this.stayInEncounter(tiles);
     // full_enemy_animation advances the stride by the actual displacement
     // after collision resolution, including motion during non-walk poses.
     this.moved=bat?Math.hypot(this.x-this.prevX,this.y-this.prevY):Math.abs(this.x-this.prevX);

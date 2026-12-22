@@ -25,10 +25,10 @@ export class MiniMap{
     for(let i=-23;i<=23;i++)for(let k=-10;k<=10;k++){
       if(chart.seen(x+i,y+k)&&g.r.grid[y+k]?.[x+i]!=='#')c.fillRect(72+i*3,32+k*3,3,3);
     }
-    for(const o of chart.markers(p.cx,p.cy,g.transit.found,g.cleared)){
+    for(const o of chart.markers(p.cx,p.cy,g.cleared)){
       const dx=Math.round(o.x-x),dy=Math.round(o.y-y);
       if(Math.abs(dx)>23||Math.abs(dy)>10||o.kind==='player')continue;
-      c.fillStyle=o.kind==='boss'?'#ff7b5d':o.kind==='bench'?'#ffc76e':o.kind==='portal'?'#83efcc':o.kind==='climb'?'#f4be81':o.kind==='lift'?'#b6d1ea':'#c6c7d7';
+      c.fillStyle=({bench:'#ffa25e',chest:'#f7cd6f',opened:'#b1a38f',entry:'#a2cbb1',locked:'#bfd0e2'})[o.kind];
       c.fillRect(72+dx*3,32+dy*3,3,3);
     }
     c.fillStyle='#fff4a8';c.fillRect(71,31,5,5);this.canvas.refresh();

@@ -50,6 +50,11 @@ async function start(journey?:Journey){
       }
       sessions.set(journey,session);history.replaceState(null,'','?'+query);
     }
+    if(!offline&&!journey&&query.get('santuari')==='visita'&&!query.has('mon')){
+      const c=await resources(base);
+      journey=new Journey(c.data);journey.home=new Legacy(c.book);
+      journey.home.intro=true; // A visit from free play must never replace a campaign save.
+    }
     const choice=offline?undefined:regionChoice(query);
     const session=journey&&sessions.get(journey);
     const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
@@ -80,7 +85,7 @@ async function start(journey?:Journey){
       game.destroy(true);
     };
     const game=new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*scale),height:Math.round(f.height*scale),pixelArt:true,roundPixels:true,
-      disablePreFX:true,disablePostFX:true,clearBeforeRender:false,maxTextures:2,
+      disablePreFX:true,disablePostFX:true,clearBeforeRender:!!region,maxTextures:2,
       backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f,region,world?.path,travel)],banner:false});
   }catch(e){message.textContent='No s’ha pogut obrir VORTEX. '+String(e)}
 }

@@ -40,20 +40,24 @@ export class Slots{
     const raw=JSON.stringify(check(value,this.catalog));
     if(raw.length>2_000_000)throw Error('La partida és massa gran.');
     const db=this.store;
-    if(!db)throw Error('Aquest navegador no permet desar. Exporta una còpia.');
+    if(!db)throw Error('El navegador no permet desar la partida.');
     const prior=this.get(slot.active);
-    if(prior!==this.current)throw Error('Una altra pestanya ha canviat la partida. Exporta una còpia abans de recarregar.');
+    if(prior!==this.current)throw Error('Una altra pestanya ha canviat la partida. Tanca les altres pestanyes i recarrega aquesta.');
     if(prior===raw)return;
     // The active key is replaced last. setItem is atomic even on quota failure.
     if(prior!==null){
       if(manual)db.setItem(slot.protected,prior);
-      else db.setItem(slot.backup,prior);
+      else{
+        // A full browser store must not block an active save that still fits.
+        try{db.setItem(slot.backup,prior)}catch(e){if(!isQuota(e))throw e}
+      }
     }
     db.setItem(slot.active,raw);
     this.current=raw;
   }
 }
 export function hasSave(){try{return !!browserStore()?.getItem(slot.active)}catch{return false}}
+function isQuota(error:unknown){return error instanceof DOMException&&error.name==='QuotaExceededError'}
 export class Session{
   checkpoint?:Checkpoint;
   error='';
@@ -63,7 +67,8 @@ export class Session{
     if(this.stopped||this.checkpoint||!j.home?.intro||g&&j.completed.has(g.r.id))return;
     try{this.slots.write(snapshot(j,g,map));this.error=''}
     catch(e){
-      this.error=e instanceof Error&&e.name==='Error'?e.message:'No s’ha pogut desar. Exporta una còpia des de la pausa.';
+      this.error=isQuota(e)?'No s’ha pogut desar: el navegador no té espai.':
+        e instanceof Error&&e.name==='Error'?e.message:'No s’ha pogut desar. Es conserva l’últim desament.';
       g?.say(this.error,5);
     }
   }
