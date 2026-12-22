@@ -59,7 +59,7 @@ Esc obre la pausa i F2 dona accés a les opcions.
 
 El joc desa la campanya automàticament en aquest navegador. La còpia de
 prova és independent de la versió de Tot. Si mors, prem Torna al santuari.
-Per importar una partida antiga, tria meta.json i savegame_arquitectura.json junts i revisa la informació.
+El desament és automàtic; no hi ha cap gestor manual al menú.
 """)
     print('Portable build:', len(files), 'assets,', target.stat().st_size, 'bytes', hashlib.sha256(target.read_bytes()).hexdigest())
 

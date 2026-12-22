@@ -25,6 +25,7 @@ export class FieldView{
   private featureView:FeatureView;
   private weaponLootView:WeaponLootView;
   private overlay:Phaser.GameObjects.Graphics;
+  private zoneArt:Phaser.GameObjects.Graphics;
   private prompt:Text;
   private notice:Text;
   private stats:Text;
@@ -44,6 +45,7 @@ export class FieldView{
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.overlay=scene.add.graphics().setDepth(2.5);
+    this.zoneArt=scene.add.graphics().setDepth(-5.4);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66).setVisible(scene.game.canvas.width>640);
     const label=(size:number,color:string)=>scene.add.text(0,0,'',{fontFamily:'sans-serif',fontSize:size+'px',color,
       fontStyle:'bold',backgroundColor:'#101720e0',align:'center',padding:{x:12,y:6}}).setResolution(1.5).setOrigin(.5,0).setScale(2/3).setDepth(12);
@@ -82,20 +84,27 @@ export class FieldView{
       g.fillStyle(0x78edff,.22).fillCircle(o.x,y,14).fillStyle(0xd5feff).fillTriangle(o.x,y-9,o.x-6,y,o.x+6,y)
         .fillStyle(0x46c9f5).fillTriangle(o.x,y+9,o.x-6,y,o.x+6,y);
     }
-    for(const d of run.rewards.drops)g.fillStyle(0x32d4d8,.3).fillCircle(d.x,d.y,8).fillStyle(0xa6fffd).fillCircle(d.x,d.y,4);
+    for(const s of run.rewards.sparks(prefs.reduceMotion)){
+      g.lineStyle(2,0xff8e42,.42*s.str).lineBetween(s.tx,s.ty,s.x,s.y)
+        .fillStyle(0xec832d,.25*s.str).fillCircle(s.x,s.y,6)
+        .fillStyle(0xffd385,.94*s.str).fillTriangle(s.x,s.y-4,s.x-3,s.y,s.x+3,s.y)
+        .fillTriangle(s.x,s.y+3,s.x-3,s.y,s.x+3,s.y)
+        .fillStyle(0xfff0b3).fillRect(Math.round(s.x)-1,Math.round(s.y)-1,2,2);
+    }
     run.pitfalls.draw(g,left,top,t);
     run.sites.draw(g,left,top,t);
+    const zone=this.zoneArt.clear();
     for(let i=0;i<r.objects.length;i++){
       const o=r.objects[i];
-      if((o.kind==='boss'||o.kind==='ambush')&&!run.cleared.has(i))
-        sealedZone(g,o,o===run.active,left,top,prefs.reduceMotion?0:t);
+      if(o.kind==='boss'||o.kind==='ambush')
+        sealedZone(zone,o,o===run.active,left,top,prefs.reduceMotion?0:t,r.theme,run.cleared.has(i));
     }
     this.featureView.draw(g,left,top,t);
     for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
     run.features.reveals.length=0;
     this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
     this.mini.draw(this.map,run,left,top);
-    this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' cel·les');
+    this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' brases');
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
     this.label(this.prompt,320,278,run.prompt);
   }
@@ -117,7 +126,7 @@ export class FieldView{
     heading.textContent=run.routes.length?'Portal del refugi':'Has arribat al final del camí';
     dialog.append(heading);
     const summary=document.createElement('p');
-    summary.textContent=r.name+' · '+this.map.percent+' % explorat · '+run.cells+' cel·les';
+    summary.textContent=r.name+' · '+this.map.percent+' % explorat · '+run.cells+' brases';
     dialog.append(summary);
     const button=(name:string,action:()=>void)=>{
       const el=document.createElement('button');el.textContent=name;el.onclick=action;dialog.append(el);

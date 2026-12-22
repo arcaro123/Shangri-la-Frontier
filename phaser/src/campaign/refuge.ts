@@ -2,11 +2,12 @@ import type {Fixture} from '../core/types';
 import type {Expedition} from '../world/expedition';
 import {WorldRandom} from '../world/generation/random';
 import type {Campaign,Journey} from './journey';
+import {blueprint,lootPool} from '../progression/armory';
 import {common,copyGear,type Gear} from '../weapons/gear';
 export type {Gear} from '../weapons/gear';
 
 type Offer={item:Gear;price:number;sold:boolean};
-const need='No tens prou cel·les.';
+const need='No tens prou brases.';
 const {max,min}=Math;
 
 
@@ -33,10 +34,11 @@ export function stock(f:Fixture,j:Journey,seed:number,id:number,cycle:number){
   const rng=new WorldRandom(seed*65537+id*1021+cycle*31337);
   const tier=min(4,max(0,f.difficultyRules!.tiers[id]));
   // All weapons are unlocked in the exploration preview.
-  const pool=(j.home?.unlocked.slice()??Object.keys(f.weapons)).sort(),used=new Set<string>();
+  const pool=lootPool(f,j.home).sort(),used=new Set<string>();
   const offers:Offer[]=[];
   for(const category of ['melee','ranged','magic']){
     const remaining=pool.filter(k=>!used.has(k));
+    if(!remaining.length)break;
     const matching=remaining.filter(k=>f.weapons[k].kind===category);
     const key=rng.choice(matching.length?matching:remaining);
     used.add(key);
@@ -75,6 +77,19 @@ export class Refuge{
     }
     j.cells+=reward;this.reward=reward;
     this.offers=stock(g.f,j,g.r.seed,g.r.id,0);
+  }
+  unlockWeapon(id:string){
+    const h=this.j.home;
+    if(this.departed||!h)return 'No hi ha cap expedició activa.';
+    const result=blueprint(h,this.g.f,id,this.j.cells);
+    this.j.cells-=result.spent;
+    return result.error;
+  }
+  reserve(amount:number){
+    const h=this.j.home;
+    if(this.departed||!h||!Number.isSafeInteger(amount)||amount<1||amount>this.j.cells||h.emberReserve+amount>1e9)return need;
+    h.emberReserve+=amount;this.j.cells-=amount;
+    return '';
   }
   price(i:number){return max(1,this.offers[i].price-(this.j.benefits.trade??0))}
   renew(){

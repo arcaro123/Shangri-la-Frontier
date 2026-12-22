@@ -77,6 +77,13 @@ export class Arena{
       this.pending=this.pending.filter(child=>child.summoner!==e);
     }
     if(e.spec.sheet==='slime')this.pending.push(...splitSlime(e,this));
+    // A death is a local disturbance, not a level-wide aggro switch. The
+    // walls must permit sight between witness and victim at the kill.
+    if(this.f.exploring&&!e.spec.boss&&!e.summoner)for(const witness of this.enemies){
+      if(!witness.passive||witness.dead||Math.abs(witness.cx-e.cx)>300||Math.abs(witness.cy-e.cy)>100)continue;
+      if(this.tiles.clear(witness.cx,witness.cy,e.cx,e.cy)&&witness.enrage(this.p.cx))
+        this.cues.push('heavy');
+    }
     rewardKill(this,e.lastWeapon);
     this.onKill?.(e);
     this.cues.push(e.spec.boss?'die':'hit');

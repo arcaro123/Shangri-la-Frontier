@@ -47,3 +47,57 @@ export function residentCrest(key:string){
   const color='#'+light.toString(16).padStart(6,'0');
   return `<svg viewBox="0 0 20 20" fill="none" stroke="${color}" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${crest}"/></svg>`;
 }
+
+// A small workstation for every resident, drawn in the same pixel scale
+// as the accessories and built into the floor behind the actor.
+export function residentWork(g:Phaser.GameObjects.Graphics,key:string,x:number,y:number,phase:number,working:boolean){
+  const a=outfits[key];if(!a)return;
+  const t=(phase%1+1)%1,ox=Math.round(x),f=Math.floor(y);
+  const rect=(color:number,dx:number,dy:number,w:number,h:number,alpha=1)=>g.fillStyle(color,alpha).fillRect(ox+dx,f-dy,w,h);
+  const speck=(dx:number,dy:number)=>rect(a.light,dx,dy,2,2);
+  const legs=()=>{rect(0x282329,-15,19,4,19);rect(0x282329,13,19,4,19);rect(a.cloth,-19,23,40,6);rect(a.light,-19,24,40,1,.62)};
+  rect(0x15161e,-22,3,44,3,.54);
+  switch(key){
+    case 'iora':
+      legs();rect(0xcbb48a,-14,27,31,4);rect(0x647365,-10,27,16,1);
+      if(working){speck(Math.round(-13+30*t),31);rect(0xd0d5bf,Math.round(-14+29*t),33,5,1)}
+      break;
+    case 'neri':
+      rect(0x302430,4,32,5,31);rect(0x514560,-13,36,37,4);rect(a.cloth,-8,32,14,19);
+      rect(a.light,-6,32,10,2,.75);rect(a.light,-1,28,2,12,.5);
+      if(working)rect(0xebd8ff,Math.round(-8+t*12),30,2,2,.85);
+      break;
+    case 'bram':
+      rect(0x3c3937,-18,14,36,13);rect(0x656060,-19,17,38,5);rect(0x494648,-13,12,10,2);rect(0x222431,3,7,10,1);
+      if(working&&t<.22){speck(-8+Math.round(t*30),21+Math.round(t*36));speck(13-Math.round(t*20),18+Math.round(t*25))}
+      break;
+    case 'luma':
+      legs();rect(0x76866d,-10,31,16,3);rect(0x485b4d,-7,29,10,6);rect(a.light,11,39,4,14,.77);
+      if(working&&t<.67){rect(a.light,-4+Math.floor(t*13),32+Math.floor(t*18),3,3,1-t);speck(-13,36)}
+      break;
+    case 'orun':
+      legs();rect(0x7d5665,-18,25,38,6);rect(0xd3be9c,-10,30,22,6);rect(0x574858,0,30,1,6);
+      if(working){rect(a.light,t<.5?-9:1,47-Math.round(t*9),8,2,.65);speck(t<.5?-7:7,32)}
+      break;
+    case 'sira':
+      legs();rect(0x753e48,-17,27,34,8);rect(a.light,-13,24,25,1,.8);rect(0x3a242f,-6,29,4,5);
+      if(working){rect(0xbfab8e,Math.round(-16+t*28),32,6,1,.9);speck(Math.round(-15+t*28),31)}
+      break;
+    case 'ves':
+      rect(0x483a35,-16,15,34,15);rect(0x806950,-17,17,36,3);
+      for(let n=0;n<5;n++)rect(n%2?0xa9c485:0x5c9467,-13+6*n,20+(n%3)*3,3,8+(n%2)*2);
+      if(working){speck(Math.round(-12+25*t),24+Math.round(t*5));rect(a.light,-8,17,14,2,.58)}
+      break;
+    case 'tarek':
+      rect(0x514351,-10,16,20,16);rect(0x46414e,-23,23,46,8);rect(0x757381,-20,24,41,2);
+      if(working&&t<.36)for(let n=0;n<5;n++){
+        const d=n-2;rect(n%2?0xffd69a:0xdf8848,2+Math.round(d*t*45),24+Math.round(t*(20+n*6)),2,2,1-t*2);
+      }
+      break;
+    case 'eloi':
+      rect(0x4c3f41,-16,7,34,7);rect(0x9a7a5a,-10,19,5,12);rect(0xcba977,7,23,4,16);
+      rect(0xffcc79,-9,24,3,5,working?.55+t*.4:.85);rect(0xffd49d,7,27,2,4,working?.78+.19*(1-t):.85);
+      if(working)rect(a.light,13,28+Math.round(11*t),2,2,1-t);
+      break;
+  }
+}

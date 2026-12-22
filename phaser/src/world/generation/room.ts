@@ -86,7 +86,7 @@ export class Room{
   }
   reward(tx:number,fy:number,reward:Reward){
     const id=reward.id??reward.kind;
-    const name=reward.kind==='cells'?reward.n+' cel·les':this.rules.names[id]??'Cofre';
+    const name=reward.kind==='cells'?reward.n+' brases':this.rules.names[id]??'Cofre';
     this.marks.push({kind:'chest',x:px(tx),y:fy*32,id,name,reward});
   }
   nearShaft(x:number,y:number,above=32){

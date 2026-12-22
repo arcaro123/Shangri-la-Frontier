@@ -1,6 +1,5 @@
-import {resources,sessions,Slots,Session} from './saves/slots';
+import {resources,sessions,slot,Slots,Session} from './saves/slots';
 import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
-import {saves} from './saves/dialog';
 import {generateRegion} from './world/generation';
 import {prefs} from './ui/preferences';
 import {titleScreen} from './ui/title';
@@ -13,6 +12,7 @@ import {encounter} from './enemies/duel';
 import {fromQuery} from './classes/loadout';
 import {loadFixture,offline} from './core/fixture';
 import {CombatScene} from './rendering/scene';
+import {privateLab,openWorkbench,tuneLab,labBackdrop} from '@vortexLab';
 const message=document.getElementById('message')!;
 const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
 let software:boolean|undefined;
@@ -30,16 +30,31 @@ function scaleForWorld(){
 async function start(journey?:Journey){
   if(mobile){message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
   try{
-    if(!offline&&!location.search){message.textContent="";titleScreen();return}
+    if(!offline&&!location.search){
+      message.textContent='';
+      if(!privateLab){titleScreen();return}
+      labBackdrop();await openWorkbench(await loadFixture());return;
+    }
     const base=await loadFixture();
     let query=new URLSearchParams(location.search);
+    if(!privateLab&&!query.has('bench')){
+      for(const key of ['duel','guardia','mida','aspecte','elit','parella','fase','pols','lab'])query.delete(key);
+    }
+    if(privateLab)query.delete('campanya');
     const campaign=!offline&&!query.has('bench')&&query.get('campanya')==='1';
     if(campaign&&!journey){
       const c=await resources(base),slots=new Slots(c),session=new Session(slots);
       let stored;
       try{stored=slots.read()}catch{
-        message.textContent='La partida no s’ha pogut validar. Pots importar una còpia.';
-        await saves(()=>location.assign(location.href.split('?')[0]),session);return;
+        for(const key of [slot.backup,slot.protected]){
+          try{stored=slots.read(key);if(stored)break}catch{/* try the next automatic restore point */}
+        }
+        if(!stored){
+          message.textContent='No s’ha pogut obrir aquesta partida. Se n’han conservat les dades.';
+          const back=document.createElement('button');back.textContent='Torna al menú';
+          back.onclick=()=>location.assign(location.pathname);
+          message.append(document.createElement('br'),back);return;
+        }
       }
       if(stored){
         journey=revive(stored,c);session.checkpoint=stored.run;
@@ -50,7 +65,7 @@ async function start(journey?:Journey){
       }
       sessions.set(journey,session);history.replaceState(null,'','?'+query);
     }
-    if(!offline&&!journey&&query.get('santuari')==='visita'&&!query.has('mon')){
+    if(!privateLab&&!offline&&!journey&&query.get('santuari')==='visita'&&!query.has('mon')){
       const c=await resources(base);
       journey=new Journey(c.data);journey.home=new Legacy(c.book);
       journey.home.intro=true; // A visit from free play must never replace a campaign save.
@@ -63,7 +78,7 @@ async function start(journey?:Journey){
       journey?.home?{region:journey.home.region(),path:journey}:undefined;
     const region=world?.region;
     if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
-    const setup=fromQuery(base,query);
+    const preset=fromQuery(base,query),setup=privateLab?tuneLab(preset,query):preset;
     const interactive=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
     const f:typeof interactive=offline||query.has('bench')?interactive:{...interactive,movementProfile:'agile'};
     if((!f.actors.length&&region?.id!==-1)||!f.art.player_idle)throw Error('Fixture incomplet');

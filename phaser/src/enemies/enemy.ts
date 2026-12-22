@@ -50,6 +50,23 @@ export class Enemy implements Body{
   ogreJumpCooldown=0;ogreAttack:'swing'|'jump'='jump';
   alpha?:number;ascension?:number;variant?:'archer'|'mage'|'knight';
   slow=0;blind=0;poison=0;alert=0;
+  enraged=false;
+  angerTell=0;
+  get passive(){return this.spec.neutral===true&&!this.enraged}
+  /** Scale this instance alone. Templates and future respawns stay ordinary. */
+  enrage(targetX:number,tell=true){
+    if(!this.passive||this.dead)return false;
+    this.enraged=true;
+    const extra=this.maxHp*.55;
+    this.hp+=extra;this.maxHp+=extra;
+    this.spec.dmg*=1.65;
+    if(this.spec.contact!==undefined)this.spec.contact*=1.65;
+    this.angerTell=tell?.90:0;
+    this.cool=Math.max(this.cool,this.angerTell+.30);
+    this.alertAt(targetX);
+    return true;
+  }
+
   lastWeapon:string|null=null;
   poisonWeapon:string|null=null;
   private lastSeenX:number|null=null;
@@ -65,6 +82,7 @@ export class Enemy implements Body{
   shotAt=-Infinity;shotFace=1;hurtUntil=0;
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=false;stepUp=true;hp:number;maxHp:number;face:number;state:EnemyState='idle';timer=0;age=0;visualStateAt:number|null=null;visualDuration=0;cool=.35;flash=0;struck=false;homeX:number;homeY:number;tx=0;ty=0;revived=false;stunGuard=0;stun=0;time=0;patrolDir=1;safePosition?:[number,number];flying:boolean;armor:boolean;vulnerability:number;hitWall=0;hitCeiling=false;
   constructor(readonly spec:ActorSpec,seed=31749){
+    if(spec.neutral)this.spec={...spec};
     this.state=spec.state??(spec.sheet==='spider'?'chase':'idle');
     this.variant=spec.variant;this.ascension=spec.ascension;
     this.rng=Array.from(spec.id).reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619)>>>0,seed);
@@ -74,6 +92,7 @@ export class Enemy implements Body{
   hurtbox(){return this.state==='bones'?{x:this.x-4,y:this.y+this.h-16,w:this.w+8,h:16}:this}
   hit(dmg:number,face:number,kb:number,tags:readonly string[]=[],a?:Arena){
     if(this.dead)return false;
+    if(dmg>0&&this.enrage(a?.p.cx??this.cx-face*40))a?.cues.push('heavy');
     if(this.state==='bones'){this.enter('dead',.8);return true}
     if(!this.spec.boss){
       if(this.spec.sheet==='knight'||this.spec.sheet==='mage')dmg=guardDamage(this,dmg,face,tags,a);
@@ -140,6 +159,18 @@ export class Enemy implements Body{
     // The native jump cooldown runs even while an attack occupies the AI.
     this.pursuit.jumpCd=Math.max(0,this.pursuit.jumpCd-dt);
     const dx=p.cx-this.cx,dy=p.cy-this.cy,name=this.spec.sheet,bat=name==='bat',archer=name==='archer',boss=this.spec.boss;
+    if(this.passive||this.angerTell>0){
+      this.angerTell=Math.max(0,this.angerTell-dt);
+      this.stun=Math.max(0,this.stun-dt);
+      // A watchful neutral looks at passers-by but never chases or attacks.
+      if(Math.abs(dx)>7&&Math.abs(dx)<200&&Math.abs(dy)<100&&tiles.clear(this.cx,this.cy,p.cx,p.cy))
+        this.face=dx<0?-1:1;
+      this.pursuit.reset();
+      this.vx=approach(this.vx,0,510*dt);
+      if(!this.flying)this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
+      tiles.move(this,dt,false);
+      return;
+    }
     // Native can_see (swoop, arrow release) tests geometry even in smoke.
     // sees_player and the pack pathfinder cannot acquire a new target in it.
     const seen=(bat||this.blind<=0)&&Math.abs(dx)<(archer?460:bat?300:boss?600:320)&&Math.abs(dy)<(archer?160:120)&&tiles.clear(this.cx,this.cy,p.cx,p.cy);

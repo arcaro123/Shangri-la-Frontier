@@ -35,6 +35,7 @@ export class Legacy{
   projects:string[]=[];
   endings:string[]=[];
   unlocked=initialWeapons.slice();
+  emberReserve=0;
   mastery:Record<string,number>={};
   engravings:Record<string,string[]>={};
   branches:Record<string,string[]>={};
@@ -42,6 +43,8 @@ export class Legacy{
   decisions:Record<string,number>={};
   changed:Record<string,number>={};
   stories:Record<string,number>={};
+  /** Dialogue cooldowns: at most one consequence of each kind per expedition. */
+  social:Record<string,number>={};
   spoken:string[]=[];
   heard:string[]=[];
   gifts:string[]=[];

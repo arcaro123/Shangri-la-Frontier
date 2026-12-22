@@ -97,32 +97,6 @@
   .vx-book canvas {max-height:39dvh}
 }
 
-.vx-book .duel:not([hidden]),.vx-book :is(.training,.guardian-training):not([hidden]),.vx-book :is(.training,.guardian-training) label {
-  display:flex;
-  align-items:center;
-  gap:12px;
-}
-.vx-book .difficulty:not([hidden]) {
-  display:grid;grid-template-columns:1fr 1.2fr auto;align-items:center;gap:12px;
-  margin-top:13px;border-top:1px solid var(--line);padding-top:12px
-}
-.vx-book .difficulty select {max-width:none;min-width:0;width:100%;text-overflow:ellipsis}
-.vx-book .difficulty label {font-size:13px;white-space:nowrap;display:flex;align-items:center;gap:5px}
-.vx-book .difficulty input {accent-color:#e6bc76;cursor:pointer}
-.vx-book .duel:not([hidden]) {margin-top:10px;justify-content:flex-end}
-.vx-book :is(.training,.guardian-training):not([hidden]) {flex:1}
-.vx-book :is(.training,.guardian-training) label {gap:5px;font-size:13px;white-space:nowrap}
-.vx-book :is(.training,.guardian-training) select {max-width:none}
-.vx-book :is(.training,.guardian-training) input {accent-color:#e6bc76;cursor:pointer}
-.vx-book :is(.training,.guardian-training) label:has(:disabled) {opacity:.55}
-.vx-book .challenge {margin-left:auto;background:#efc37d;color:#181616;border-color:#ffc976;padding-inline:22px}
-.vx-book .challenge:enabled:hover {background:#ffe0a2;color:#151414}
-.vx-book .challenge:disabled {background:#293342;color:#d4c7b1;border-color:#4b5465;cursor:default}
-@media (max-height:620px) {
-  .vx-book:has(.duel:not([hidden])) canvas {max-height:30dvh}
-  .vx-book .difficulty:not([hidden]) {padding-top:7px;margin-top:8px}
-  .vx-book .duel:not([hidden]) {margin-top:6px}
-}
-@media(max-width:850px) {
-  .vx-book .duel:not([hidden]),.vx-book :is(.training,.guardian-training):not([hidden]) {flex-wrap:wrap;gap:6px}
-}
+.vx-book [hidden] {display:none!important}
+.vx-book .empty {padding:24px 12px;color:#e9dfc9}
+.vx-book nav button:disabled {opacity:.48;cursor:default}

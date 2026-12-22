@@ -23,7 +23,7 @@ const safeFeet=(r:Region,x:number,y:number)=>{
     r.secrets.some(s=>inSecret(s,x/t,(y-25)/t))&&
     !r.objects.some(o=>o.kind==='trap'&&Math.abs(o.x-x)<45&&Math.abs(o.y-y)<33);
 };
-export function secretPads(r:Region,f:Fixture,anchor:Landmark):SecretPad[]{
+export function secretPads(r:Region,f:Fixture,anchor:Landmark,unlocked=Object.keys(f.weapons)):SecretPad[]{
   // Near the pedestal, on existing reachable floor. Do not edit terrain or
   // consume the generator's draw order. Positions are stable on restored saves.
   const floor=Math.round(anchor.y/32);
@@ -44,8 +44,9 @@ export function secretPads(r:Region,f:Fixture,anchor:Landmark):SecretPad[]{
     }
   }
   if(!primary.length&&safeFeet(r,anchor.x,anchor.y))primary.push({x:anchor.x,y:anchor.y});
-  const pool=armories[r.id]?.filter(id=>Object.hasOwn(f.weapons,id))??[];
-  const items=pool.length?pool:Object.keys(f.weapons).sort();
+  const pool=armories[r.id]?.filter(id=>unlocked.includes(id)&&Object.hasOwn(f.weapons,id))??[];
+  const rest=unlocked.filter(id=>!pool.includes(id)&&Object.hasOwn(f.weapons,id)).sort();
+  const items=pool.length>=2?pool:[...pool,...rest];
   if(!items.length)return [];
   const start=(r.seed+r.id*31)%items.length;
   return primary.map((pos,i)=>({...pos,gear:{id:items[(start+i)%items.length],q:r.id>=4?2:1,mods:[],finish:i===0?2:3}}));

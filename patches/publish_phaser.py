@@ -19,11 +19,15 @@ def publish(root, revision):
                    cwd=SOURCE, check=True, timeout=360)
     subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
                    cwd=PHASER, check=True, timeout=150)
-    subprocess.run(['npm', 'test', '--', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
+    subprocess.run([ 'npm', 'test', '--', '--minWorkers', '1', '--maxWorkers', '2', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
                     'tests/traversal.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
-                    'tests/field-visuals.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts'], cwd=PHASER, check=True, timeout=180)
-    subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120)
+                    'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
+                    'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts'], cwd=PHASER, check=True, timeout=180)
+    subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
     dist = PHASER / 'dist'
+    for bundle in (dist / 'assets').glob('*.js'):
+        if 'Laboratori de Vortex' in bundle.read_text(encoding='utf-8'):
+            raise RuntimeError('Private workbench in the public build')
     # Serve resources as separate lazy-loaded files. Do not copy debug maps,
     # audit traces or original source-game saves into the public site.
     target = root / 'phaser'

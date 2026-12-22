@@ -21,7 +21,7 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
   text('small',o.event?'Trobada d’expedició':o.ruin?'Lloc excepcional':game.r.gallery!.name);
   text('h2',o.name);
   text('p',o.event?.description??o.ruin?.description??'Tria una disciplina. Els seus efectes duren tota la ruta.');
-  text('footer span',game.cells+' cel·les · '+features.fragments+' fragments');
+  text('footer span',game.cells+' brases · '+features.fragments+' fragments');
   const choose=(i:0|1|2)=>{
     const error=features.resolve(i);
     if(error)text('footer span',error);
@@ -33,11 +33,11 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
     dialog.querySelector('section')!.append(b);
   }
   if(o.event){
-    o.event.choices.forEach((c,i)=>add(i as 0|1,c.label,c.detail+(c.cost?' · '+c.cost+' cel·les':'')));
+    o.event.choices.forEach((c,i)=>add(i as 0|1,c.label,c.detail+(c.cost?' · '+c.cost+' brases':'')));
   }else if(o.ruin){
-    add(0,'Examinar el testimoni','Llegeix la història del lloc sense gastar cel·les');
+    add(0,'Examinar el testimoni','Llegeix la història del lloc sense gastar brases');
     const effect=o.kind==='glasshouse'?'Recupera un 25 % de vida':'Revela les galeries properes';
-    add(1,o.ruin.label,o.ruin.cost+' cel·les · +1 fragment · '+effect);
+    add(1,o.ruin.label,o.ruin.cost+' brases · +1 fragment · '+effect);
   }else o.choices!.forEach((choice,i)=>add(i as 0|1,choice.name,choice.text));
   dialog.querySelector<HTMLButtonElement>('footer button')!.onclick=()=>choose(2);
   dialog.onkeydown=e=>{

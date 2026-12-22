@@ -36,7 +36,7 @@ export class Features{
   bind(){this.run.arena.hitFeature=(box,attack)=>this.hit(box,attack)}
   private enemies(o:FieldObject){
     const a=this.run.arena;
-    return a.enemies.filter(e=>!e.dead&&abs(e.cx-o.x)<160&&abs(e.cy-o.y)<100&&a.tiles.clear(o.x,o.y-24,e.cx,e.cy));
+    return a.enemies.filter(e=>!e.dead&&!e.passive&&abs(e.cx-o.x)<160&&abs(e.cy-o.y)<100&&a.tiles.clear(o.x,o.y-24,e.cx,e.cy));
   }
   private alert(o:FieldObject){
     const a=this.run.arena;
@@ -64,7 +64,7 @@ export class Features{
       case 'map':
         this.reveal(o,18);message='Una inscripció del passat il·lumina el camí.';
         if(o.kind==='monolith'&&this.objects.filter(m=>m.kind==='monolith'&&m.done).length===2){
-          g.cells+=30;message='Tres monòlits activats · +30 cel·les';
+          g.cells+=30;message='Tres monòlits activats · +30 brases';
         }
         break;
       case 'generator':{
@@ -80,10 +80,10 @@ export class Features{
       case 'protect':this.protected=true;message='Arrels vives · Protecció contra la bassa tòxica';break;
       case 'heal':p.hp=min(p.maxHp,p.hp+p.maxHp*.12);message='Eco del passat · Vida recuperada';break;
       case 'seal':this.seal=true;message='Segell del tron · Els guardians perden un 12 % de vida';break;
-      case 'rift':g.cells+=18;message+=' · +18 cel·les';break;
+      case 'rift':g.cells+=18;message+=' · +18 brases';break;
       case 'guard':
         if(this.enemies(o).length){g.say('Encara hi ha guardians a prop.');return false}
-        g.cells+=20;message+=' · +20 cel·les';break;
+        g.cells+=20;message+=' · +20 brases';break;
       case 'bell':this.reveal(o,18);this.alert(o);break;
     }
     o.done=true;g.say(message);a.cues.push('pickup');return true;
@@ -98,7 +98,7 @@ export class Features{
       if(this.enemies(o).length)return 'Encara hi ha enemics a prop.';
       if(index===1){
         if(o.restored)return 'Ja has restaurat aquest testimoni.';
-        if(g.cells<o.ruin.cost)return 'No tens prou cel·les per restaurar aquest lloc.';
+        if(g.cells<o.ruin.cost)return 'No tens prou brases per restaurar aquest lloc.';
         g.cells-=o.ruin.cost;this.fragments++;o.restored=true;g.journey?.restored.add(o.kind);
         if(o.kind==='glasshouse')p.hp=min(p.maxHp,p.hp+p.maxHp*.25);
         else this.reveal(o,o.kind==='routes'?22:o.kind==='observatory'?18:12);
@@ -111,7 +111,7 @@ export class Features{
       const old=mods.ranks?.[choice.id]??0,rank=min(3,old+1);
       mods.ranks={...mods.ranks,[choice.id]:rank};
       if(choice.id==='ritme'||choice.id==='flux')g.arena.skills.modifiers[choice.id]=rank;
-      if(old>=3){g.cells+=25;g.say('Rang màxim · +25 cel·les')}
+      if(old>=3){g.cells+=25;g.say('Rang màxim · +25 brases')}
       else g.say(choice.name+' · Rang '+rank+' · '+choice.text,4);
     }
     this.choice=undefined;o.done=true;g.arena.cues.push('pickup');return '';
@@ -124,7 +124,7 @@ export class Features{
       attack.hit.add(o.key);o.hits++;a.impact(o.x,o.y-18);
       if(o.hits<(o.effect==='break3'?3:1))continue;
       o.done=true;
-      if(o.effect!=='alarm'){g.cells+=12;g.say(o.name+' · +12 cel·les')}
+      if(o.effect!=='alarm'){g.cells+=12;g.say(o.name+' · +12 brases')}
       else g.say('Alarma desactivada');
     }
   }

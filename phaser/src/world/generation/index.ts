@@ -8,6 +8,7 @@ import {addLoops} from './loops';
 import {populate} from './populate';
 import {Room,important,px,range,tile,type Rules} from './room';
 import {WorldRandom} from './random';
+import {markTerritorial} from './territory';
 
 const {abs,min}=Math;
 function mount(r:Room,o:Landmark,used:Set<string>){
@@ -101,6 +102,7 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   }
   objects.push(...r.lore,{kind:'portal',x:r.portal[0],y:r.portal[1]});
   finishFeatures(r,plan,enemies);
+  markTerritorial(r,enemies,objects);
   const {w,h,chart,start,portal,lifts,secrets,points,edges,main,decor,torches,mystery}=r;
   const result:Region={id,seed,w,h,name:chart.name,theme:chart.theme,next:chart.next.slice(),grid:r.rows.map(row=>row.join('')),
     start,portal,lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,events,storySpots:plan.storySpots,sites:sites(r,objects)};

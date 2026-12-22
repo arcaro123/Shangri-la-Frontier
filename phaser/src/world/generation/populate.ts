@@ -78,7 +78,7 @@ function waves(r:Room){
     const kind=r.rng.choice(['weapon','weapon','skill','cells']);
     a.reward=kind==='cells'?{kind,n:r.rng.int(120,200)}:
       {kind,id:r.rng.choice(kind==='weapon'?r.rules.weapons:r.rules.skills)};
-    a.name=a.reward.id?r.rules.names[a.reward.id]:a.reward.n+' cel·les';
+    a.name=a.reward.id?r.rules.names[a.reward.id]:a.reward.n+' brases';
   }
 }
 

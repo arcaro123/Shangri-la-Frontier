@@ -1,6 +1,5 @@
 import {restore} from '../saves/snapshot';
 import {sessions} from '../saves/slots';
-import {saves} from '../saves/dialog';
 import {Hall,loadHall} from '../sanctuary/hall';
 import {prologue} from '../narrative/intro';
 import {options} from '../ui/options';
@@ -33,12 +32,14 @@ import {MotionFX} from './motion-fx';
 import {attackTell} from '../enemies/tells';
 import {drawAttackSignal} from './attack-signals';
 import {openBestiary} from '../ui/bestiary';
+import {beastKey,freeBestiary,recordFree} from '../ui/bestiary-record';
+import {privateLab,openWorkbench} from '@vortexLab';
 import {openLoadout} from '../ui/loadout-dialog';
 import {swapWeapons} from '../ui/weapon-swap';
 import {finishOf} from '../weapons/gear';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
-import {offline,imageURL} from '../core/fixture';
+import {offline,imageURL,loadFixture} from '../core/fixture';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
   arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
@@ -132,6 +133,14 @@ export class CombatScene extends Phaser.Scene{
       });
       this.persist();
     }
+    if(this.run&&this.region&&this.region.id>=0&&!this.journey?.home&&!privateLab){
+      const previous=this.arena.onKill;
+      this.arena.onKill=e=>{
+        previous?.(e);
+        const key=e.spec.boss?this.arena.f.guardianId:beastKey(e.spec.sheet);
+        if(key)recordFree(key);
+      };
+    }
     this.cameras.main.setZoom(this.game.canvas.width/this.f.width).centerOn(this.f.width/2,this.f.height/2);
     if(!this.region)this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     if(this.arena.director){
@@ -195,6 +204,11 @@ export class CombatScene extends Phaser.Scene{
     }
     const map:Record<string,Action>={KeyX:'spring',KeyZ:'brace',KeyE:'skill1',KeyR:'skill2',KeyF:'heal',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
+      if(privateLab&&ev.shiftKey&&ev.code==='F8'&&!ev.repeat&&!this.choosing){
+        ev.preventDefault();this.choosing=true;this.held.clear();this.edges.clear();
+        // Always read the unmodified fixture so a new simulation applies a setting only once.
+        void loadFixture().then(f=>openWorkbench(f,()=>this.resumeGame())).catch(()=>this.resumeGame());return;
+      }
       if(this.choosing||(!this.bench&&this.arena.p.hp<=0)||ev.ctrlKey||ev.metaKey||ev.altKey||ev.repeat)return;
       this.audio.unlock();
       const code=this.bench?ev.code:translate(ev.code);
@@ -272,8 +286,7 @@ export class CombatScene extends Phaser.Scene{
     this.choosing=true;this.held.clear();this.edges.clear();
     const j=this.journey;
     this.persist();
-    const session=j&&sessions.get(j);
-    options({tab,manage:session?()=>void saves(()=>this.resumeGame(),session):undefined,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
+    options({tab,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
       done:()=>this.resumeGame(),leave:j?.home&&this.run&&this.field instanceof FieldView?()=>{
         j.fragments=this.run!.features.fragments;j.reset();this.depart(travelURL(location.href));
       }:undefined});
@@ -285,12 +298,12 @@ export class CombatScene extends Phaser.Scene{
     if(this.field instanceof Hall)this.field.openMap(()=>this.resumeGame(),id);
     else this.field.openMap(()=>this.resumeGame());
   }
-  private lastEntry='DragonBoss';
+  private lastEntry='';
   private bestiary(entry=this.lastEntry){
     if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     this.choosing=true;
     this.held.clear();this.edges.clear();
-    openBestiary(this.f,entry,selected=>{
+    openBestiary(this.f,entry,this.journey?.home?.defeated??freeBestiary(),selected=>{
       this.choosing=false;
       this.lastEntry=selected;
       this.last=performance.now();
@@ -333,7 +346,7 @@ export class CombatScene extends Phaser.Scene{
       this.depart(travelURL(location.href));
     }else{
       // Do not open or modify an existing campaign when dying in free play.
-      location.assign('?santuari=visita');
+      location.assign(privateLab?location.pathname+'?'+new URLSearchParams(location.search):'?santuari=visita');
     }
   }
   private showReport(report:unknown){
@@ -366,9 +379,15 @@ export class CombatScene extends Phaser.Scene{
     if(!this.bench){const p=new Set(this.edges);this.edges.clear();return{held:new Set(this.held),pressed:p}}
     const held=new Set(this.f.script[this.arena.ticks]??[]);const pressed=new Set([...held].filter(a=>!this.previous.has(a)));this.previous=held;return{held,pressed}
   }
+  private labParams?:URLSearchParams;
   update(){
     if(!this.arena||this.finished||this.choosing)return;
     const now=performance.now();this.frameDt=now-this.last;this.last=now;const start=performance.now();
+    if(privateLab){
+      const q=this.labParams??=new URLSearchParams(location.search);
+      if(q.get('labGod')==='1')this.arena.p.invuln=2;
+      if(q.get('labReady')==='1')this.arena.skills.cooldowns.fill(0);
+    }
     const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){const input=this.inputForTick();
       if(this.run){
         const previous=this.arena.director;
@@ -438,7 +457,6 @@ export class CombatScene extends Phaser.Scene{
         if(e===director?.e)this.previousBoss?.setVisible(false);
         continue;
       }
-      if(this.field&&!e.spec.tint&&this.sprites[i+1].isTinted)this.sprites[i+1].clearTint();
       const frame=director?.e===e?this.bossFrame:undefined;
       const pose=frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
       this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);
@@ -467,7 +485,22 @@ export class CombatScene extends Phaser.Scene{
       const warning=this.bench&&!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
       this.warnings[i].setVisible(warning);
       if(warning)this.warnings[i].setPosition(pos[0],pos[1]-e.h-31);
-      if(e.spec.tint&&this.sprites[i+1].tintTopLeft!==e.spec.tint)this.sprites[i+1].setTint(e.spec.tint);if(e.dead)continue;
+      const tint=e.spec.neutral&&!this.bench?(e.dead?e.spec.tint:e.passive?0xb5e3d4:0xf9aa76):e.spec.tint;
+      if(tint&&this.sprites[i+1].tintTopLeft!==tint)this.sprites[i+1].setTint(tint);
+      if(!tint&&this.field&&this.sprites[i+1].isTinted)this.sprites[i+1].clearTint();
+      if(e.dead)continue;
+      if(!this.bench&&e.spec.neutral){
+        // A mint outline reads as neutral. A rust-filled crest indicates
+        // hostility; the actual per-attack warning remains unchanged.
+        const x=Math.round(pos[0]),y=Math.round(bottom-e.h-24),color=e.passive?0x83dbc1:0xef9f66;
+        this.effects.fillStyle(0x18202a,.94).fillTriangle(x,y-6,x-6,y,x+6,y)
+          .fillTriangle(x,y+6,x-6,y,x+6,y)
+          .lineStyle(1,color).lineBetween(x,y-5,x+5,y).lineBetween(x+5,y,x,y+5)
+          .lineBetween(x,y+5,x-5,y).lineBetween(x-5,y,x,y-5);
+        if(!e.passive)this.effects.fillStyle(color).fillRect(x-1,y-2,3,5);
+        if(e.angerTell>0)this.effects.lineStyle(1,color,.38+.39*e.angerTell/.9)
+          .strokeEllipse(x,bottom-1,Math.min(140,e.w+100*(1-e.angerTell/.9)),10);
+      }
       const guardian=director?.e===e?director:ogre?.e===e?ogre:undefined;
       const winding=guardian?guardian.tele>0||guardian.special.warning>0||guardian.special.chain>0:
         tell?.phase==='prepare'&&tell.kind!=='heal'&&e.stun<=0;

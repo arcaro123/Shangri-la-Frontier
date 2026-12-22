@@ -9,7 +9,7 @@ export type EnemySize='petit'|'mitja'|'gran';
 export type Exceptional='archer'|'mage'|'knight';
 export type ProfileGroup={sizes:Record<EnemySize,ActorSpec>;elites:Record<EnemySize,ActorSpec>;children?:Partial<Record<EnemySize,ActorSpec>>};
 export interface ActorSpec extends Box {
-  size?:EnemySize;cells?:number;split?:boolean;state?:'idle'|'chase';ascension?:number;variant?:Exceptional;
+  size?:EnemySize;cells?:number;split?:boolean;neutral?:true;state?:'idle'|'chase';ascension?:number;variant?:Exceptional;
   id:string;name:string;sheet:string;category?:string;elite?:boolean;hp:number;maxHp:number;dmg:number;face:number;flying:boolean;boss:boolean;speed:number;artHeight:number;cool:number;armor:boolean;vulnerability:number;tint?:number;arena?:[number,number];idle?:number;contact?:number;initialTime?:number;patrolDir?:number;ground?:boolean;stepUp?:boolean;home?:[number,number]; }
 export interface CueSpec{clips:string[];group:string;gain:number;cooldown:number;gap:number;priority:number}
 export interface AudioSpec{events:Record<string,CueSpec>;durations:Record<string,number>;music:Record<string,string>;musicGain:number}

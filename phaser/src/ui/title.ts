@@ -1,5 +1,4 @@
 import {assetURL} from '../core/assets';
-import {saves} from '../saves/dialog';
 import {hasSave} from '../saves/slots';
 import {imageURL} from '../core/fixture';
 import {options} from './options';
@@ -29,7 +28,6 @@ export function titleScreen(){
   button(hasSave()?'Continua la campanya':'Campanya',()=>location.assign('?campanya=1'));
   button('Sala de combat',()=>location.assign('?sala=1'));
   button('Exploració lliure',()=>location.assign('?mon=0'));
-  button('Desaments',()=>void saves(()=>items[0].focus()));
   button('Opcions',settings);
   document.body.append(title);
   const items=Array.from(nav.querySelectorAll('button'));

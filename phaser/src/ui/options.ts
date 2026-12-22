@@ -5,8 +5,8 @@ import type {Arena} from '../world/arena';
 import {panel} from '../sanctuary/menu';
 import {controls,defaults,keyName,prefs,rebind,storePreferences} from './preferences';
 
-type Options={manage?:()=>void;arena?:Arena;run?:Expedition;done:()=>void;update:()=>void;leave?:()=>void;tab?:string};
-export function options({manage,arena,run,done,update,leave,tab='Pausa'}:Options){
+type Options={arena?:Arena;run?:Expedition;done:()=>void;update:()=>void;leave?:()=>void;tab?:string};
+export function options({arena,run,done,update,leave,tab='Pausa'}:Options){
   const {dialog,title,nav,add,main,button,status,cancel}=panel(),j=run?.journey;
   let after=done,capture='';
   cancel.textContent=arena?'Continua':'Torna';
@@ -22,10 +22,9 @@ export function options({manage,arena,run,done,update,leave,tab='Pausa'}:Options
       add(main,'h3',arena!.f.player.name+'   ·   '+Math.ceil(arena!.p.hp)+' / '+arena!.p.maxHp+' PV');
       if(h){
         add(main,'p',h.attempts+' expedicions   ·   '+h.wins+' victòries   ·   '+h.kills+' baixes   ·   '+h.defeats+' derrotes');
-        add(main,'p',run!.cells+' cel·les    ·    '+(run!.r.id<0?j!.fragments:run!.features.fragments)+' fragments    ·    '+h.found.length+'/8 passadissos descoberts');
+        add(main,'p',run!.cells+' brases    ·    '+(run!.r.id<0?j!.fragments:run!.features.fragments)+' fragments    ·    '+h.found.length+'/8 passadissos descoberts');
       }
       const row=add(main,'section');
-      if(manage)button(row,'Desaments',()=>{after=manage;dialog.close()});
       if(leave)button(row,'Torna al santuari',()=>{
         main.replaceChildren();add(main,'blockquote','Vols abandonar l’expedició? Conservaràs els fragments i els descobriments.');
         button(main,'Abandona i torna',()=>{after=leave;dialog.close()});

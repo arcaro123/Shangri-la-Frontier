@@ -4,7 +4,10 @@ import {parseSeed,travelURL} from '../world/region';
 import {restoreCost,build,reason,learn} from '../progression/guild';
 import styles from '../ui/refuge.css?inline';
 import {prologue} from '../narrative/intro';
+import {armory} from '../ui/armory';
+import {blueprint} from '../progression/armory';
 import {outfits,residentCrest} from './resident-art';
+import {residentJobs,residentSpeech} from './conversation';
 
 export function panel(){
   const dialog=document.createElement('dialog');
@@ -18,9 +21,19 @@ export function panel(){
   .vx-guild .resident img{width:103px;height:103px;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 3px 4px #0e1020)}
   .vx-guild .resident svg{position:absolute;width:24px;height:24px;top:8px;left:8px;padding:4px;box-sizing:content-box;background:#161c28;border-radius:4px;border:1px solid currentColor}
   .vx-guild .resident figcaption{color:inherit;font:600 10px system-ui;letter-spacing:.065em;text-transform:uppercase;padding:3px 5px 7px;text-align:center}
-  .vx-guild .face{float:left;width:142px;margin-right:19px}
+  .vx-guild .face{width:142px;margin:0;align-content:center;min-height:130px}
   .vx-guild .face img{width:126px;height:126px}
-  @media(max-width:600px){.vx-guild .face{width:105px;margin-right:12px}.vx-guild .face img{width:95px;height:95px}}
+  .vx-guild .parley{display:grid;grid-template-columns:154px minmax(0,1fr);gap:14px;align-items:start}
+  .vx-guild .parley aside{display:grid;gap:7px}.vx-guild .parley aside small{line-height:1.55}
+  .vx-guild .parley .reply,.vx-guild .parley .prompt{padding:10px 12px;border-radius:4px;background:#1a293a;margin:5px 0;color:#e3dee0;font-size:14px}
+  .vx-guild .parley .reply{border-left:2px solid #dcb075;font-family:Georgia,serif;font-size:17px}
+  .vx-guild .parley .prompt{border-left:2px solid #7d8caa;color:#b9c9de;overflow-wrap:anywhere}
+  .vx-guild .parley .thread{overflow:auto;max-height:191px;min-height:72px;margin:6px 0;scrollbar-color:#9c794c #11161e}
+  .vx-guild .parley form{display:flex;align-items:stretch;gap:6px}
+  .vx-guild .parley form input{margin:0;flex:1;min-width:0;max-width:none;box-sizing:border-box}
+  .vx-guild .parley form button{white-space:nowrap}
+  @media(max-width:600px){.vx-guild .parley{grid-template-columns:105px minmax(0,1fr);gap:9px}.vx-guild .face{width:100px;min-height:118px}.vx-guild .face img{width:95px;height:95px}}
+  @media(max-width:450px){.vx-guild .parley{grid-template-columns:1fr}.vx-guild .parley aside{display:flex;align-items:center;gap:8px}.vx-guild .face{align-content:center;min-height:60px;width:82px}.vx-guild .face img{width:57px;height:57px}.vx-guild .face figcaption{display:none}}
   .vx-guild blockquote{margin:8px 0 15px;line-height:1.55;font:20px/1.45 Georgia;color:#e8dfcb}
   .vx-guild .start{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .vx-guild button:disabled{opacity:.68}
@@ -44,10 +57,11 @@ export function panel(){
   return {dialog,main,nav,cancel,status,add,button,title};
 }
 
-export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>void,close:()=>void,options:()=>void){
+export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>void,close:()=>void,options:()=>void,nearResident?:string){
   const j=run.journey!,h=j.home!,d=h.book,f=run.f;
   const {dialog,main,nav,cancel,status,add,button,title}=panel();
   let selected='paths',after=close;
+  const messages:{kind:'prompt'|'reply';text:string}[]=[];
   function resident(parent:HTMLElement,key:string,face=false){
     const figure=add(parent,'figure');
     figure.className='resident'+(face?' face':'');
@@ -62,15 +76,19 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
     if(outfit)add(figure,'figcaption',outfit.kind);
     return figure;
   }
-  const tabs:Record<string,string>={play:'Expedició',people:'Habitants',archive:'Missions',hall:'Restauració',forge:'Forja',tutorial:'Guia'};
+  const tabs:Record<string,string>={play:'Expedició',archive:'Missions',hall:'Restauració',forge:'Forja',tutorial:'Guia'};
   function open(id:string,notice=''){
-    const npc=d.people[id],tab=npc?'people':id;
+    const npc=id===nearResident?d.people[id]:undefined,tab=id;
+    if(!npc&&!Object.hasOwn(tabs,id)){open('play');return}
     const scroll=main.scrollTop;
-    title(npc?.name??tabs[tab],j.fragments+' fragments','Santuari '+h.restoration+'/3  ·  Victòries '+h.wins);
+    title(npc?.name??tabs[tab],npc?'Santuari':j.fragments+' fragments',npc?(outfits[id]?.kind??'Habitant'):'Santuari '+h.restoration+'/3  ·  Victòries '+h.wins);
     main.replaceChildren();nav.replaceChildren();status.textContent=notice||'Esc   ·   Torna al santuari';
     cancel.textContent='Torna';
-    for(const [key,name] of Object.entries(tabs))button(nav,name,()=>open(key),key===tab);
-    button(nav,'Opcions',()=>{after=options;dialog.close()});
+    nav.style.display=npc?'none':'';
+    if(!npc){
+      for(const [key,name] of Object.entries(tabs))button(nav,name,()=>open(key),key===tab);
+      button(nav,'Opcions',()=>{after=options;dialog.close()});
+    }
     const section=()=>add(main,'section'),card=(s:HTMLElement,name:string,text:string)=>{
       const a=add(s,'article');add(a,'h3',name);add(a,'p',text);return a;
     };
@@ -95,6 +113,7 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         after=()=>travel(url.href);dialog.close();
       },true);
       add(main,'p',h.fracture?'Les fractures són acumulatives.':d.trials[h.trial][3]);
+      add(main,'h3','Totes les classes estan disponibles des del principi');
       const classes=section();classes.style.gridTemplateColumns='repeat(auto-fit,minmax(170px,1fr))';
       for(const [key,c] of Object.entries(f.classes!)){
         const b=button(classes,(key==='espadatxi'?'Espadatxí':key==='assassi'?'Assassí':c.name)+'  ·  '+c.hp+' PV',()=>{h.role=key;open(id)},h.role===key);
@@ -106,24 +125,43 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         const a=card(paths,name,info);
         button(a,h.paths[h.role]===effect?'Seleccionat':'Tria aquest camí',()=>{h.paths[h.role]=effect;open(id)},h.paths[h.role]===effect);
       }
-    }else if(id==='people'){
-      const people=section();
-      for(const [key,p] of Object.entries(d.people)){
-        const ready=h.residents(key);
-        const a=card(people,p.name,ready?'Confiança '+(j.trust[key]??0):'Restauració necessària · '+(key==='luma'?1:2));
-        a.prepend(resident(a,key));
-        button(a,'Parla',()=>open(key)).disabled=!ready;
-      }
     }else if(npc){
-      const greet=h.greet(j,id),trust=j.trust[id];
-      resident(main,id,true);
-      add(main,'small','Confiança '+trust+'   ·   Records '+(h.stories[id]??0)+'/'+npc.story.length);
-      add(main,'blockquote',notice||greet);
+      const greet=h.greet(j,id),trust=j.trust[id]??0;
+      const reading=(text:string)=>text.replace(/cel·les/gi,'brases').replace(/cel·la/gi,'brasa');
+      const parley=add(main,'div');parley.className='parley';
+      const identity=add(parley,'aside'),chat=add(parley,'div');
+      resident(identity,id,true);
+      add(identity,'small',residentJobs[id as keyof typeof residentJobs]??'');
+      const meter=add(identity,'small');
+      meter.setAttribute('role','status');
+      const relation=(delta=0)=>{meter.textContent='Confiança '+(j.trust[id]??0)+(delta?' ('+(delta>0?'+':'')+delta+')':'')+' · Records '+(h.stories[id]??0)+'/'+npc.story.length};
+      relation();
+      const thread=add(chat,'div');thread.className='thread';thread.setAttribute('role','log');thread.setAttribute('aria-live','polite');
+      const record=(kind:'prompt'|'reply',text:string)=>{messages.push({kind,text});if(messages.length>12)messages.shift()};
+      const line=(kind:'prompt'|'reply',text:string)=>{const a=add(thread,'p',kind==='prompt'?'Tu: '+text:reading(text));a.className=kind};
+      line('reply',greet);
+      if(notice)record('reply',notice);
+      for(const last of messages)line(last.kind,last.text);
+      thread.scrollTop=thread.scrollHeight;
+      const form=add(chat,'form'),entry=add(form,'input');entry.maxLength=200;entry.required=true;
+      entry.placeholder='Escriu-li una pregunta…';entry.ariaLabel='Missatge per a '+npc.name;entry.autocomplete='off';
+      const send=add(form,'button','Parla');send.type='submit';
+      form.onsubmit=e=>{
+        e.preventDefault();
+        const text=entry.value.trim();if(!text)return;
+        entry.value='';
+        const result=residentSpeech(j,id,text);
+        record('prompt',text);record('reply',result.text);
+        line('prompt',text);line('reply',result.text);relation(result.delta);
+        while(thread.children.length>13)thread.children[1].remove();
+        thread.scrollTop=thread.scrollHeight;entry.focus();
+      };
+      add(chat,'p','Pots preguntar pel seu ofici, què recorda o com preparar-te per al viatge.');
       const row=add(main,'div');row.className='start';
       button(row,'Escolta la seva història',()=>open(id,h.listen(j,id)||'Torna després d’una altra expedició per aprofundir en la vostra amistat.'));
-      if(trust<0)button(row,'Demana perdó',()=>{j.trust[id]=Math.min(0,trust+2);open(id)});
+      if(trust<0)button(row,'Demana perdó',()=>{const result=residentSpeech(j,id,'Em sap greu.');open(id,result.text)});
       if(['sira','ves'].includes(id)&&!h.gifts.includes(id))button(row,'Dona un fragment',()=>{
-        j.fragments--;j.cells+=25;h.gifts.push(id);j.trust[id]=Math.min(10,trust+4);open(id,'Gràcies! Pren aquestes 25 cel·les.');
+        j.fragments--;j.cells+=25;h.gifts.push(id);j.trust[id]=Math.min(10,trust+4);open(id,'Gràcies! Pren aquestes 25 brases.');
       }).disabled=j.fragments<1;
       if(id==='bram')button(row,'Restaura el santuari',()=>open('hall'));
       if(id==='tarek')button(row,'Visita la forja',()=>open('forge'));
@@ -164,13 +202,19 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         button(a,done?'Construït':h.restoration<stage?'Cal nivell '+stage:'Construeix · 2 fragments',()=>{build(j,key);open(id,'Projecte completat')}).disabled=done||j.fragments<2||!j.aid.has(aid)||h.restoration<stage;
       }
     }else if(id==='forge'){
+      add(main,'p','La reserva es carrega al Refugi de cada bioma: obre Plànols per traspassar-hi brases de l’expedició.');
+      armory(main,f,h,h.emberReserve,key=>{
+        const result=blueprint(h,f,key,h.emberReserve);
+        h.emberReserve-=result.spent;
+        open(id,result.error||'Plànol après. Ara aquesta arma pot sortir als cofres nous.');
+      });
       const label=add(main,'label','Gravats'),book=add(label,'select');
       for(const key of Object.keys(d.books)){
         const opt=add(book,'option',key==='paths'?'Camins':f.weapons[key].name);
         opt.value=key;opt.disabled=key!=='paths'&&!h.unlocked.includes(key);
       }
       book.value=selected;book.onchange=()=>{selected=book.value;open(id)};
-      add(main,'small',selected==='paths'?'Millores permanents':(h.mastery[selected]??0)+' XP   ·   '+h.unlocked.length+'/19 armes');
+      add(main,'small',selected==='paths'?'Millores permanents':(h.mastery[selected]??0)+' XP   ·   '+h.unlocked.length+'/'+Object.keys(f.weapons).length+' armes');
       const entries=section();
       d.books[selected].forEach((node,i)=>{
         const a=card(entries,node.name,d.descriptions[node.effect]??'');
@@ -190,7 +234,7 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
       for(const line of ['A / D  ·  Mou-te     |     Espai  ·  Salta     |     C o Maj  ·  Esquiva     |     S  ·  Baixa',
         'J / K o clic esquerre / dret  ·  Armes     |     E / R  ·  Habilitats     |     Mantén F  ·  Cura',
         'G  ·  Parla, obre o activa     |     X / Z  ·  Puja o baixa amb l’ascensor',
-        'M  ·  Mapa o serveis     |     B  ·  Equipament     |     N  ·  Bestiari     |     Esc  ·  Pausa',
+        'Q  ·  Mapa o serveis     |     B  ·  Equipament     |     N  ·  Bestiari     |     Esc  ·  Pausa',
         'Busca fragments blaus prop de les fogueres i passadissos secrets a les parets. Resol els segells per completar l’arxiu.'])add(main,'p',line);
       button(main,'Reviu el pròleg',()=>{after=()=>prologue(h,close);dialog.close()});
     }
@@ -198,4 +242,5 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
   }
   dialog.onclose=()=>{dialog.remove();after()};
   document.body.append(dialog);open(initial);dialog.showModal();
+  if(nearResident)cancel.focus();
 }

@@ -1,8 +1,9 @@
 import type {Expedition} from '../world/expedition';
 import type {FieldObject} from '../world/features';
 import type {Encounter,Journey} from './journey';
+import {emberWords} from '../progression/currency';
 
-const need='No tens prou cel·les.';
+const need='No tens prou brases.';
 const full='Ja tens tota la vida.';
 const stocked='Ja tens tots els flascons.';
 const pending='Ja tens una recompensa pendent d’aquest tipus.';
@@ -13,11 +14,11 @@ const restored='Aquesta restauració ja està registrada.';
 
 export function describe(j:Journey,k:string,biome:number):Encounter{
   const scene=j.data.scenes[k];
-  const e={...scene,choices:scene.choices.map(c=>({...c,detail:c.detail.replaceAll('persistent','de la ruta').replace('; ','. ')}))};
+  const e={...scene,description:emberWords(scene.description),choices:scene.choices.map(c=>({...c,label:emberWords(c.label),detail:emberWords(c.detail).replaceAll('persistent','de la ruta').replace('; ','. ')}))};
   if(k==='merchant'||k==='market'){
     const [a,b]=k==='merchant'?[18,30]:[12,22];
-    e.choices[0].label='Medicina · '+price(j,a)+' cel·les';
-    e.choices[1].label='Flascó · '+price(j,b)+' cel·les';
+    e.choices[0].label='Medicina · '+price(j,a)+' brases';
+    e.choices[1].label='Flascó · '+price(j,b)+' brases';
   }
   if(k==='spring'&&j.spring){
     e.description='El brollador és net gràcies a una restauració anterior.';
@@ -124,6 +125,6 @@ export function resolveEvent(g:Expedition,o:FieldObject,index:0|1,guarded:boolea
   }
   j.choices.push({kind:k,biome:g.r.id,choice:index});
   const delta=g.cells-before;
-  g.say(message+(delta&&option.effect!=='cells'?' · '+(delta>0?'+':'')+delta+' cel·les':''),4);
+  g.say(message+(delta&&option.effect!=='cells'?' · '+(delta>0?'+':'')+delta+' brases':''),4);
   return '';
 }

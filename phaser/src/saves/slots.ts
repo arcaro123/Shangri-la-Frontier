@@ -49,7 +49,10 @@ export class Slots{
       if(manual)db.setItem(slot.protected,prior);
       else{
         // A full browser store must not block an active save that still fits.
-        try{db.setItem(slot.backup,prior)}catch(e){if(!isQuota(e))throw e}
+        // Do not replace a usable backup with a corrupt active slot during recovery.
+        let valid=true;
+        try{check(readJSON(prior),this.catalog)}catch{valid=false}
+        if(valid)try{db.setItem(slot.backup,prior)}catch(e){if(!isQuota(e))throw e}
       }
     }
     db.setItem(slot.active,raw);

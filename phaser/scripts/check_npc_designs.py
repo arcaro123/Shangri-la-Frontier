@@ -1,4 +1,4 @@
-"""Desktop smoke: residents render and their role cards preserve dialogue."""
+"""Desktop smoke: proximity-only sanctuary dialogue, trust and defense."""
 import os
 import sys
 from pathlib import Path
@@ -34,20 +34,56 @@ def verify(url):
             if wanted:
                 page.screenshot(path=Path(wanted)/f'VORTEX-NPC-{role}.png')
         page.keyboard.press('q')
-        page.get_by_role('button',name='Habitants',exact=True).click()
-        cards=page.locator('.vx-guild figure.resident')
-        assert cards.count()==9
-        assert len(set(cards.locator('figcaption').all_text_contents()))==9
-        assert len(set(cards.locator('svg path').evaluate_all("n=>n.map(x=>x.getAttribute('d'))")))==9
-        page.wait_for_function('[...document.querySelectorAll(".vx-guild .resident img")].every(i=>i.complete&&i.naturalWidth>0)')
-        if wanted:
-            page.screenshot(path=Path(wanted)/'VORTEX-NPC-Habitants.png')
-        cards.first.locator('xpath=..').get_by_role('button',name='Parla').click()
+        page.locator('.vx-guild').wait_for()
+        assert page.get_by_role('button',name='Habitants',exact=True).count()==0
+        assert page.get_by_role('button',name='Parla',exact=True).count()==0
+        page.keyboard.press('Escape')
+        page.locator('.vx-guild').wait_for(state='detached')
+        page.evaluate("""() => {
+          const h=window.testHall;
+          h.run.setPosition([h.h.book.people.iora.position[0]+120,h.h.book.people.iora.position[1]]);
+          h.openMap(()=>{},'iora');
+        }""")
+        assert page.get_by_role('textbox',name='Missatge',exact=False).count()==0
+        page.evaluate("""() => {
+          const h=window.testHall,d=h.temp.iora;
+          h.run.setPosition([d.x+43,d.y-4]);
+        }""")
+        page.wait_for_function("window.testHall.near()==='iora'")
+        page.keyboard.press('g')
         assert page.locator('.vx-guild figure.face figcaption').text_content()=='Estoig de cartes'
+        ui=page.get_by_role('textbox',name='Missatge',exact=False)
+        ui.fill('Com obro el mapa? Gràcies!')
+        ui.press('Enter')
+        page.get_by_role('log').get_by_text('Obre el mapa amb Q',exact=False).wait_for()
+        assert 'Confiança 2' in page.locator('.parley aside [role=status]').text_content()
+        ui.fill('Gràcies!')
+        ui.press('Enter')
+        assert 'Confiança 2' in page.locator('.parley aside [role=status]').text_content()
         page.get_by_role('button',name='Escolta la seva història').click()
-        assert page.locator('.vx-guild blockquote').text_content()
+        assert len(page.get_by_role('log').locator('.reply').all_text_contents())>=2
+        if wanted:
+            page.screenshot(path=Path(wanted)/'VORTEX-NPC-Conversa.png')
+        page.keyboard.press('Escape')
+        page.locator('.vx-guild').wait_for(state='detached')
+        page.evaluate("""() => {
+          const h=window.testHall,d=h.temp.iora;
+          h.run.setPosition([d.x+39,d.y-4]);h.run.arena.p.face=-1;
+        }""")
+        page.keyboard.press('j')
+        page.wait_for_function('window.testHall.temp.iora.temper.warning>0')
+        assert not page.evaluate('window.testHall.temp.iora.temper.defending')
+        page.wait_for_timeout(850)
+        page.keyboard.press('j')
+        page.wait_for_function('window.testHall.temp.iora.temper.defending')
+        page.wait_for_function('window.testHall.run.arena.p.hp < window.testHall.run.arena.p.maxHp')
+        page.evaluate("""() => {
+          const h=window.testHall,d=h.temp.iora;
+          h.run.setPosition([d.x+240,d.y-4]);
+        }""")
+        page.wait_for_function('!window.testHall.temp.iora.temper.defending')
         assert not failures, failures
-        print('Playwright: three new silhouettes in the sanctuary, nine role cards, and resident dialogue.')
+        print('Playwright: nine residents, proximity-only conversation, written reply and trust, actual melee warning, defense, retreat.')
         browser.close()
 
 

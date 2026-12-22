@@ -16,10 +16,10 @@ const history=z.object({
   intro:z.boolean(),restoration:count.max(3),seed:z.number().int().min(0).max(4294967295),role:id,
   trial:count.max(2),fracture:count.max(5),unlockedFracture:count.max(5),
   wins:count,attempts:count,kills:count,defeats:count,found:levels,trials:levels,fractureAwards:levels,
-  shards:ids,claims:ids,projects:ids,endings:ids,unlocked:ids,
+  shards:ids,claims:ids,projects:ids,endings:ids,unlocked:ids,emberReserve:count.optional(),
   mastery:dict(count.max(36)),engravings:dict(ids),branches:dict(z.array(z.enum(['power','tempo'])).max(3)),
   paths:dict(id),decisions:dict(count.max(1)),changed:dict(count),stories:dict(count.max(4)),
-  spoken:ids,heard:ids,gifts:ids,defeated:dict(count)
+  spoken:ids,heard:ids,gifts:ids,defeated:dict(count),social:dict(count).optional()
 });
 const point=z.tuple([num,num]);
 const checkpoint=z.object({
@@ -30,6 +30,7 @@ const checkpoint=z.object({
   events:z.array(z.object({kind:id,x:num,y:num,prop:id})).max(32).optional(),
   fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
   sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000),
+  neutralRage:dict(num).optional(),
   weaponsOnGround:z.array(z.object({x:num,y:num,gear})).max(512).optional()
 });
 const schema=z.object({
@@ -100,6 +101,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
       steps:active.steps,solved:active.solved,secretReward:active.secretReward?true:undefined,secretOffering:active.secretOffering?true:undefined,seal:active.features.seal,protected:active.features.protected,
       companion:active.features.companion,events:active.r.events,fog:map?.save()??[],
       sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops,
+      neutralRage:Object.fromEntries(active.arena.enemies.filter(e=>e.enraged&&!e.dead).map(e=>[e.spec.id,e.hp])),
       weaponsOnGround:active.weaponLoot.drops
     }:undefined};
   for(const name of collections)Object.assign(saved,{[name]:[...j[name]]});
@@ -129,7 +131,11 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   for(const i of new Set(s.cleared))g.addAmbushChest(i);
   for(const i of s.cleared)if(r.objects[i]&&['chest','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
   for(const k of s.dead)g.rewards.defeated.add(k);
-  for(const e of a.enemies)if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
+  for(const e of a.enemies){
+    if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
+    else if(e.passive&&s.neutralRage&&Object.hasOwn(s.neutralRage,e.spec.id)&&e.enrage(p.cx,false))
+      e.hp=Math.min(e.maxHp,Math.max(1,s.neutralRage[e.spec.id]));
+  }
   for(const o of v.objects)if(s.used.includes(o.key))o.done=true;
   v.seal=s.seal;v.protected=s.protected;v.companion=s.companion;
   g.solved=s.solved;g.steps=s.steps;g.secretReward=s.secretReward??false;if(s.secretOffering)g.offerSecret();

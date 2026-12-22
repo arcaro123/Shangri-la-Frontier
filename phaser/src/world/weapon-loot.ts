@@ -52,8 +52,6 @@ export class WeaponLoot{
     run.f.modifiers={...run.f.modifiers,gear:slots};
     drop.gear=dropped; // Same location; there is never a duplicated or lost item.
     this.cancel();
-    const h=run.journey?.home;
-    if(h&&!h.unlocked.includes(picked.id))h.unlocked.push(picked.id);
     run.arena.cues.push('pickup');
     return true;
   }

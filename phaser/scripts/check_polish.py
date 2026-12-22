@@ -58,9 +58,8 @@ def verify(url):
         page.keyboard.press('q')
         page.locator('.vx-chart').wait_for(state='detached')
         page.keyboard.press('Escape')
-        click('Desaments')
-        assert page.get_by_role('button', name='Exporta la partida').count() == 0
-        click('Torna')
+        assert page.get_by_role('button', name='Desaments').count() == 0
+        click('Continua')
         force_death()
         page.get_by_role('heading', name='Has caigut').wait_for()
         page.keyboard.press('Escape')

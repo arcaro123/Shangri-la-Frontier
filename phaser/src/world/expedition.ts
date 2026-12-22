@@ -1,4 +1,5 @@
 import {Rewards} from '../progression/rewards';
+import {chestWeapon,lootPool} from '../progression/armory';
 import {applyLegacy} from '../progression/guild';
 import type {Journey} from '../campaign/journey';
 import {clamp,type Action,type ActorSpec,type Fixture,type Input} from '../core/types';
@@ -26,7 +27,7 @@ function profile(f:Fixture,s:Spawn,key:string):ActorSpec{
     spec.name=f.variants?.rare[s.variant]??spec.name;
   }
   const x=s.x-spec.w/2,y=s.y-spec.h;
-  return {...spec,id:key,x,y,home:[s.x,y+spec.h/2]};
+  return {...spec,id:key,x,y,home:[s.x,y+spec.h/2],...(s.neutral?{neutral:true as const}:{})};
 }
 
 /** Build combat data independently of the fixed benchmark and its RNG. */
@@ -100,7 +101,7 @@ export class Expedition{
     if(!enhancedSecret(this.r)||!this.solved||this.secretReward||this.secretOffering)return false;
     const anchor=this.r.objects.find(o=>o.id==='vault')??this.r.objects.find(o=>o.id==='stone1');
     if(!anchor)return false;
-    this.secretPads=secretPads(this.r,this.f,anchor);
+    this.secretPads=secretPads(this.r,this.f,anchor,lootPool(this.f,this.journey?.home));
     this.secretOffering=this.secretPads.length>0;
     this.secretFeedback('solved');
     return this.secretOffering;
@@ -158,7 +159,7 @@ export class Expedition{
   get routes(){return this.r.next.filter(n=>!this.visited.includes(n))}
   get fighting(){
     const a=this.arena;
-    return !!this.active||a.enemies.some(e=>!e.dead&&Math.abs(e.cx-a.p.cx)<320&&Math.abs(e.cy-a.p.cy)<180);
+    return !!this.active||a.enemies.some(e=>!e.dead&&!e.passive&&Math.abs(e.cx-a.p.cx)<320&&Math.abs(e.cy-a.p.cy)<180);
   }
   say(message:string,time=3){this.notice=message;this.noticeTime=time}
   setPosition([x,y]:Point){
@@ -285,7 +286,7 @@ export class Expedition{
     }
     if(o.kind==='bench')return 'G   Descansa a la foguera';
     if(o.kind==='portal')return this.unlocked?'G   Travessa el portal':'Portal tancat · Derrota els guardians';
-    if(o.kind==='chest')return this.guarded(o)?'Cofre tancat · Derrota el guardià de la cambra':'G   Obre el cofre · '+o.name;
+    if(o.kind==='chest')return this.guarded(o)?'Cofre tancat · Derrota el guardià de la cambra':'G   Obre el cofre'+(o.reward?.kind==='weapon'?'':' · '+o.name);
     return 'G   '+(o.name??'Cor de vida');
   }
   private lore(i:number,o:Landmark){
@@ -350,7 +351,7 @@ export class Expedition{
     }else if(o.kind==='heart'){
       this.hearts++;p.maxHp+=20;p.hp=Math.min(p.maxHp,p.hp+40);this.cleared.add(i);this.say('Vida màxima +20');
     }else if(o.kind==='portal'){
-      if(this.unlocked)this.departure=true;
+      if(this.unlocked){this.rewards.settle();this.departure=true}
       else this.say('Encara hi ha un guardià en peu');
     }else if(o.kind==='chest'){
       const item=o.reward;
@@ -358,14 +359,18 @@ export class Expedition{
         this.say('Derrota el guardià de la cambra per obrir el cofre.');
         return false;
       }
-      if(item?.kind==='cells')this.cells+=item.n??0;
-      if(item?.id&&item.kind==='weapon'&&Object.hasOwn(this.f.weapons,item.id))this.weaponLoot.spawn(o,item.id);
+      if(item?.kind==='cells')this.rewards.earn(o.x,o.y-19,item.n??0,true);
+      let found=o.name;
+      if(item?.id&&item.kind==='weapon'){
+        const id=chestWeapon(this.f,this.journey?.home,item.id,this.r.seed,this.r.id,o.x,o.y);
+        if(id&&Object.hasOwn(this.f.weapons,id)){this.weaponLoot.spawn(o,id);found=this.f.weapons[id].name}
+      }
       if(item?.id&&item.kind==='skill'&&this.f.skills?.[item.id]){
         const slots=[...(this.f.classInfo.skills??['granada','trampa'])] as [string,string];
         if(!slots.includes(item.id))slots[0]=item.id;
         this.f.classInfo={...this.f.classInfo,skills:slots};
       }
-      this.cleared.add(i);this.say('Cofre · '+o.name);
+      this.cleared.add(i);this.say('Cofre · '+found);
       if(item?.curse&&item.guard){
         const [x,y]=item.guard,level=this.f.difficultyRules!.tiers[this.r.id];
         this.spawn({id:'Slime',x,y,level,size:'petit',elite:false},'chest-');
@@ -393,7 +398,7 @@ export class Expedition{
       this.secretFeedback('found');
       if(!enhancedSecret(this.r))this.say('Passadís secret descobert');
     }
-    this.rewards.update();
+    this.rewards.update(dt);
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
     this.stepSecret(dt,input);

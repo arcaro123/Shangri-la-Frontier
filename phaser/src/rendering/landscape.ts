@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
 import {prefs} from '../ui/preferences';
 import {fieldLight} from './field-lighting';
+import {TerrainBackdrop} from './terrain-backdrop';
 
 type Image=Phaser.GameObjects.Image;
 type Part={x:number;y:number;frame:string;depth:number;theme:string;lamp?:number;glow?:number};
@@ -53,7 +54,7 @@ function biome(r:Region,x:number){
 
 // Native world_art._alcoves. The whole base must stand on rock, and the
 // complete sprite footprint must fit in the air above it.
-function alcoves(r:Region){
+function alcoves(scene:Phaser.Scene,r:Region){
   const result:Part[]=[];
   for(let column=0;column*13<r.w;column++){
     const origin=column*13+2+(column*17+r.name.length)%5;
@@ -63,13 +64,18 @@ function alcoves(r:Region){
       for(const shift of [0,-1,1,-2,2]){
         const x=origin+shift;
         if(x<2||x>=r.w-2||r.grid[y][x]!=='#'||biome(r,x)==='exterior')continue;
-        const variant=(column*7+y)%3;
-        const left=x*TILE+16-51,tx=Math.floor(left/TILE),end=Math.floor((left+101)/TILE);
-        if(y<6||!/^#+$/.test(r.grid[y].slice(tx,end+1)))continue;
+        const frame='relic-'+(column*7+y)%3,tex=scene.textures.getFrame('land-'+r.theme,frame);
+        if(!tex)continue;
+        const center=x*TILE+16,left=Math.round(center-tex.width/2);
+        const tx=Math.floor(left/TILE),end=Math.floor((left+tex.width-1)/TILE);
+        const top=y*TILE-tex.height+2,roof=Math.floor(top/TILE);
+        if(roof<0||!/^#+$/.test(r.grid[y].slice(tx,end+1)))continue;
+        if(r.gallery&&Math.abs(r.gallery.floor-y)<=1&&x>=r.gallery.lo-2&&x<=r.gallery.hi+2)continue;
+        if([...(r.features??[]),...(r.events??[])].some(f=>Math.abs(f.x-center)<96&&Math.abs(f.y-y*TILE)<48))continue;
         let free=true;
-        for(let i=y-5;i<y;i++)if(!/^\.+$/.test(r.grid[i].slice(tx,end+1))){free=false;break}
+        for(let i=roof;i<y;i++)if(!/^\.+$/.test(r.grid[i].slice(tx,end+1))){free=false;break}
         if(!free)continue;
-        result.push({x:left,y:y*TILE-134,frame:'relic-'+variant,depth:-9,theme:r.theme});
+        result.push({x:left,y:top,frame,depth:-9,theme:r.theme});
         last=y;break;
       }
     }
@@ -78,7 +84,7 @@ function alcoves(r:Region){
 }
 
 function scenery(scene:Phaser.Scene,r:Region){
-  const parts=alcoves(r);
+  const parts=alcoves(scene,r);
   if(r.gallery){
     const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
     const center=Math.floor((lo+hi)/2)*TILE+16;
@@ -117,6 +123,7 @@ function scenery(scene:Phaser.Scene,r:Region){
  * camera crosses a tile, leaving the collision grid and camera untouched. */
 export class Landscape{
   private readonly parts:Part[];
+  private readonly terrainBackdrop:TerrainBackdrop;
   private readonly slots:Image[]=[];
   private readonly fires:{part:Part;image:Image;glow?:Image}[]=[];
   private readonly skies:{name:string;speed:number;a:Image;b:Image;w:number;h:number}[]=[];
@@ -128,6 +135,7 @@ export class Landscape{
 
   constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
     this.parts=scenery(scene,r);
+    this.terrainBackdrop=new TerrainBackdrop(scene,r);
     for(const name of r.exterior?[r.theme,'exterior']:[r.theme]){
       // A software renderer is fill-rate limited. Composite the original
       // layers once, keeping the complete art and one parallax speed.
@@ -169,6 +177,7 @@ export class Landscape{
   private refresh(tx:number,ty:number){
     this.tileX=tx;this.tileY=ty;this.used=this.lit=0;this.fires.length=0;
     const {r}=this;
+    this.terrainBackdrop.draw(tx,ty);
     for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
       this.paint(biome(r,x),landscapeFrame(r.grid,x,y),x*TILE,y*TILE,-7);
     }
