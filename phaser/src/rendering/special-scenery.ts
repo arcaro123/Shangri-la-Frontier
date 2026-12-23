@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type {FieldObject} from '../world/features';
+import {brass,emberLight,ink,stoneMix} from './world-material';
 
 const W=146,H=94,X=73;
 const palettes:Record<string,[number,number,number,number,number]>={
@@ -42,7 +43,7 @@ function part(o:FieldObject):Part|undefined{
 
 function art(g:Graphics,kind:Part,theme:string,used:boolean){
   const [stone,mortar,edge,wood,accent]=palettes[theme]??palettes.coves;
-  const shade=0x141d25,base=0x1e292f,black=0x111921,lamp=used?accent:0xe8c384;
+  const black=ink,shade=stoneMix(black,stone,.27),base=stoneMix(black,stone,.59),lamp=used?accent:emberLight;
   // Integer geometry and a repeatable, tile-scale chip pattern. No antialiased
   // gradients or isolated UI-style frames. The cavern remains visible at the edges.
   const rect=(c:number,x:number,y:number,w:number,h:number,a=1)=>g.fillStyle(c,a).fillRect(x,y,w,h);
@@ -65,7 +66,7 @@ function art(g:Graphics,kind:Part,theme:string,used:boolean){
   };
   const lantern=(x:number,y:number)=>{
     rect(black,x-3,y-3,7,9);rect(wood,x-2,y-2,5,7);
-    rect(lamp,x-1,y,3,3,.9);rect(lamp,x,y-1,1,6,.83);rect(lamp,x-5,y-3,11,11,.10);
+    rect(brass,x-2,y-2,5,1,.65);rect(lamp,x-1,y,3,3,.9);rect(lamp,x,y-1,1,6,.83);rect(lamp,x-5,y-3,11,11,.10);
   };
   const brickwork=(x:number,w:number,top:number,bottom:number)=>{
     for(let y=top;y<bottom;y+=8)for(let xx=x-(y%16===top%16?0:9);xx<x+w;xx+=18){
@@ -87,6 +88,11 @@ function art(g:Graphics,kind:Part,theme:string,used:boolean){
       }
       if(i>2&&i%2===0){const xx=left+14+(i*19)%Math.max(24,W-left*2-38);rect(edge,xx,y+4,10+i%6,1,.29);}
       if(W-2*left>12)grain(left+5,y+1,W-2*left-10,6,mortar,Math.max(3,Math.floor((W-2*left)/6)),i+18);
+    }
+    // Bond the arch into the surrounding rock with irregular joints.
+    for(let i=0;i<6;i++)for(const d of [1,-1]){
+      const inset=corners[i+3],y=26+i*7,l=3+(i*3)%8,xx=d===1?inset-1-l:W-inset+1;
+      rect(stone,xx,y,l,5,.67);rect(mortar,xx+1,y,l-2,1,.42);grain(xx,y+1,l,3,edge,2,i+13*d);
     }
     block(56,5,14,8,mortar);block(69,3,9,11,mortar);block(77,5,13,8,mortar);
     for(const x of [10,126]){block(x-2,77,14,8,mortar);block(x-3,85,16,6);}
@@ -128,6 +134,12 @@ function art(g:Graphics,kind:Part,theme:string,used:boolean){
   switch(kind){
     case 'archive':
       surround();
+      for(const xx of [18,88]){
+        brickwork(xx,40,22,82);
+        rect(black,xx+3,24,33,51,.72);
+        block(xx,21,39,5,mortar);
+        block(xx,74,40,8,mortar);
+      }
       shelf(21,33,6);shelf(91,34,11);
       lantern(61,56);lantern(86,57);
       lectern(X,63,used?accent:0xd9bf84);

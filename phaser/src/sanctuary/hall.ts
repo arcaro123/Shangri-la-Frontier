@@ -3,6 +3,7 @@ import {imageURL} from '../core/fixture';
 import type {Legacy} from '../narrative/history';
 import {clamp,overlap,type Box} from '../core/types';
 import {contact} from '../combat/attack';
+import {brass,ink,stoneMix} from '../rendering/world-material';
 import {drawAttackSignal} from '../rendering/attack-signals';
 import type {Expedition} from '../world/expedition';
 import {keyName} from '../ui/preferences';
@@ -31,12 +32,14 @@ export class Hall{
   private actors:Record<string,Phaser.GameObjects.Sprite>={};
   private marks:Phaser.GameObjects.Text[]=[];
   private kit:Phaser.GameObjects.Graphics;
+  private masonry:Phaser.GameObjects.Graphics;
   private warning:Phaser.GameObjects.Graphics;
   private readonly temp:Record<string,{temper:ResidentTemper;x:number;y:number;move:Move;face:number}>={};
   private lastTick=-1;
   private reminder?:{id:string;until:number;text:string};
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,readonly travel:(url:string)=>void,readonly options:()=>void){
     const h=this.h=run.journey!.home!;
+    this.masonry=scene.add.graphics().setDepth(.05);
     this.kit=scene.add.graphics().setDepth(.96);
     this.warning=scene.add.graphics().setDepth(2.4);
     const label=(x:number,y:number,text:string,size=14)=>scene.add.text(x,y,text,{fontFamily:'sans-serif',fontSize:size+'px',color:'#ffe5ae',
@@ -125,10 +128,25 @@ export class Hall{
       }
       if(scene.load.list.size)scene.load.start();
     }
-    h.book.bays.forEach(([id,col],i)=>{
+    const wall=this.masonry.clear();
+    h.book.bays.forEach(([id,col,floor],i)=>{
       const key='home/'+id+'-'+h.restoration;
       if(this.rooms[i].texture.key!==key&&scene.textures.exists(key))this.rooms[i].setTexture(key);
-      if(Math.abs(col*32+16-px)<=240)place=h.book.titles[id];
+      const center=col*32+16,y=floor*32;
+      if(Math.abs(center-px)<=240)place=h.book.titles[id];
+      // The room joins rest on their own floor heights rather than on a
+      // flat UI strip. Keep the original painted scene visible between them.
+      for(const side of [-1,1]){
+        const x=center+side*209;
+        if(x<left-18||x>left+658||h.book.grid[floor]?.[Math.floor(x/32)]!=='#')continue;
+        wall.fillStyle(ink,.55).fillRect(x-13,y-12,26,12);
+        for(let j=0;j<5;j++){
+          const by=y-19-j*11,bw=j===4?15:11;
+          wall.fillStyle(ink,.52).fillRect(x-8,by,bw+4,10)
+            .fillStyle(0x465052,.46).fillRect(x-7,by,bw+2,1)
+            .fillStyle(brass,.18).fillRect(x-5,by+1,2,7);
+        }
+      }
     });
     this.marks.forEach(m=>m.setAlpha(Math.abs(px-m.x)<65?1:.72));
     this.reactions();this.kit.clear();this.warning.clear();
@@ -150,8 +168,8 @@ export class Hall{
       s.setPosition(at,y+4).setFlipX(flip).setFrame(row*8+frame);
       const outfit=outfits[id];
       if(outfit){
-        const knob=hostile?0xefa18a:outfit.light;
-        s.setTint(0xffffff,0xffffff,knob,knob);
+        const knob=hostile?0xefa18a:stoneMix(outfit.light,0xffffff,.41);
+        s.setTint(0xfff3df,0xfff3df,knob,knob);
       }
       residentWork(this.kit,id,x+gearSide*27,y+4,t*(id==='tarek'||id==='bram'?1.2:.67),working);
       residentSilhouette(this.kit,id,at,y+4,flip,row===1?frame:0);

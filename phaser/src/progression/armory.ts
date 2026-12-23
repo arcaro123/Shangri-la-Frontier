@@ -5,7 +5,7 @@ import {WorldRandom} from '../world/generation/random';
 
 const prices:Record<string,number>={
   estoc:90,ballesta:110,destral:110,llanca:115,bacul_gel:120,
-  arc_llarg:125,bacul_veri:125,katana:145,tom_llamps:145,guadanya:160,gran:180
+  arc_llarg:125,bacul_veri:125,katana:145,tom_llamps:145,agulla_tempesta:130,guadanya:160,gran:180
 };
 
 export function unlockPrice(id:string){return prices[id]??120}

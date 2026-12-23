@@ -3,6 +3,9 @@ import type {Enemy} from '../enemies/enemy';
 import type {Arena} from '../world/arena';
 import {primaryContact} from './contacts';
 import type {Attack} from './attack';
+import {stormPierceLimit} from '../weapons/storm-needle';
+
+export const fireBurstLifetime=.34;
 
 export interface Shot extends Box {
   vx:number; vy:number; dmg:number; kb:number; life:number; hostile:boolean; active:boolean;
@@ -85,6 +88,9 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
     case 'fire':
       s=shoot(a,p.cx+face*42,p.cy-14,vx,0,damage,w.kb,false,76,76,2.8,'giant_fire');
       break;
+    case 'storm_needle':
+      s=shoot(a,x,y,vx,0,damage,w.kb,false,attack.charged?40:19,attack.charged?24:9,attack.charged?.66:.48,attack.charged?'storm_lance':'storm_needle');
+      break;
     case 'ice':s=shoot(a,x,y,vx,0,damage,w.kb,false,18,12,1.2,'ice');break;
     case 'poison':s=shoot(a,x,y,vx,0,damage,w.kb,false,18,18,1.3,'veri');break;
     case 'bolt':s=shoot(a,x,y,vx,0,damage,w.kb,false,18,8,1.2,'quarrel');break;
@@ -128,7 +134,7 @@ export function explode(a:Arena,x:number,y:number,radius:number,damage:number,
   for(const other of a.shots){
     if(other.active&&other.hostile&&Math.hypot(other.x-x,other.y-y)<radius)other.active=false;
   }
-  a.blasts.push({x,y,radius,life:.25,kind});
+  a.blasts.push({x,y,radius,life:kind==='giant_fire'?fireBurstLifetime:.25,kind});
   a.impact(x,y);
   a.cues.push('explode');
 }
@@ -155,7 +161,7 @@ function hitTarget(a:Arena,s:Shot,e:Enemy){
     a.p.ammo[id]=Math.min(cap,(a.p.ammo[id]??cap)+.2);
   }
   s.hits.add(e);
-  if(!s.pierce)s.active=false;
+  if(!s.pierce||s.kind==='storm_lance'&&s.hits.size>=stormPierceLimit)s.active=false;
 }
 
 function advance(a:Arena,s:Shot,dt:number){

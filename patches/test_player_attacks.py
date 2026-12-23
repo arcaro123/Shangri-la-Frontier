@@ -46,7 +46,7 @@ assert not g.projs
 for i in range(16):p.update_attack(1/60,g)
 assert len(g.projs)==1 and g.projs[0].kind=='giant_fire' and g.projs[0].w==76
 assert g.projs[0].explode==210
-assert WEAPONS['bacul_foc']['dmg']==64
+assert WEAPONS['bacul_foc']['dmg']==80
 for i in range(20):p.update_attack(1/60,g)
 assert len(g.projs)==1
 from types import SimpleNamespace

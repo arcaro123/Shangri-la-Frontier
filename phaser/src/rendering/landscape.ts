@@ -17,11 +17,11 @@ const WIDTH=640,HEIGHT=360;
 
 export function loadLandscape(scene:Phaser.Scene,r:Region){
   const root='world/';
-  for(const name of r.exterior?[r.theme,'exterior']:[r.theme]){
+  for(const name of r.theme==='exterior'?['exterior']:[r.theme,'exterior']){
     const atlas='land-'+name;
     if(!scene.textures.exists(atlas))scene.load.atlas(atlas,assetURL(root+atlas+'.png'),assetURL(root+atlas+'.json'));
     for(const [role] of layers){
-      if(name==='exterior'&&role!=='far')continue;
+      if(name==='exterior'&&(!r.exterior||role!=='far'))continue;
       const key=atlas+'-'+role;
       if(!scene.textures.exists(key))scene.load.image(key,assetURL(root+key+'.png'));
     }
@@ -136,6 +136,15 @@ export class Landscape{
   constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
     this.parts=scenery(scene,r);
     this.terrainBackdrop=new TerrainBackdrop(scene,r);
+    // Let an exterior opening reveal sky in its own world-space footprint.
+    // Previously the whole screen swapped sky when the camera crossed it.
+    const aperture=r.exterior&&scene.make.graphics({x:0,y:0},false);
+    if(aperture&&r.exterior){
+      const [left,right]=r.exterior;
+      aperture.fillStyle(0xffffff).fillRect(left*TILE,0,(right-left)*TILE,r.h*TILE);
+    }
+    const skyMask=aperture?aperture.createGeometryMask():undefined;
+    if(skyMask)this.scene.events.once('destroy',()=>{skyMask.destroy();if(aperture)aperture.destroy()});
     for(const name of r.exterior?[r.theme,'exterior']:[r.theme]){
       // A software renderer is fill-rate limited. Composite the original
       // layers once, keeping the complete art and one parallax speed.
@@ -150,7 +159,11 @@ export class Landscape{
       for(const [role,speed] of layers){
         if((name==='exterior'||light)&&role!=='far')continue;
         const key=light&&name!=='exterior'?flat:'land-'+name+'-'+role;
-        const sky=()=>scene.add.image(0,0,key).setOrigin(0).setDepth(-12);
+        const sky=()=>{
+          const layer=scene.add.image(0,0,key).setOrigin(0).setDepth(name==='exterior'?-11:-12);
+          if(name==='exterior'&&skyMask)layer.setMask(skyMask);
+          return layer;
+        };
         const a=sky();
         this.skies.push({name,speed:name==='exterior'?.12:speed,a,b:sky(),w:a.width,h:a.height});
       }
@@ -169,6 +182,7 @@ export class Landscape{
       item.setPosition(x,y).setVisible(true);
       if(item.rotation)item.setRotation(0);
     }
+    if(item.isCropped)item.setCrop();
     if(item.depth!==depth)item.setDepth(depth);
     this.used++;
     return item;
@@ -179,7 +193,16 @@ export class Landscape{
     const {r}=this;
     this.terrainBackdrop.draw(tx,ty);
     for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
-      this.paint(biome(r,x),landscapeFrame(r.grid,x,y),x*TILE,y*TILE,-7);
+      const tile=r.grid[y]?.[x]??'#',theme=biome(r,x);
+      // The baked air tiles contain the old fixed wall image. Leave the new
+      // room layer visible and keep only the actual platform/spike art.
+      if(tile==='.')continue;
+      if(tile==='S'){
+        this.paint('exterior',landscapeFrame(r.grid,x,y),x*TILE,y*TILE,-7);
+        continue;
+      }
+      const art=this.paint(theme,landscapeFrame(r.grid,x,y),x*TILE,y*TILE,-7);
+      if(tile==='=')art.setCrop(0,0,TILE,12);
     }
     for(const p of this.parts){
       const {x,y}=p;
@@ -188,7 +211,7 @@ export class Landscape{
       if(!p.glow&&!['prop-chain','prop-banner'].includes(p.frame))continue;
       let glow:Image|undefined;
       if(p.glow){
-        const radius=p.lamp!==undefined?86:39,i=this.lit++;
+        const radius=p.lamp!==undefined?66:34,i=this.lit++;
         glow=this.lights[i]??=fieldLight(this.scene,-4);
         glow.setPosition(x+image.width/2,y+(p.lamp!==undefined?8:image.height/2))
           .setDisplaySize(2*radius,2*radius).setTint(p.glow).setVisible(true);
@@ -199,26 +222,29 @@ export class Landscape{
     for(let i=this.lit;i<this.lights.length;i++)this.lights[i].setVisible(false);
   }
 
-  draw(left:number,top:number,time:number){
+  draw(left:number,top:number,time:number,px:number,py:number){
     const tx=Math.floor(left/TILE),ty=Math.floor(top/TILE);
     if(tx!==this.tileX||ty!==this.tileY)this.refresh(tx,ty);
-    const active=biome(this.r,tx+10);
+    this.terrainBackdrop.living.draw(left,top,time,px,py);
+    const exterior=this.r.exterior;
+    const seen=!!exterior&&left<exterior[1]*TILE&&left+WIDTH>exterior[0]*TILE;
     const fraction=Math.max(0,Math.min(1,top/Math.max(1,this.r.h*TILE-HEIGHT)));
     for(const {a,b,speed,w,h,name} of this.skies){
       const x=left-((Math.floor(left*(prefs.reduceMotion?speed*.40:speed))%w+w)%w);
       const y=top-Math.floor((h-HEIGHT)*fraction);
-      a.setVisible(name===active).setPosition(x,y);
-      b.setVisible(name===active&&x+w<left+WIDTH+1).setPosition(x+w,y);
+      const visible=name!=='exterior'||seen;
+      a.setVisible(visible).setPosition(x,y);
+      b.setVisible(visible&&x+w<left+WIDTH+1).setPosition(x+w,y);
     }
     for(const {image,glow,part} of this.fires){
       if(part.lamp!==undefined){
         const frame='flame-'+(Math.floor(time*8+part.lamp)%4);
         if(image.frame.name!==frame)image.setFrame(frame);
-        glow?.setAlpha(prefs.reduceMotion?.18:.18+.025*Math.sin(time*8+part.x)+.01*Math.sin(time*17-part.x));
+        glow?.setAlpha(prefs.reduceMotion?.20:.20+.025*Math.sin(time*8+part.x)+.01*Math.sin(time*17-part.x));
       }else{
         const amp=part.frame==='prop-lantern'?5:part.frame==='prop-chain'?2.5:part.frame==='prop-banner'?3:0;
         if(amp)image.setAngle(prefs.reduceMotion?0:amp*Math.sin(time*1.3+part.x*.013));
-        glow?.setAlpha(prefs.reduceMotion?.24:.24+.025*Math.sin(time*2+part.x));
+        glow?.setAlpha(prefs.reduceMotion?.20:.20+.025*Math.sin(time*2+part.x));
       }
     }
   }

@@ -1,6 +1,7 @@
 import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
 import {fieldLight} from './field-lighting';
+import {brass,emberLight,ink,stoneMix} from './world-material';
 import {TILE,type Landmark,type Region} from '../world/region';
 import {enhancedSecret,inSecret} from '../world/secret-room';
 import {CABIN_HALF,cabinSignal,type Cabin,type Transit} from '../world/transit';
@@ -41,7 +42,7 @@ export class Landmarks{
     const i=this.used++;
     const node=this.pictures[i]??=this.scene.add.image(0,0,atlas,frame).setDepth(.4);
     if(node.frame.name!==frame)node.setFrame(frame);
-    return node.setOrigin(.5,originY).setPosition(Math.round(x),Math.round(y)).setVisible(true);
+    return node.clearTint().setOrigin(.5,originY).setPosition(Math.round(x),Math.round(y)).setVisible(true);
   }
 
   private glow(x:number,y:number,color:number,radius:number,alpha:number){
@@ -132,25 +133,24 @@ export class Landmarks{
     if(!cleared)this.opened.delete(i);
     const age=t-(this.opened.get(i)??t);
     const frame=!cleared?0:age<.09?1:age<.2?2:3;
-    this.rails.fillStyle(0,90/255).fillEllipse(x,y,56,8);
-    this.image(material+'-'+frame,x,y+2);
+    this.rails.fillStyle(ink,.79).fillEllipse(x,y,56,9).fillStyle(ink,.55).fillEllipse(x,y-2,38,7);
+    this.image(material+'-'+frame,x,y+2).setTint(stoneMix(0xffffff,emberLight,.13));
+    // Keep material colours readable; only the latch catches warm light.
+    if(!cleared)this.sparks.fillStyle(brass,.44).fillRect(Math.round(x)-2,Math.round(y)-15,4,1);
     if(cleared){
-      if(age<.6)this.glow(x,y-34,color,90-60*age,1-age/.6);
+      if(age<.6)this.glow(x,y-30,color,52-35*age,.68*(1-age/.6));
       return;
     }
-    const phase=i*2.39,pulse=.75+.25*Math.sin(t*3+phase);
-    this.glow(x,y-24,color,76,.65*pulse);
+    const phase=i*2.39,pulse=prefs.reduceMotion?1:.75+.25*Math.sin(t*3+phase);
+    this.glow(x,y-20,stoneMix(color,emberLight,.29),45,.58*pulse);
     if(reward?.curse){
       this.sparks.lineStyle(1,0xd396fc).beginPath().moveTo(x,y-30).lineTo(x+4,y-25)
         .lineTo(x,y-20).lineTo(x-4,y-25).closePath().strokePath();
       this.glow(x,y-25,0xbe6ef5,22,.4+.25*Math.sin(t*4));
     }
-    const dx=Math.round((t*40+phase*10)%90)-44;
-    if(Math.abs(dx)<24)this.sparks.lineStyle(2,0xffffff).lineBetween(x+dx,y-44,x+dx+6,y-34);
-    this.sparks.fillStyle(0xfff5be);
-    for(let j=0;j<3;j++){
-      const a=t*2+j*2.1+phase;
-      this.sparks.fillCircle(Math.round(x+Math.cos(a)*30),Math.round(y-38+Math.sin(a*1.3)*18),2);
+    if(!prefs.reduceMotion)for(let j=0;j<3;j++){
+      const a=t*1.65+j*2.1+phase,sx=Math.round(x+Math.cos(a)*20),sy=Math.round(y-28+Math.sin(a*1.3)*11);
+      this.sparks.fillStyle(emberLight,.34+.34*Math.abs(Math.sin(a))).fillRect(sx,sy,2,2);
     }
   }
 
@@ -181,7 +181,7 @@ export class Landmarks{
         case 'chest':this.chest(o,i,time,cleared.has(i));break;
         case 'bench':
           this.image('bench-'+(Math.floor(time*8)%4),x,y);
-          this.glow(x,y-20,0xff8c3c,148,.42+.03*Math.sin(time*8));
+          this.glow(x,y-20,0xffa455,84,prefs.reduceMotion?.44:.42+.03*Math.sin(time*8));
           break;
         case 'heart':
           if(!cleared.has(i)){
@@ -192,7 +192,7 @@ export class Landmarks{
           break;
         case 'portal':{
           const theme=r.exterior&&x>=r.exterior[0]*TILE&&x<r.exterior[1]*TILE?'exterior':r.theme;
-          this.rails.fillStyle(0,90/255).fillEllipse(x,y,100,8);
+          this.rails.fillStyle(ink,.74).fillEllipse(x,y,96,7);
           this.image('door-'+theme+'-'+Number(unlocked),x,y+2);
           this.glow(x,y-36,unlocked?accents[theme]:0xff4632,(unlocked?56:40)+4*Math.sin(time*3),unlocked?.7:.5);
           break;

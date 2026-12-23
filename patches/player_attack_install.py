@@ -9,7 +9,7 @@ def rep(s,a,b):
 def edit(name,fn):
     p=root/(name+'.py');s=fn(p.read_text(encoding='utf-8'));ast.parse(s);p.write_text(s,encoding='utf-8')
 def weapons(s):
-    return s+'''\n# Keep historical weapon ID for save/engraving compatibility; remove the staff as a physical weapon.\nWEAPONS["bacul_foc"].update(name="Esfera de Foc",dmg=64,startup=1.65,active=.14,recovery=.95,kb=330,\n    speed=260,move=.18,cost=20,color=(255,65,35),ammo=(1,5.5),\n    desc="Conjura una esfera de foc gegant. Carrega lenta, impacte explosiu i una carrega recarregable.")\nWEAPONS["bacul_gel"]["name"]="Bastó de Gel"\n'''
+    return s+'''\n# Keep historical weapon ID for save/engraving compatibility; remove the staff as a physical weapon.\nWEAPONS["bacul_foc"].update(name="Esfera de Foc",dmg=80,startup=1.65,active=.14,recovery=.95,kb=330,\n    speed=260,move=.18,cost=20,color=(255,65,35),ammo=(1,5.5),\n    desc="Conjura una esfera de foc gegant. Carrega lenta, impacte explosiu i una carrega recarregable.")\nWEAPONS["bacul_gel"]["name"]="Bastó de Gel"\n'''
 edit('weapons',weapons)
 edit('fracture',lambda s:rep(s,"'Mage':'bacul_foc'","'Mage':'bacul_gel'"))
 def entities(s):

@@ -25,6 +25,7 @@ import {weaponFrame} from '../animations/grip';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {BackdropPipeline,LightPipeline} from './world-pipelines';
+import {ink} from './world-material';
 import {ArenaLighting} from './lighting';
 import {drawCombatEffects} from './combat-effects';
 import {attackSilhouette,drawWeaponFx,portraitGrip} from './weapon-fx';
@@ -152,7 +153,7 @@ export class CombatScene extends Phaser.Scene{
     }
     this.torches=this.f.torches.map(t=>this.add.sprite(t.x,t.y,'torch',0).setOrigin(0));
     this.warnings=this.arena.enemies.map(()=>this.add.image(0,0,'warning-direct').setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
-    this.shadows=this.arena.enemies.map(e=>this.add.ellipse(e.cx,e.y+e.h,Math.floor(e.w*1.15/4)*4||8,8,0x000000,90/255).setVisible(!e.flying));
+    this.shadows=this.arena.enemies.map(e=>this.add.ellipse(e.cx,e.y+e.h,Math.floor(e.w*1.15/4)*4||8,8,ink,.55).setVisible(!e.flying));
     for(const _ of [this.arena.p,...this.arena.enemies])this.sprites.push(this.add.sprite(0,0,'player_idle',0));
     this.weapon=this.add.image(0,0,'weapon_espasa').setScale(this.f.weaponScale);
     this.effects=this.add.graphics();
@@ -205,7 +206,7 @@ export class CombatScene extends Phaser.Scene{
     const map:Record<string,Action>={KeyX:'spring',KeyZ:'brace',KeyE:'skill1',KeyR:'skill2',KeyF:'heal',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',KeyW:'jump',ArrowUp:'jump',Space:'jump',ShiftLeft:'dash',ShiftRight:'dash',KeyC:'dash',KeyJ:'attack',KeyK:'attack2',KeyS:'down',ArrowDown:'down'};
     this.input.keyboard?.on('keydown',(ev:KeyboardEvent)=>{
       if(privateLab&&ev.shiftKey&&ev.code==='F8'&&!ev.repeat&&!this.choosing){
-        ev.preventDefault();this.choosing=true;this.held.clear();this.edges.clear();
+        ev.preventDefault();this.choosing=true;this.resetCombatInput();
         // Always read the unmodified fixture so a new simulation applies a setting only once.
         void loadFixture().then(f=>openWorkbench(f,()=>this.resumeGame())).catch(()=>this.resumeGame());return;
       }
@@ -221,7 +222,7 @@ export class CombatScene extends Phaser.Scene{
         if(code==='KeyG'||code==='Enter'){
           if(this.run.use()){
             if(this.run.weaponLoot.selected){
-              this.choosing=true;this.held.clear();this.edges.clear();
+              this.choosing=true;this.resetCombatInput();
               swapWeapons(this.run,()=>this.resumeGame());
             }else this.persist();
           }
@@ -252,7 +253,7 @@ export class CombatScene extends Phaser.Scene{
       const a=map[code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
     });
     this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[translate(ev.code)];if(a)this.held.delete(a)});
-    this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.held.clear();this.edges.clear()});
+    this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.resetCombatInput()});
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
       if(this.bench)this.metrics.frame(this.frameDt,this.simCost,performance.now()-this.renderStart,this.arena.ticks);
@@ -280,10 +281,11 @@ export class CombatScene extends Phaser.Scene{
       this.choosing=true;prologue(this.journey.home,()=>{this.audio.unlock();this.resumeGame()});
     }
   }
-  private resumeGame(){this.persist();this.last=performance.now();this.choosing=false;this.held.clear();this.edges.clear()}
+  private resetCombatInput(){this.held.clear();this.edges.clear();this.arena?.p.cancelStormCharge()}
+  private resumeGame(){this.persist();this.last=performance.now();this.choosing=false;this.resetCombatInput()}
   private pauseGame(tab='Pausa'){
     if(this.arena.p.hp<=0)return;
-    this.choosing=true;this.held.clear();this.edges.clear();
+    this.choosing=true;this.resetCombatInput();
     const j=this.journey;
     this.persist();
     options({tab,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
@@ -294,7 +296,7 @@ export class CombatScene extends Phaser.Scene{
   private explore(id='play'){
     if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     if(!this.field){location.replace(travelURL(location.href,0));return}
-    this.choosing=true;this.held.clear();this.edges.clear();
+    this.choosing=true;this.resetCombatInput();
     if(this.field instanceof Hall)this.field.openMap(()=>this.resumeGame(),id);
     else this.field.openMap(()=>this.resumeGame());
   }
@@ -302,7 +304,7 @@ export class CombatScene extends Phaser.Scene{
   private bestiary(entry=this.lastEntry){
     if(this.bench||this.choosing||this.arena.p.hp<=0)return;
     this.choosing=true;
-    this.held.clear();this.edges.clear();
+    this.resetCombatInput();
     openBestiary(this.f,entry,this.journey?.home?.defeated??freeBestiary(),selected=>{
       this.choosing=false;
       this.lastEntry=selected;
@@ -321,7 +323,7 @@ export class CombatScene extends Phaser.Scene{
       return;
     }
     this.choosing=true;
-    this.held.clear();this.edges.clear();
+    this.resetCombatInput();
     openLoadout({...this.f,kit:this.arena.p.kit},(id,kit,skills,mode)=>{
       const url=new URL(location.href);
       url.searchParams.set('classe',id);
@@ -443,7 +445,7 @@ export class CombatScene extends Phaser.Scene{
     for(let i=this.warnings.length;i<this.arena.enemies.length;i++){
       const e=this.arena.enemies[i];
       this.warnings.push(this.add.image(0,0,'warning-direct').setDepth(6).setBlendMode(Phaser.BlendModes.ADD).setVisible(false));
-      this.shadows.push(this.add.ellipse(0,0,Math.floor(e.w*1.15/4)*4||8,8,0x000000,90/255));
+      this.shadows.push(this.add.ellipse(0,0,Math.floor(e.w*1.15/4)*4||8,8,ink,.55));
       this.sprites.push(this.add.sprite(0,0,'player_idle',0).setDepth(1));
     }
     const ogre=this.arena.guardian,director=this.arena.director;
@@ -570,7 +572,7 @@ export class CombatScene extends Phaser.Scene{
       }
     }
     if(!this.bench){
-      drawCombatEffects(this.effects,this.arena);
+      drawCombatEffects(this.effects,this.arena,prefs.reduceMotion);
       if(swing)drawWeaponFx(this.effects,swing,grip,{x:pos[0],y:pos[1]-p.h/2},pos[1],p.ground,prefs.reduceMotion);
       this.movementFX.draw(this.effects,p,pos[0],pos[1],this.arena.ticks,this.theme(),prefs.reduceMotion);
     }
@@ -594,17 +596,17 @@ export class CombatScene extends Phaser.Scene{
     if(!this.bench&&p.hp<=0){
       this.diedAt??=now;
       if(prefs.reduceMotion||now-this.diedAt>=410){
-        this.choosing=true;this.held.clear();this.edges.clear();
+        this.choosing=true;this.resetCombatInput();
         deathScreen(()=>this.returnAfterDeath());
         return;
       }
     }
     if(p.hp>0&&this.run?.features.choice&&!this.choosing){
-      this.choosing=true;this.held.clear();this.edges.clear();
+      this.choosing=true;this.resetCombatInput();
       discovery(this,this.run,()=>this.resumeGame());
     }
     if(p.hp>0&&this.run?.departure&&this.field&&!this.choosing){
-      this.choosing=true;this.held.clear();this.edges.clear();
+      this.choosing=true;this.resetCombatInput();
       this.field.exit(()=>{this.last=performance.now();this.choosing=false});
     }
     if(this.journey?.home&&this.arena.ticks-this.lastSave>=600&&!this.choosing&&this.field instanceof FieldView)this.persist();

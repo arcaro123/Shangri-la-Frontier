@@ -1,0 +1,137 @@
+/* Vortex interface material: matte hewn slate, inset aged brass and sandstone lettering.
+ * Kept apart from per-view layout and from semantic map/gear/creature colours. */
+:root{
+  --vx-ink:#11161a;
+  --vx-stone:#20292d;
+  --vx-recess:#141b1e;
+  --vx-iron:#384246;
+  --vx-mortar:#574b3e;
+  --vx-brass:#ba945d;
+  --vx-gold:#f5d399;
+  --vx-paper:#f0e4d3;
+  --vx-muted:#c6c2b9;
+  --vx-action:linear-gradient(180deg,#f3d09a,#d3a266);
+  --vx-stonegrain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='123' height='77'%3E%3Cpath d='M1 1h26v1H1zm59 0h44v1H60zM0 39h21v1H0zm43 0h52v1H43zm30 1h1v32h-1zM34 1h1v37h-1zM103 8h1v31h-1zM16 57h18v1H16zm34-27h13v1H50zm49 33h14v1H99z' fill='%23c7c1aa' opacity='.10'/%3E%3Cpath d='M20 2h82v1H20zm28 37h31v1H48zm-30 3h1v35h-1zM78 40h1v29h-1zM36 5h1v35h-1zM102 2h1v30h-1z' fill='%23000' opacity='.28'/%3E%3C/svg%3E");
+  --vx-slab:var(--vx-stonegrain),linear-gradient(158deg,#323a3a 0%,#1b2428 43%,#222c2e 100%);
+  --vx-bezel:inset 0 0 0 3px #11171a,inset 0 0 0 4px #695640,0 20px 70px #080a0ce6;
+  --vx-titlefont:Georgia,'Times New Roman',serif;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout){
+  --gold:var(--vx-gold);--line:var(--vx-mortar);
+  background:var(--vx-slab);
+  border-color:var(--vx-brass);
+  border-radius:4px;
+  box-shadow:var(--vx-bezel);
+  color:var(--vx-paper);
+  scrollbar-color:#a38459 var(--vx-recess);
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout)::backdrop{
+  background:#080d0fd9;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) :is(h1,h2,h3){
+  color:var(--vx-gold);
+  font-family:var(--vx-titlefont);
+  text-shadow:0 2px 0 #111618;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) small{
+  color:#d5b68f;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) p{color:var(--vx-muted)}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) :is(button,select,a.vx-private-lab,input:not([type=range])){
+  background:#283033;
+  color:var(--vx-paper);
+  border-color:#766451;
+  border-radius:3px;
+  box-shadow:inset 0 1px #ffebc116;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) :is(button:not(:disabled),select,a.vx-private-lab):hover{
+  border-color:var(--vx-gold);
+  background:#454038;
+  color:#fff1cf;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) :focus-visible{
+  outline:2px solid #ffdc9b;outline-offset:2px;
+}
+html :is(.vx-chart,.vx-book,.vx-refuge,.vx-loadout) :is(kbd,.vx-book nav b){
+  padding:1px 5px;
+  color:#ffdaa0;
+  background:#131a1c;
+  border:1px solid #695641;
+  border-radius:2px;
+  line-height:1.15;
+}
+html .vx-chart canvas:focus-visible{outline-offset:-3px}
+html :is(.vx-chart .travel,.vx-refuge footer button,.vx-loadout .vx-start):enabled,
+html :is(.vx-chart .travel,.vx-refuge footer button,.vx-loadout .vx-start):enabled:hover{
+  color:#201911;
+  background:var(--vx-action);
+  border-color:#e4ba83;
+}
+html :is(.vx-book,.vx-refuge,.vx-loadout) :is(button[aria-pressed=true],button.selected){
+  background:#43372b;
+  color:#ffe2ae;
+  border-color:#c49c64;
+}
+html :is(.vx-refuge,.vx-loadout,.vx-book)>header{
+  background:linear-gradient(95deg,#48382a7d,#1b2326ad 70%);
+  border-bottom-color:var(--vx-mortar);
+}
+html :is(.vx-refuge,.vx-loadout)>footer{
+  background:#151c1eaa;
+  border-top-color:var(--vx-mortar);
+}
+html :is(.vx-refuge>nav,.vx-book .roster,.vx-loadout .vx-skills){border-color:var(--vx-mortar)}
+html :is(.vx-refuge article,.vx-loadout .vx-detail,.vx-loadout .vx-slot,.vx-book .playback){
+  background:linear-gradient(145deg,#283135,#1b2427);
+  border-color:#655646;
+}
+html .vx-book .roster{background:#12191ca6}
+html .vx-book .roster button:not(:hover):not([aria-pressed=true]){
+  background:transparent;border-color:transparent;box-shadow:none;
+}
+/* Pixel binding, common to the atlas plate and the journal title. */
+html .vx-book h2::before{
+  content:"";
+  display:inline-block;
+  vertical-align:3px;
+  width:12px;
+  height:12px;
+  border:1px solid var(--vx-brass);
+  background:repeating-linear-gradient(90deg,transparent 0 3px,#c6a575 3px 4px,transparent 4px 6px),#222629;
+  box-shadow:inset 0 -2px #866746;
+}
+html .vx-book .theatre{
+  background:var(--vx-recess);
+  border-color:#8f714c;
+  box-shadow:0 0 0 2px #141a1c;
+}
+html .vx-book .theatre::after{
+  background:radial-gradient(ellipse at 50% 87%,#0d1010aa 6%,transparent 29%),
+    radial-gradient(ellipse at 50% 50%,#b3935823 20%,#101617c2 85%);
+}
+html .vx-chart .plate{
+  background:linear-gradient(95deg,#504031,#252b2a 56%,#46372b);
+  border-color:#9b7853;
+  box-shadow:inset 0 0 0 2px #191e20;
+}
+html .vx-chart .viewport{
+  background:var(--vx-stonegrain),radial-gradient(ellipse at 50% 47%,#253136,#141c21 75%);
+  border-color:#655646;
+  box-shadow:inset 0 0 16px #0e1518b8;
+}
+html .vx-chart :is(.zoom,.how){background:#1b2226ec;border-color:#766451}
+html .vx-chart .legend{border-color:var(--vx-mortar);color:var(--vx-muted)}
+html .vx-chart .legend svg{background:#151c1f;border:1px solid #695841;border-radius:3px;padding:1px}
+html .vx-chart :is(.survey,.zoom output){color:var(--vx-gold)}
+html .vx-weapon-swap article{border-top-color:var(--finish)}
+html .vx-weapon-swap .pickup{
+  background:linear-gradient(125deg,#3b3226,#1d2629 78%);
+  border-left-color:var(--finish);
+}
+html .vx-weapon-swap .comparison{background:var(--vx-recess)}
+html .vx-weapon-swap .pickup{background:linear-gradient(105deg,#342e28,#1c292b);border-left-color:var(--finish)}
+html .vx-weapon-swap .slots article{border-top-color:var(--finish)}
+html .vx-weapon-swap .comparison{background:var(--vx-recess)}
+html .vx-guild .resident{background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--resident) 20%,#20292d),#141b1e 74%)}
+html .vx-refuge .vx-private-lab--pause{background:#1b2226;border-color:var(--vx-brass)}
+html .vx-refuge .vx-private-lab--pause a{color:var(--vx-gold)}

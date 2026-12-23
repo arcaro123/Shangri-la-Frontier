@@ -3,6 +3,7 @@ import {Body,Tiles} from '../physics/tiles';
 import {Attack,advanceAttack} from '../combat/attack';
 import {attackFootwork} from '../combat/weapon-motion';
 import {prepareAttack} from '../combat/prepare';
+import {boostStormNeedle,stormNeedleId,stormChargeTime} from '../weapons/storm-needle';
 import {PlayerVisualMotion} from '../animations/player-motion';
 
 type SlamImpact=(x:number,y:number,radius:number,damage:number)=>void;
@@ -16,6 +17,7 @@ export class Player implements Body{
   roll=0;rollCd=0;airRoll=true;airJump=1;coyote=0;jumpBuffer=0;dashBuffer=0;
   private dashDirection=0;
   private jumpRise=0;
+  stormCharge:{slot:0|1;seconds:number}|null=null;
   attackBuffer=0;bufferSlot=0;combo=0;comboT=0;lastSlot=0;lunge=0;
   attack:Attack|null=null;time=0;deathAge=0;attacks=0;rolls=0;jumps=0;lastInputTick=-1;
   kit:[string,string];ammo:Record<string,number>={};fizzle=0;
@@ -112,12 +114,12 @@ export class Player implements Body{
       this.lastLightUsed=true;this.hp=1;
     }
     this.invuln=.9;this.stun=.16;this.visual.hurt=.28;
-    this.attack=null;this.lunge=0;this.healT=0;
+    this.attack=null;this.cancelStormCharge();this.lunge=0;this.healT=0;
     this.vx=this.cx>=from?300:-300;this.vy=-260;
     return true;
   }
   private drink(dt:number,held:boolean){
-    if(!held||!this.ground||this.flasks<=0||this.hp>=this.maxHp||this.roll>0||this.attack||this.stun>0){
+    if(!held||!this.ground||this.flasks<=0||this.hp>=this.maxHp||this.roll>0||this.attack||this.stormCharge||this.stun>0){
       this.healT=0;
       return false;
     }
@@ -139,14 +141,16 @@ export class Player implements Body{
     this.slamRecovery=Math.max(0,this.slamRecovery-dt);
     if(this.stun>0||this.visual.hurt>0||this.roll>0){this.cancelSlam();return}
     if(this.slam)this.slamAge+=dt;
-    if(!this.ground&&!this.slam&&!this.slamRecovery&&!this.attack&&
+    if(!this.ground&&!this.slam&&!this.slamRecovery&&!this.attack&&!this.stormCharge&&
        !inp.pressed.has('dash')&&inp.held.has('down')&&inp.pressed.has('attack')){
       this.slam=true;this.slamAge=0;
       this.jumpBuffer=this.attackBuffer=this.coyote=this.lunge=0;
     }
   }
 
-  private startAttack(slot:number){
+  cancelStormCharge(){this.stormCharge=null}
+
+  private startAttack(slot:number,charged=false){
     this.attackBuffer=0;
     const w=this.fixture.weapons[this.kit[slot]];
     if(w.ammo&&this.ammo[w.id]<1){
@@ -157,6 +161,7 @@ export class Player implements Body{
     this.combo=this.comboT>0&&this.lastSlot===slot?(this.combo+1)%w.combo:0;
     this.lastSlot=slot;
     this.attack=prepareAttack(this,w,this.combo,slot,this.previousSlot);
+    if(charged)boostStormNeedle(this.attack);
     this.previousSlot=slot;
     this.attacks++;
     if(!this.styledAttacks&&w.kind==='melee'&&this.ground)this.lunge=.12;
@@ -173,7 +178,7 @@ export class Player implements Body{
       this.shieldT=Math.max(0,this.shieldT-dt);
       if(!this.shieldT)this.shield=0;
     }
-    if(this.hp<=0){this.deathAge+=dt;this.cancelSlam();this.visual.ageGhosts(dt);return}
+    if(this.hp<=0){this.deathAge+=dt;this.cancelSlam();this.cancelStormCharge();this.visual.ageGhosts(dt);return}
     const f=this.fixture,c=f.classInfo,h=inp.held,p=inp.pressed,dir=Number(h.has('right'))-Number(h.has('left'));
     this.updateSlam(dt,inp);
     if(this.slam||h.has('down'))this.jumpBuffer=0;
@@ -191,7 +196,7 @@ export class Player implements Body{
     else if(p.has('dash')){this.dashBuffer=this.nativeMovement?.10:ROLL_QUEUE;this.dashDirection=dir}
     if(this.dashBuffer>0&&this.rollCd<=0&&this.roll<=0&&(this.ground||this.airRoll)){
       this.cancelSlam();
-      this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.lunge=0;this.jumpBuffer=0;this.healT=0;
+      this.dashBuffer=0;this.attackBuffer=0;this.attack=null;this.cancelStormCharge();this.lunge=0;this.jumpBuffer=0;this.healT=0;
       this.roll=ROLL_TIME;this.rollCd=.55*((c.roll_cd??1)*(this.gifts.includes(0)?.85:1));this.face=(!this.nativeMovement&&this.dashDirection)||dir||this.face;
       this.invuln=Math.max(this.invuln,.36);
       if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}
@@ -206,7 +211,7 @@ export class Player implements Body{
       this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3));
       this.visual.recordRoll(this.cx,this.y+this.h,this.face,this.roll);
     }else{
-      const speed=healing?0:250*((c.speed??1)*(this.gifts.includes(0)?1.08:1))*(this.paths.includes('stride')?1.09:1)*(this.attack&&this.ground?this.attack.weapon.move:1);
+      const speed=healing?0:250*((c.speed??1)*(this.gifts.includes(0)?1.08:1))*(this.paths.includes('stride')?1.09:1)*(this.stormCharge&&this.ground ? .72 : this.attack&&this.ground?this.attack.weapon.move:1);
       if(this.stun<=0){
         const reverse=dir!==0&&this.vx*dir<0;
         const acceleration=this.nativeMovement?(this.ground?(dir?3800:4400):2600):this.ground?(dir?(reverse?6800:3800):5400):(dir?(reverse?3400:2600):2100);
@@ -223,12 +228,32 @@ export class Player implements Body{
       if(this.vy<-260&&this.jumpRise<=0&&!h.has('jump')&&!this.noCut)this.vy=-260;
       if(this.vy>=0)this.noCut=false;
     }
-    if(!this.slam&&(p.has('attack')||p.has('attack2'))){
+    const button=['attack','attack2'] as const;
+    if(this.stormCharge){
+      const q=this.stormCharge;
+      if(this.kit[q.slot]!==stormNeedleId||this.slam||this.stun>0||this.roll>0||
+         p.has(button[1-q.slot])||p.has('dash')||h.has('heal'))this.cancelStormCharge();
+    }
+    if(!this.slam&&!this.stormCharge&&(p.has('attack')||p.has('attack2'))){
       this.attackBuffer=.28;this.bufferSlot=p.has('attack')?0:1;
     }
     if(!this.slam&&!this.slamRecovery&&!this.attack&&this.stun<=0&&this.roll<=0&&!healing&&this.fizzle<=0){
-      const slot=this.attackBuffer>0?this.bufferSlot:h.has('attack')?0:h.has('attack2')?1:-1;
-      if(slot>=0)this.startAttack(slot);
+      const fallback=h.has('attack')?0:h.has('attack2')?1:-1;
+      const slot=this.attackBuffer>0?this.bufferSlot:fallback;
+      if(!this.stormCharge&&slot>=0){
+        if(this.kit[slot]!==stormNeedleId)this.startAttack(slot);
+        else {
+          this.attackBuffer=0;this.lastSlot=slot;this.stormCharge={slot:slot as 0|1,seconds:0};
+        }
+      }
+      const q=this.stormCharge;
+      if(q){
+        if(h.has(button[q.slot]))q.seconds=Math.min(stormChargeTime,q.seconds+dt);
+        else {
+          this.cancelStormCharge();
+          this.startAttack(q.slot,q.seconds>=stormChargeTime-1e-8);
+        }
+      }
     }
     if(this.attack&&!advanceAttack(this.attack,dt,c.atk_speed??1,(a,previous)=>{
       const w=a.weapon;

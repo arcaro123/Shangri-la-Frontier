@@ -1,6 +1,6 @@
 import {Box,Weapon,overlap} from '../core/types';
 export interface Attack{
-  legendReady?:boolean;switched?:boolean;air?:boolean;low?:boolean;activeMods?:string[];
+  charged?:boolean;legendReady?:boolean;switched?:boolean;air?:boolean;low?:boolean;activeMods?:string[];
   used?:Set<string>;hits?:number;
   weapon:Weapon;t:number;combo:number;last:boolean;hit:Set<string>;fired:boolean;face:number}
 export const total=(a:Attack)=>a.weapon.startup+a.weapon.active+a.weapon.recovery*(a.last?1.4:1);
@@ -36,7 +36,7 @@ export function attackCue(w:Weapon){
     switch(w.proj){
       case 'fire':return 'magic_fire';
       case 'ice':return 'magic_ice';
-      case 'lightning':return 'magic_lightning';
+      case 'storm_needle':case 'lightning':return 'magic_lightning';
       default:return 'spell';
     }
   }

@@ -2,7 +2,7 @@ import {readFileSync} from 'node:fs';
 import {describe,it,expect,vi} from 'vitest';
 import {Arena} from '../src/world/arena';
 import {createAttack} from '../src/combat/attack';
-import {explode,fireBomb,fireWeapon,shoot,stepProjectiles} from '../src/combat/projectiles';
+import {explode,fireBomb,fireBurstLifetime,fireWeapon,shoot,stepProjectiles} from '../src/combat/projectiles';
 import type {Fixture,Weapon} from '../src/core/types';
 
 const fixture=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8')) as Fixture;
@@ -131,6 +131,12 @@ describe('Magic and explosives',()=>{
     expect(a.contacts).toBe(2);
     expect(a.enemies[1].hp).toBe(200);
   });
+  it('makes the Esfera de Foc hit harder without speeding up or enlarging its shot',()=>{
+    const a=field(),w=fixture.weapons.bacul_foc;
+    expect(w).toMatchObject({dmg:80,startup:1.65,recovery:.95,speed:260,ammo:[1,5.5]});
+    fire(a,'bacul_foc');
+    expect(a.shots[0]).toMatchObject({dmg:80,w:76,h:76,vx:260,explode:210});
+  });
   it('explodes on contact without double damage and removes only hostile shots in range',()=>{
     const a=field(250,446,460);
     fire(a,'bacul_foc');
@@ -144,6 +150,11 @@ describe('Magic and explosives',()=>{
     expect(a.enemies[2].hp).toBe(200);
     expect([a.shots[0].active,near.active,far.active,ally.active]).toEqual([false,false,true,true]);
     expect(a.cues.filter(c=>c==='explode')).toHaveLength(1);
+    stepProjectiles(a,.25);
+    expect(a.blasts).toHaveLength(1);
+    stepProjectiles(a,fireBurstLifetime);
+    expect(a.blasts).toHaveLength(0);
+    expect(a.contacts).toBe(2);
   });
   it('uses the giant fire front probe before the center crosses a wall',()=>{
     const a=field();

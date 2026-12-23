@@ -14,7 +14,7 @@ const {max,min}=Math;
 function available(f:Fixture,rules:Campaign,item:Gear){
   const affixes=f.rules!.affixes;
   const used=new Set(item.mods.map(k=>affixes[k][1]));
-  return rules.compatible[item.id].filter(k=>!used.has(affixes[k][1]));
+  return (rules.compatible[item.id]??[]).filter(k=>!used.has(affixes[k][1]));
 }
 
 function roll(f:Fixture,rules:Campaign,id:string,tier:number,rng:WorldRandom):Gear{

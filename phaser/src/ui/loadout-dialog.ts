@@ -123,6 +123,7 @@ export function openLoadout(f:Fixture,onAccept:(id:string,kit:Kit,skills:Kit,mod
   function inspect(id:string){
     const w=f.weapons[id];
     const info=[weaponKinds[w.kind],number.format(w.dmg)+' de dany base'];
+    if(w.proj==='storm_needle')info.splice(1,1,w.desc!);
     if(w.combo>1)info.push('Combo de '+w.combo);
     if(w.ammo)info.push(number.format(w.ammo[0])+' de munició base');
     const technique=mode==='mastery'?f.rules?.signatures[id]:mode==='legend'?f.rules?.legends[id]:undefined;

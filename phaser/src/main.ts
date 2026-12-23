@@ -14,6 +14,12 @@ import {loadFixture,offline} from './core/fixture';
 import './ui/private-launcher';
 import {CombatScene} from './rendering/scene';
 import {privateLab,openWorkbench,tuneLab,labBackdrop} from '@vortexLab';
+import stonework from './ui/stonework.css?inline';
+
+// Inline so the same skin is included in the portable single-script builds.
+const stoneworkStyle=document.createElement('style');
+stoneworkStyle.textContent=stonework;
+document.head.append(stoneworkStyle);
 const message=document.getElementById('message')!;
 const mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&matchMedia('(pointer:coarse)').matches);
 let software:boolean|undefined;

@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 import {wardActive} from '../enemies/variants';
 import {packIndicator} from '../enemies/social';
 import type {Arena} from '../world/arena';
+import {beginFireFrame,drawFireball,drawFireburst} from './fire-fx';
+import {drawStormCharge,drawStormShot} from './storm-fx';
 
 type Graphics=Phaser.GameObjects.Graphics;
 type Point={x:number;y:number};
@@ -16,8 +18,10 @@ function trail(g:Graphics,points:Point[],tint:number,opacity:number){
   }
 }
 
-export function drawCombatEffects(g:Graphics,a:Arena){
+export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
+  beginFireFrame(g);
   const p=a.p,t=a.ticks/60;
+  drawStormCharge(g,p,t,reducedMotion);
   if(p.shield>0)g.lineStyle(2,0x82cdff,.75).strokeCircle(p.cx,p.cy,30)
     .fillStyle(0x64bef5,.15).fillCircle(p.cx,p.cy,30);
   if(p.healT>0)g.lineStyle(2,0xb7ffcf).strokeCircle(p.cx,p.cy,18+p.healT*10);
@@ -25,6 +29,7 @@ export function drawCombatEffects(g:Graphics,a:Arena){
     .lineBetween(p.cx+10,p.cy-24,p.cx+10,p.cy-44);
   for(const b of a.bolts)trail(g,b.points,0xffd840,Math.min(1,b.life*9));
   for(const b of a.blasts){
+    if(b.kind==='giant_fire'){drawFireburst(g,b,reducedMotion);continue}
     const q=Math.min(1,b.life/.25);
     const tint=b.kind==='gel'||b.kind==='slam'?0x83ddff:0xff9140;
     const radius=b.radius*(1-q*q);
@@ -52,14 +57,9 @@ export function drawCombatEffects(g:Graphics,a:Arena){
     if(!s.active)continue;
     const {x,y}=s;
     if(s.kind==='giant_fire'){
-      const d=Math.sign(s.vx),r=s.w*.46;
-      g.fillStyle(0xff431b,.16).fillCircle(x,y,r*1.35);
-      for(let j=-1;j<=1;j++){
-        const tip=x-d*r*(1.4+.22*Math.sin(t*15+2*j));
-        g.fillStyle(0xd43718).fillTriangle(x,y+j*17-15,tip,y+j*20,x,y+j*17+15);
-      }
-      g.fillStyle(0xca2818).fillCircle(x,y,r).fillStyle(0xff7926).fillCircle(x,y,r*.79)
-        .fillStyle(0xffef9c).fillCircle(x+d*5,y,r*.46);
+      drawFireball(g,s,t,reducedMotion);
+    }else if(s.kind==='storm_needle'||s.kind==='storm_lance'){
+      drawStormShot(g,s,t,reducedMotion);
     }else if(s.kind==='magic'){
       const color=s.hostile?0xb46eff:0x74cfff;
       g.fillStyle(color,.23).fillCircle(x,y,12).fillStyle(color).fillCircle(x,y,7)

@@ -1,4 +1,5 @@
 import {assetURL} from '../core/assets';
+import {addStormNeedle,stormNeedleArt} from '../weapons/storm-needle';
 import type {Fixture} from './types';
 
 type Bundle = {fixture:Fixture; images:Record<string,string>; revision:string};
@@ -10,10 +11,11 @@ export async function loadFixture():Promise<Fixture>{
   if(offline)return offline.fixture;
   const response=await fetch(assetURL('fixture.json'));
   if(!response.ok)throw Error('Recursos originals no preparats');
-  return response.json();
+  return addStormNeedle(await response.json());
 }
 
 export function imageURL(key:string){
+  const extra=stormNeedleArt(key);if(extra)return extra;
   const name=key+'.png';
   if(!offline)return assetURL(name);
   if(!offline.images[name])throw Error('Falta la imatge '+name);

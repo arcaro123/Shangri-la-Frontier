@@ -1,4 +1,5 @@
 import type Phaser from 'phaser';
+import {brass,emberLight,ink,stoneMix} from '../rendering/world-material';
 
 // World-pixel silhouettes drawn behind the animated character. Each role has
 // its own piece of kit, not just a tint on the original sheet.
@@ -36,11 +37,14 @@ export function residentSilhouette(g:Phaser.GameObjects.Graphics,key:string,x:nu
   const a=outfits[key];if(!a)return;
   // A small synchronous bob keeps the accessory tied to the same walk cycle.
   const d=flip?-1:1,bodyY=y-(step===1||step===5?1:0);
-  g.fillStyle(0x101018,.36).fillEllipse(x,y-1,45,9);
-  g.lineStyle(2,0x15141c,.98).fillStyle(a.cloth);
-  polygon(g,x,bodyY,d,a.outer);
-  g.lineStyle(1,a.light,.85).fillStyle(a.light,.46);
-  polygon(g,x,bodyY,d,a.trim);
+  const X=Math.round(x),Y=Math.round(bodyY),light=stoneMix(a.light,emberLight,.14);
+  g.fillStyle(ink,.31).fillEllipse(X,y-1,49,10).fillStyle(ink,.46).fillEllipse(X,y-1,31,6);
+  g.lineStyle(2,ink,.98).fillStyle(a.cloth);
+  polygon(g,X,Y,d,a.outer);
+  g.lineStyle(1,light,.8).fillStyle(light,.44);
+  polygon(g,X,Y,d,a.trim);
+  const a0=a.trim[0],a1=a.trim[1];
+  g.fillStyle(light,.68).fillRect(X+a0*d,Y-a1,2,1);
 }
 export function residentCrest(key:string){
   const {crest,light}=outfits[key];
@@ -55,8 +59,8 @@ export function residentWork(g:Phaser.GameObjects.Graphics,key:string,x:number,y
   const t=(phase%1+1)%1,ox=Math.round(x),f=Math.floor(y);
   const rect=(color:number,dx:number,dy:number,w:number,h:number,alpha=1)=>g.fillStyle(color,alpha).fillRect(ox+dx,f-dy,w,h);
   const speck=(dx:number,dy:number)=>rect(a.light,dx,dy,2,2);
-  const legs=()=>{rect(0x282329,-15,19,4,19);rect(0x282329,13,19,4,19);rect(a.cloth,-19,23,40,6);rect(a.light,-19,24,40,1,.62)};
-  rect(0x15161e,-22,3,44,3,.54);
+  const legs=()=>{rect(0x282329,-15,19,4,19);rect(0x282329,13,19,4,19);rect(a.cloth,-19,23,40,6);rect(stoneMix(a.light,brass,.55),-19,24,40,1,.62)};
+  rect(ink,-23,3,46,3,.59);rect(ink,-15,1,30,1,.50);
   switch(key){
     case 'iora':
       legs();rect(0xcbb48a,-14,27,31,4);rect(0x647365,-10,27,16,1);

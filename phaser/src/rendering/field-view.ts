@@ -72,7 +72,7 @@ export class FieldView{
     const left=this.left=Math.round(this.x),top=this.top=Math.round(this.y);
     scene.cameras.main.centerOn(left+320,top+180);
     const t=a.ticks/60;
-    this.land.draw(left,top,t);
+    this.land.draw(left,top,t,px,py-p.h/2);
     this.tone.draw(left,top);
     this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked);
     this.secrets.draw(run,left,top,t);

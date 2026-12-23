@@ -1,5 +1,7 @@
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
+import {ink,stoneMix} from './world-material';
+import {doorSettings,LivingScenery,paintDoorSetting,type PortalSetting} from './living-scenery';
 
 type BackdropMap=Pick<Region,'grid'|'w'|'h'|'theme'|'exterior'|'secrets'|'features'|'events'|'gallery'>;
 type Palette={shade:number;wall:number;face:number;edge:number;gleam:number;detail:'stone'|'roots'|'timber'|'ice'|'crystal'};
@@ -17,10 +19,13 @@ const palettes:Record<string,Palette>={
 const hash=(x:number,y:number)=>(Math.imul(x+971,73856093)^Math.imul(y+347,19349663))>>>0;
 const rock=(r:BackdropMap,x:number,y:number)=>(r.grid[y]?.[x]??'#')==='#';
 const outside=(r:BackdropMap,x:number)=>!!r.exterior&&x>=r.exterior[0]&&x<r.exterior[1];
+const spanForWear=(width:number)=>Math.min(54,width*.30);
+const masonry=(theme:string)=>['cripta','fortalesa','tron'].includes(theme);
+const strata=(theme:string)=>theme==='coves'||theme==='gel'||theme==='cristall';
 const hidden=(r:BackdropMap,x:number,y:number)=>r.secrets.some(s=>(s.areas??[s.bounds]).some(([a,b,w,h])=>x>=a&&x<a+w&&y>=b&&y<b+h));
 
 export interface WallBay {left:number;right:number;base:number;top:number;seed:number}
-export function terrainBays(r:BackdropMap):WallBay[]{
+export function terrainBays(r:BackdropMap,doors:PortalSetting[]=[]):WallBay[]{
   const bays:WallBay[]=[];
   for(let y=2;y<r.h-1;y++){
     let left=0;
@@ -41,6 +46,7 @@ export function terrainBays(r:BackdropMap):WallBay[]{
           if(y-top<2)continue;
           if(r.gallery&&Math.abs(r.gallery.floor-y)<=1&&a<r.gallery.hi&&b>r.gallery.lo)continue;
           if([...(r.features??[]),...(r.events??[])].some(f=>f.x>=(a-.6)*TILE&&f.x<(b+.6)*TILE&&Math.abs(f.y-y*TILE)<48))continue;
+          if(doors.some(d=>a*TILE<d.right+18&&b*TILE>d.left-18&&Math.abs(d.y-y*TILE)<48))continue;
           bays.push({left:a,right:b,base:y,top,seed:hash(a,y)});
         }
       }
@@ -56,10 +62,14 @@ export class TerrainBackdrop{
   private readonly g:Phaser.GameObjects.Graphics;
   private readonly bays:WallBay[];
   private readonly p:Palette;
-  constructor(scene:Phaser.Scene,private readonly r:BackdropMap){
+  private readonly doors:PortalSetting[];
+  readonly living:LivingScenery;
+  constructor(scene:Phaser.Scene,private readonly r:Region){
     this.g=scene.add.graphics().setDepth(-10);
     this.p=palettes[r.theme]??palettes.coves;
-    this.bays=terrainBays(r);
+    this.doors=doorSettings(r);
+    this.bays=terrainBays(r,this.doors);
+    this.living=new LivingScenery(scene,r,this.bays,this.doors);
   }
   draw(tx:number,ty:number){
     const {r,p,g}=this;
@@ -70,15 +80,92 @@ export class TerrainBackdrop{
       if(outside(r,x)||rock(r,x,y))continue;
       const X=x*TILE,Y=y*TILE,n=hash(x,y),low=rock(r,x,y+1),high=rock(r,x,y-1);
       const side=rock(r,x-1,y)?-1:rock(r,x+1,y)?1:0;
-      g.fillStyle(p.wall,.40).fillRect(X,Y,TILE,TILE);
+      let roof=0,floor=0;
+      for(let d=1;d<=10&&(!roof||!floor);d++){
+        if(!roof&&rock(r,x,y-d))roof=d;
+        if(!floor&&rock(r,x,y+d))floor=d;
+      }
+      const built=masonry(r.theme),mine=p.detail==='timber',natural=strata(r.theme);
+      // The near wall is a cutaway: tight corridors have more stone and
+      // tall chambers show more of the far cavern. Changes follow the roof.
+      const close=roof>0&&floor>0?Math.max(0,1-(roof+floor)/16):0;
+      const wall=stoneMix(p.wall,p.face,close*.51);
+      g.fillStyle(wall,built?.96:mine?.91:.58+close*.27).fillRect(X,Y,TILE,TILE);
+      if(built){
+        const course=(y%3)*TILE+TILE;
+        for(let i=8;i<=32;i+=12){
+          const yy=Y+i-1,joint=(((y*TILE+i)*3+(x%2)*19+course)%30)+1;
+          g.fillStyle(p.shade,.48).fillRect(X,yy,TILE,1).fillRect(X+joint,yy-9,1,9)
+            .fillStyle(p.edge,.27).fillRect(X+1,yy+1,TILE-1,1);
+        }
+      }else if(mine){
+        const seam=4+(x*7%13);
+        g.fillStyle(p.shade,.53).fillRect(X+seam,Y,2,32).fillRect(X+seam+18,Y,1,32)
+          .fillStyle(p.edge,.27).fillRect(X+seam+2,Y,1,32);
+      }else if(natural){
+        // Sparse strata tie in to the slope at the closest ceiling/floor.
+        // Deep gaps leave the parallax geology visible instead of painting a grid.
+        const tilt=n%13,face=stoneMix(p.face,p.wall,.27);
+        if(roof===1||floor===1||n%7<2){
+          const yy=floor===1?Y+TILE:roof===1?Y:Y+17;
+          const sign=floor===1?-1:1;
+          g.fillStyle(face,.39).fillPoints([{x:X,y:yy},{x:X,y:yy+sign*7},
+            {x:X+8,y:yy+sign*(tilt+7)},{x:X+22,y:yy+sign*(tilt+2)},{x:X+32,y:yy+sign*7},
+            {x:X+32,y:yy}],true)
+            .fillStyle(p.shade,.38).fillRect(X+7,yy+sign*(tilt+6),11,2);
+        }
+        if(n%7===0)g.fillStyle(p.gleam,.23).fillRect(X+18,Y+13,7,2).fillRect(X+15,Y+15,4,1);
+      }
+      // A wall vein is pinned to the ceiling boundary and continues into
+      // the cell below only where the two cells are actually open.
+      if(p.detail==='ice'||p.detail==='crystal'){
+        const anchor=high?y:!rock(r,x,y-1)&&rock(r,x,y-2)?y-1:-1;
+        if(anchor>=0){
+          const seed=hash(x,anchor),dx=(seed>>>5)%16+7,reach=18+(seed%34);
+          const from=(y-anchor)*TILE,depth=Math.min(TILE,reach-from);
+          if(depth>0){
+            g.fillStyle(p.shade,.36).fillRect(X+dx-4,Y,9,depth);
+            for(let step=0;step<depth;step+=5){
+              const strip=Math.max(1,7-Math.floor((from+step)*.14)),yy=Y+step;
+              g.fillStyle(p.face,.53).fillRect(X+dx-Math.floor(strip/2),yy,strip,Math.min(5,depth-step))
+                .fillStyle(p.gleam,.24).fillRect(X+dx-Math.floor(strip/2),yy,1,Math.min(5,depth-step));
+            }
+          }
+        }
+      }
       if(low||high){
-        const s=low?Y+TILE:Y;
-        g.fillStyle(p.shade,.72).fillRect(X,low?s-10:s,32,10)
-          .fillStyle(p.shade,.35).fillRect(X,low?s-19:s+10,32,9);
+        // Three pixel steps bind the recess to the exact floor/ceiling,
+        // without masking a tile when a narrow passage has both.
+        for(const down of [true,false]){
+          if(down?!low:!high)continue;
+          const s=down?Y+TILE:Y,depth=low&&high?7:13;
+          const sh=stoneMix(p.shade,ink,.25);
+          g.fillStyle(sh,.83).fillRect(X,down?s-4:s,32,4)
+            .fillStyle(sh,.55).fillRect(X,down?s-8:s+4,32,4);
+          if(depth>8)g.fillStyle(sh,.28).fillRect(X,down?s-depth:s+8,32,depth-8);
+          for(let j=0;j<3;j++){
+            const l=2+((n>>>(j*7))&7),d=2+((n>>>(j*5))&3);
+            g.fillStyle(sh,.42).fillRect(X+j*10+1,down?s-8-d:s+8,l,d);
+          }
+        }
       }
       if(side){
         const s=side<0?X:X+TILE;
         g.fillStyle(p.shade,.51).fillRect(side<0?s:s-9,Y,9,32);
+      }
+      // Small stone beds run across tile seams in built biomes; in
+      // organic areas the same detail breaks into chipped strata.
+      const grain=n%4;
+      if(built||grain<2){
+        const off=12+(y%3)*3;
+        const gx=(n>>>12)%13,gw=built?17+grain*3:9+grain*5;
+        g.fillStyle(p.shade,built?.51:.23).fillRect(X+gx,Y+off,Math.min(32-gx,gw),1)
+          .fillStyle(p.face,built?.40:.26).fillRect(X+gx+1,Y+off-1,Math.min(30-gx,gw-2),1);
+      }
+      if(built&&(n%3!==0||side!==0)){
+        const a=4+(n>>>7)%12,b=9+(n>>>11)%13;
+        g.fillStyle(p.shade,.30).fillRect(X+a,Y+b,14,2).fillRect(X+a+4,Y+b+2,9,2)
+          .fillStyle(p.face,.24).fillRect(X+a+1,Y+b-1,12,1);
       }
       for(let j=0;j<2;j++){
         const a=(n>>>(j*7))&15,b=(n>>>(j*7+4))&15;
@@ -87,14 +174,105 @@ export class TerrainBackdrop{
     }
     for(const b of this.bays){
       if(b.right<tx||b.left>tx+21||b.base<ty||b.top>ty+13)continue;
-      this.bay(b);
+      if(masonry(r.theme))this.windowBay(b);
+      else if(p.detail==='timber')this.mineBay(b);
+      else this.bay(b);
     }
+    for(const d of this.doors)if(d.right>=tx*TILE-10&&d.left<=(tx+21)*TILE+10&&d.y>=ty*TILE&&d.top<=(ty+13)*TILE)paintDoorSetting(g,d);
   }
+  // Room-scale stonework. Every column and sill ends on the same walkable
+  // floor as the map and fits within the ceiling/wall clearance of its bay.
+  private windowBay(b:WallBay){
+    const {g,p,r}=this,base=b.base*TILE,left=b.left*TILE+4,right=b.right*TILE-4;
+    const h=(b.base-b.top)*TILE,top=base-Math.min(h-6,146),mid=(left+right)/2;
+    const torch=r.theme==='tron'?0xd89a57:r.theme==='cripta'?0x756ba3:0xa47357;
+    const dark=stoneMix(p.shade,ink,.18);
+    g.fillStyle(dark,.94).fillRect(left,top+14,right-left,base-top-14)
+      .fillStyle(p.face,.79).fillRect(left+9,top+19,right-left-18,base-top-19);
+    const stepped=(x:number,y:number,w:number,bottom:number)=>{
+      return [{x:x-w,y:bottom},{x:x-w,y:y+18},{x:x-w+5,y:y+18},{x:x-w+5,y:y+10},
+        {x:x-5,y},{x:x+5,y},{x:x+w-5,y:y+10},{x:x+w-5,y:y+18},{x:x+w,y:y+18},{x:x+w,y:bottom}];
+    };
+    const window=top+Math.min(32,Math.floor((base-top)*.34)),bottom=base-Math.min(28,Math.max(13,(base-top)*.18));
+    if(bottom-window>=24){
+      const ext=r.theme!=='cripta';
+      const count=right-left>=150&&h>=96?2:1,span=count===2?27:0;
+      for(let j=0;j<count;j++){
+        const cx=mid+(j*2+1-count)*span,w=count===2?18:Math.min(26,(right-left)*.29);
+        g.fillStyle(dark).fillPoints(stepped(cx,window-5,w+5,bottom+3),true)
+          .fillStyle(p.edge,.92).fillPoints(stepped(cx,window-3,w+2,bottom+1),true)
+          .fillStyle(ext?stoneMix(torch,p.shade,.59):dark).fillPoints(stepped(cx,window,w,bottom),true);
+        if(ext){
+          const sill=bottom-window;
+          g.fillStyle(torch,.58).fillRect(cx-w+3,window+20,2*w-6,Math.max(1,sill-20))
+            .fillStyle(stoneMix(torch,p.gleam,.35),.45).fillRect(cx-w+5,bottom-10,2*w-10,6);
+          if(sill>=37){
+            const horizon=bottom-17;
+            g.fillStyle(stoneMix(p.shade,torch,.29),.72)
+              .fillRect(cx+4,horizon,7,17)
+              .fillRect(cx+5,horizon-6,5,6)
+              .fillRect(cx+7,horizon-10,2,4)
+              .fillRect(cx-w+4,horizon+6,w-5,11);
+          }
+          g.fillStyle(p.wall,.78).fillRect(cx-1,window+4,3,sill-4)
+            .fillRect(cx-w+2,window+Math.floor(sill*.62),2*w-4,2);
+        }else{
+          g.fillStyle(torch,.40).fillRect(cx-2,window+10,4,bottom-window-12)
+            .fillRect(cx-w+4,window+23,2*w-8,3);
+        }
+        g.fillStyle(p.shade,.9).fillRect(cx-w-4,bottom,w*2+8,5)
+          .fillStyle(p.gleam,.40).fillRect(cx-w-3,bottom,w*2+6,1);
+      }
+    }
+    for(const x of [left,right-12]){
+      g.fillStyle(dark,.86).fillRect(x,top+8,12,base-top-8)
+        .fillStyle(p.edge,.68).fillRect(x+2,top+14,4,base-top-14)
+        .fillStyle(p.shade,.9).fillRect(x-2,top+8,16,6).fillRect(x-2,base-9,16,8);
+      for(let y=base-16;y>top+12;y-=15)g.fillStyle(p.gleam,.31).fillRect(x+1,y,8,2);
+    }
+    for(let i=0;i<15;i++){
+      const n=hash(b.seed%901,i),x=left+13+(n%Math.max(1,right-left-27)),y=base-8-(n>>>11)%Math.max(1,base-top-16);
+      if(y>bottom+7||x<mid-spanForWear(right-left)||x>mid+spanForWear(right-left))
+        g.fillStyle(i%2?p.shade:p.gleam,i%2?.48:.23).fillRect(x,y,2+n%6,1+n%2);
+    }
+    g.fillStyle(dark,.82).fillRect(left,base-5,right-left,5)
+      .fillStyle(p.edge,.39).fillRect(left+7,base-6,right-left-14,1);
+  }
+
+  private mineBay(b:WallBay){
+    const {g,p}=this,base=b.base*TILE,x=b.left*TILE+6,r=b.right*TILE-6;
+    const top=Math.max(b.top*TILE+3,base-137);
+    const beam=stoneMix(p.face,p.edge,.60),dark=stoneMix(ink,p.shade,.28);
+    // Stand the entire timber frame on the floor, with lamplight contained
+    // inside it. Narrow and uneven tunnels only get the floor/wall trim.
+    g.fillStyle(dark,.91).fillRect(x,top+8,r-x,base-top-8);
+    for(let i=x+9,j=0;i<r-8;i+=11,j++){
+      const n=hash(b.seed%977,j),yy=top+9+n%5;
+      g.fillStyle(j%4?p.wall:p.face,.77).fillRect(i,yy,10,base-yy)
+        .fillStyle(p.edge,.38).fillRect(i+2,yy+12,1,base-yy-16);
+    }
+    for(const side of [-1,1]){
+      const a=side<0?x+4:r-4;
+      g.fillStyle(dark).fillRect(a-5,top+3,10,base-top-3)
+        .fillStyle(beam).fillRect(a-3,top+7,6,base-top-9)
+        .fillStyle(p.gleam,.33).fillRect(a-2,top+10,1,base-top-16);
+      g.lineStyle(5,dark).lineBetween(a,top+34,a+side*-25,top+9)
+        .lineStyle(2,beam).lineBetween(a,top+32,a+side*-24,top+8);
+      for(const y of [top+11,base-11])g.fillStyle(p.gleam,.7).fillRect(a-1,y,2,2);
+    }
+    g.fillStyle(dark).fillRect(x-1,top,r-x+2,11).fillStyle(beam).fillRect(x,top+2,r-x,5);
+    const mid=Math.round((x+r)/2),y=top+25;
+    if(base-y>29)g.fillStyle(0xd38c53,.13).fillCircle(mid,y+4,20)
+      .fillStyle(dark).fillRect(mid-5,y-7,10,16)
+      .fillStyle(0xbb7448,.91).fillRect(mid-3,y-4,6,9)
+      .fillStyle(0xe4b879,.86).fillRect(mid-1,y-2,2,7);
+  }
+
   private bay(b:WallBay){
     const {g,p}=this,base=b.base*TILE,x=b.left*TILE+10,w=(b.right-b.left)*TILE-20;
     // In short corridors read as masonry or sediment; in taller cavities a
     // recessed arch, root or mineral seam creates an actual sense of depth.
-    const h=Math.min((b.base-b.top)*TILE-5,56+b.seed%59),y=base-h,mid=x+w/2;
+    const h=Math.min((b.base-b.top)*TILE-5,70+b.seed%67),y=base-h,mid=x+w/2;
     const stone=p.detail==='stone'||p.detail==='timber', short=h<68;
     if(stone&&!(this.r.theme==='coves'&&b.seed%5>=2)){
       const shape=[{x,y:base},{x,y:y+19},{x:x+11,y:y+19},{x:x+11,y:y+10},{x:x+26,y},{x:x+w-26,y},{x:x+w-11,y:y+10},{x:x+w-11,y:y+19},{x:x+w,y:y+19},{x:x+w,y:base}];
@@ -123,9 +301,19 @@ export class TerrainBackdrop{
     }
     const root=p.detail==='roots', natural=this.r.theme==='coves';
     if(natural){
-      const x1=x+w*.26,x2=x+w*.74;
-      g.fillStyle(p.shade,.72).fillPoints([{x,y:base},{x:x+2,y:y+h*.68},{x:x1-10,y:y+h*.53},{x:x1,y:y+8},{x:x2-11,y:y+3},{x:x2+6,y:y+h*.22},{x:x+w-9,y:y+h*.61},{x:x+w,y:base}],true);
-      g.fillStyle(p.face,.42).fillTriangle(x,base,x1,y+8,x1-4,base);
+      const shape=[{x:x-5,y:base},{x:x+2,y:y+h*.62},{x:x+w*.16,y:y+h*.42},
+        {x:x+w*.31,y:y+h*.42},{x:x+w*.42,y:y+h*.18},{x:x+w*.64,y:y+h*.10},
+        {x:x+w*.75,y:y+h*.23},{x:x+w*.94,y:y+h*.47},{x:x+w+5,y:base}];
+      g.fillStyle(p.edge,.47).fillPoints(shape,true);
+      g.fillStyle(p.shade,.82).fillPoints(shape.map(pt=>({x:mid+(pt.x-mid)*.81,y:base+(pt.y-base)*.89})),true);
+      g.fillStyle(p.face,.44).fillPoints([{x:x-4,y:base},{x:x+6,y:y+h*.62},
+        {x:x+w*.31,y:y+h*.42},{x:x+w*.20,y:y+h*.69},{x:x+w*.23,y:base}],true);
+      // More than one depth plane inside the recess; breaks and ledges
+      // catch colour without outlining the whole cave like a UI panel.
+      for(let j=0;j<14;j++){
+        const n=hash(b.seed%1151,j),pX=x+w*(.16+(n%61)/100),pY=base-h*(.04+((n>>>9)%30)/100);
+        g.fillStyle(j%3?p.face:p.gleam,j%3?.48:.29).fillRect(pX,pY,3+n%15,1+n%2);
+      }
     }
     for(let i=0;i<(short?2:4);i++){
       const n=hash(b.seed%923,i),t=x+12+(n%Math.floor(w-22)),k=.28+(n%51)/100;

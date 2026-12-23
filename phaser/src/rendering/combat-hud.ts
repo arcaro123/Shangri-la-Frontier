@@ -2,6 +2,7 @@ import {keyName} from '../ui/preferences';
 import Phaser from 'phaser';
 import type {Fixture} from '../core/types';
 import type {Arena} from '../world/arena';
+import {stormNeedleId,stormChargeTime} from '../weapons/storm-needle';
 // One static HUD texture, ordinary batched rectangles for changing bars.
 // Avoid regenerating rounded Graphics paths or uploading text every frame.
 export class CombatHud{
@@ -131,8 +132,15 @@ export class CombatHud{
    if(this.slots[i].texture.key!==key)this.slots[i].setTexture(key);
    this.text(this.names[i],weapon.name,selected?(ranged?'#ebcd8c':'#e1e1f0'):'#9696a0');
    const icon='hud-weapon_'+id;if(this.icons[i].texture.key!==icon)this.icons[i].setTexture(icon).setDisplaySize(36,36);
+   if(id===stormNeedleId){
+    const charge=p.stormCharge?.slot===i?p.stormCharge:undefined;
+    this.ammo[i].setVisible(true);this.reloadBack[i].setVisible(!!charge);
+    this.text(this.ammo[i],charge?(charge.seconds>=stormChargeTime?'Deixa anar':Math.floor(charge.seconds/stormChargeTime*100)+'%'):'Mantén',charge?'#c5ecff':'#9889ba');
+    this.bar(this.reload[i],charge?Math.floor(charge.seconds/stormChargeTime*120):0,0x978fff);
+    continue;
+   }
    this.ammo[i].setVisible(!!weapon.ammo);this.reloadBack[i].setVisible(!!weapon.ammo);
-   if(weapon.ammo){const max=p.ammoMax(id),amt=Math.max(0,p.ammo[id]??max);this.text(this.ammo[i],Math.floor(amt)+'/'+Math.floor(max),amt>=1?'#ffe6a0':'#ff6e64');this.bar(this.reload[i],Math.floor(120*(amt>=max?1:amt-Math.floor(amt))))}
+   if(weapon.ammo){const max=p.ammoMax(id),amt=Math.max(0,p.ammo[id]??max);this.text(this.ammo[i],Math.floor(amt)+'/'+Math.floor(max),amt>=1?'#ffe6a0':'#ff6e64');this.bar(this.reload[i],Math.floor(120*(amt>=max?1:amt-Math.floor(amt))),0xffc86e)}
    else this.reload[i].setVisible(false);
   }
  }

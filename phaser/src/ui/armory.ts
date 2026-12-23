@@ -21,6 +21,7 @@ export function armory(to:HTMLElement,f:Fixture,h:Legacy,balance:number,unlock:(
     const types:Record<string,string>={melee:'Cos a cos',ranged:'Distància',magic:'Màgia',shield:'Defensa'};
     add(card,'small',types[weapon.kind]??'Equipament');
     add(card,'h3',weapon.name);
+    if(weapon.proj==='storm_needle')add(card,'p',weapon.desc);
     const button=add(card,'button',known?'Ja surt als cofres':'Desbloqueja · '+brases(price));
     button.disabled=known||balance<price;
     button.setAttribute('aria-label',known?weapon.name+' · Desbloquejada':'Desbloqueja '+weapon.name+' · '+brases(price));

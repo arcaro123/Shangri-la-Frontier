@@ -1,16 +1,27 @@
 import type Phaser from 'phaser';
 import type {Landmark} from '../world/region';
 import {terrainPalette} from './terrain-tone';
+import {brass,ink,stoneMix} from './world-material';
 
 /** Environmental ironwork: the monument and jambs remain when the fight
  * ends; only the illuminated seal changes with encounter state. */
 export function sealedZone(g:Phaser.GameObjects.Graphics,o:Landmark,locked:boolean,left:number,top:number,time:number,theme='coves',spent=false){
   const guard=o.kind==='boss',x=o.x,y=o.y,lo=o.left??x-90,hi=o.right??x+90;
   if(hi<left-80||lo>left+720||y<top-50||y>top+510)return;
-  const {rim,shadow}=terrainPalette(theme),gold=guard?0xdc9e9b:0xcfb280;
+  const {rim,shadow}=terrainPalette(theme),gold=guard?stoneMix(brass,0xdc9e9b,.54):brass;
+  const face=stoneMix(shadow,rim,.27);
   const pulse=spent?.24:locked?.78+.12*Math.sin(time*5):.53;
   if(x>left-76&&x<left+716){
     const c=y-70;
+    // The monument sits in a shallow vault whose masonry widens down
+    // into the same floor as the surrounding arena.
+    for(let i=0;i<8;i++){
+      const radius=[21,32,41,46,49,49,49,49][i],yy=c-30+i*12;
+      g.fillStyle(ink,.52).fillRect(x-radius,yy,radius*2,12)
+        .fillStyle(face,.52).fillRect(x-radius,yy,5,11).fillRect(x+radius-5,yy,5,11)
+        .fillStyle(rim,.23).fillRect(x-radius+1,yy+1,8,1).fillRect(x+radius-9,yy+1,8,1);
+    }
+    g.fillStyle(face,.71).fillRect(x-53,y-9,20,7).fillRect(x+33,y-9,20,7);
     // The insignia is part of the central stone relief, joined to its plinth.
     g.fillStyle(shadow,.91).fillRect(x-30,c,60,70).fillRect(x-24,c-20,48,21).fillRect(x-14,c-26,28,8)
       .fillStyle(rim,.36).fillRect(x-30,c,5,67).fillRect(x+25,c,5,67).fillRect(x-23,c-19,46,3)

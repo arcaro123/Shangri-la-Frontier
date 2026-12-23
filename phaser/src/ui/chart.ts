@@ -112,8 +112,8 @@ export class Chart{
     const map=chartShape(r,(x,y)=>this.seen(x,y),zones);
     const rects=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges)p.rect(x,y,a-x,b-y);return p};
     const lines=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges){p.moveTo(x,y);p.lineTo(a,b)}return p};
-    const fills=[['#354b95',rects(map.fills.route)],['#94621a',rects(map.fills.haven)],
-      ['#8a3367',rects(map.fills.danger)],['#245f69',rects(map.fills.exit)]] as const;
+    const fills=[['#4c6872',rects(map.fills.route)],['#86633b',rects(map.fills.haven)],
+      ['#825258',rects(map.fills.danger)],['#3e665f',rects(map.fills.exit)]] as const;
     const walls=lines(map.walls),decks=lines(map.decks),frontier=lines(map.frontier);
     const glyphs=new Map(order.map(key=>[key,new Path2D(symbols[key][2])]));
     const dialog=document.createElement('dialog');
@@ -188,11 +188,11 @@ export class Chart{
       for(const [color,path] of fills){ctx.fillStyle=color;ctx.fill(path)}
       const stroke=(path:Path2D,color:string,width:number)=>{ctx.strokeStyle=color;ctx.lineWidth=width/scale;ctx.stroke(path)};
       ctx.lineCap='square';ctx.lineJoin='miter';
-      stroke(decks,'#9bafe8b0',Math.min(2.2,scale*.55));
-      stroke(walls,'#180f2ad0',4.4);
-      stroke(walls,'#f1dfd2',2);
+      stroke(decks,'#a9baceb8',Math.min(2.2,scale*.55));
+      stroke(walls,'#121b1cdb',4.4);
+      stroke(walls,'#ead1a8',2);
       ctx.lineCap='butt';
-      stroke(frontier,'#8fa6ee60',1.25);
+      stroke(frontier,'#8faebf85',1.25);
       ctx.restore();
       const occupied:Point[]=[];
       for(const mark of marks){
@@ -202,7 +202,7 @@ export class Chart{
         const [label,color]=symbols[mark.kind];
         ctx.save();ctx.translate(px,py);
         if(mark.kind==='player'){ctx.shadowBlur=14;ctx.shadowColor=color;ctx.scale(1.25,1.25)}
-        ctx.beginPath();ctx.fillStyle='#0c1520';ctx.arc(0,0,8.5,0,2*Math.PI);ctx.fill();
+        ctx.beginPath();ctx.fillStyle='#141b1e';ctx.arc(0,0,8.5,0,2*Math.PI);ctx.fill();
         ctx.shadowBlur=0;ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.lineJoin='round';
         const glyph=glyphs.get(mark.kind)!;
         if(mark.kind==='player'||mark.kind==='bench'){ctx.fillStyle=color;ctx.fill(glyph)}
@@ -212,7 +212,7 @@ export class Chart{
           ctx.font='600 12px system-ui';ctx.textAlign='center';
           const width=ctx.measureText(label).width+14;
           if(px>width/2&&px<w-width/2&&py>37&&!occupied.some(([a,b])=>Math.abs(a-px)<width/2+9&&Math.abs(b-py+25)<18)){
-            ctx.fillStyle='#0c1520ee';ctx.fillRect(px-width/2,py-36,width,19);
+            ctx.fillStyle='#141b1eee';ctx.fillRect(px-width/2,py-36,width,19);
             ctx.fillStyle=color;ctx.fillText(label,px,py-22);
           }
         }

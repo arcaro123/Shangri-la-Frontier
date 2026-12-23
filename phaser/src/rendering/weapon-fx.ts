@@ -12,6 +12,7 @@ function attackColor(a:Attack){
   const w=a.weapon;
   if(w.kind==='magic'){
     if(w.proj==='ice'||w.id==='bacul_gel')return 0x78e5ff;
+    if(w.proj==='storm_needle')return 0x9fbfff;
     if(w.proj==='lightning'||w.id==='tom_llamps')return 0xe9ca7a;
     if(w.proj==='veri'||w.id==='bacul_veri')return 0xb8ef65;
     if(w.proj==='fire'||w.id==='bacul_foc')return 0xff9a55;

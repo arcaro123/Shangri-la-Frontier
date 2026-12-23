@@ -55,6 +55,7 @@ export function swapWeapons(run:Expedition,close:()=>void){
     add(identity,'h3',w.name);
     const numbers=add(parent,'p',decimal(data.damage)+' de dany base · '+decimal(data.recovery)+' s de recuperació');
     numbers.className='numbers';
+    if(w.proj==='storm_needle')add(parent,'p','Mantén 0,9 s i deixa anar: '+decimal(data.damage*68/16)+' de dany base carregat. Travessa fins a tres enemics.');
     for(const id of gear.mods){const affix=run.f.rules?.affixes[id];if(affix)add(parent,'p',affix[7])}
     if(gear.q===4&&run.f.rules?.legends[gear.id])add(parent,'p',run.f.rules.legends[gear.id][0]);
   }

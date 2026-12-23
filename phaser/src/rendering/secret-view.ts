@@ -4,6 +4,8 @@ import {enhancedSecret} from '../world/secret-room';
 import {prefs} from '../ui/preferences';
 import {fieldLight} from './field-lighting';
 import {finishOf} from '../weapons/gear';
+import {ink,brass,stoneMix} from './world-material';
+import {terrainPalette} from './terrain-tone';
 
 const colors=[0xf1ba86,0xe29d55,0x98ce88,0xa7dfff,0xc0adff,0xffdb91,0xf2a4a4,0x8bdccf];
 type Art=Phaser.GameObjects.Graphics;
@@ -33,7 +35,7 @@ export class SecretView{
     this.light.setVisible(false);
     for(const item of this.offers)item.setVisible(false);
     if(!enhancedSecret(r))return;
-    const c=colors[r.id],onscreen=(x:number,y:number)=>x>=left-90&&x<=left+730&&y>=top-45&&y<=top+440;
+    const c=colors[r.id],stone=stoneMix(terrainPalette(r.theme).shadow,terrainPalette(r.theme).rim,.30),onscreen=(x:number,y:number)=>x>=left-90&&x<=left+730&&y>=top-45&&y<=top+440;
     const age=run.secretPulse?(run.arena.ticks-run.secretPulse.tick)/60:10;
     const pulse=prefs.reduceMotion?1:.66+.24*Math.sin(time*3.1);
     // Tiny fractures are visible only at arm's length. No map marker or label.
@@ -57,7 +59,7 @@ export class SecretView{
     if(!run.transit.found.size)return;
     for(const o of r.objects){
       if(o.kind!=='lore'||!o.id||!onscreen(o.x,o.y))continue;
-      const {x,y}=o,dark=0x1a202e;
+      const {x,y}=o,dark=ink;
       if(o.id.startsWith('stone')){
         const j=Number(o.id.slice(5)),lit=run.solved?run.r.mystery!.answer.includes(j):run.steps.includes(j);
         g.fillStyle(dark,.98).fillRect(x-17,y-5,34,5).fillRoundedRect(x-13,y-36,26,32,4)
@@ -73,9 +75,16 @@ export class SecretView{
       }
       if(o.id==='clue'){
         // Broken arch, sockets, and a small lit lectern distinguish the puzzle.
-        g.lineStyle(4,dark,1);path(g,x,y,[-44,0,-44,-61,-32,-82,-15,-90,15,-90,32,-82,44,-61,44,0]);
-        g.lineStyle(2,c,.50);path(g,x,y,[-42,-3,-42,-59,-31,-80,-15,-88,15,-88,31,-80,42,-59,42,-3]);
-        for(const d of [-1,1]) for(let j=0;j<4;j++)g.fillStyle(c,.20+.12*(j%2)).fillRect(x+d*41-3,y-15-j*12,6,3);
+        for(let j=0;j<10;j++){
+          const w=[17,31,40,47,50,51,51,51,51,52][j],yy=y-90+j*9;
+          g.fillStyle(dark,.58).fillRect(x-w,yy,w*2,9);
+          for(const d of [-1,1]){
+            const a=x+d*(w-5)-4;
+            g.fillStyle(stone,.94).fillRect(a,yy+1,9,8)
+              .fillStyle(stoneMix(stone,brass,.50),.45).fillRect(a+1,yy+1,6,1);
+          }
+        }
+        g.fillStyle(stone,.9).fillRect(x-57,y-4,17,4).fillRect(x+40,y-4,17,4);
         g.fillStyle(dark,1).fillRoundedRect(x-16,y-34,32,34,4)
           .lineStyle(1,c,.85).strokeRoundedRect(x-16,y-34,32,34,4);
         path(g,x,y,[-10,-26,0,-23,10,-26]);path(g,x,y,[-9,-21,0,-18,9,-21]);
@@ -108,8 +117,8 @@ export class SecretView{
     if(run.secretOffering)run.secretPads.forEach(({x,y,gear},i)=>{
       if(!onscreen(x,y))return;
       const style=finishOf(gear),color=style.color,active=run.secretPad===i;
-      g.fillStyle(0x171b28,1).fillRoundedRect(x-18,y-6,36,6,2)
-        .fillRect(x-10,y-18,20,12)
+      g.fillStyle(ink,1).fillRoundedRect(x-18,y-6,36,6,2)
+        .fillStyle(stone).fillRect(x-10,y-18,20,12)
         .lineStyle(1.4,color,active?1:.75).strokeEllipse(x,y-7,37,11)
         .lineBetween(x-10,y-18,x+10,y-18);
       const h=y-36-(prefs.reduceMotion?0:Math.sin(time*3+i*Math.PI)*1.6);
