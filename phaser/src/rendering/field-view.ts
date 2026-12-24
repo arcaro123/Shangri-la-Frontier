@@ -1,3 +1,4 @@
+import {BiomeHazardView} from './biome-hazard-view';
 import {aerialHeadroom} from '../animations/boss-body';
 import {SecretView} from './secret-view';
 import {MiniMap} from '../ui/minimap';
@@ -17,6 +18,7 @@ import {prefs} from '../ui/preferences';
 
 type Text=Phaser.GameObjects.Text;
 export class FieldView{
+  private hazards:BiomeHazardView;
   readonly map:Chart;
   readonly mini:MiniMap;
   private land:Landscape;
@@ -45,6 +47,7 @@ export class FieldView{
     this.weaponLootView=new WeaponLootView(scene);
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
+    this.hazards=new BiomeHazardView(scene,run.r.theme);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.zoneArt=scene.add.graphics().setDepth(-5.4);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66).setVisible(scene.game.canvas.width>640);
@@ -96,6 +99,7 @@ export class FieldView{
         .fillStyle(0xfff0b3).fillRect(Math.round(s.x)-1,Math.round(s.y)-1,2,2);
     }
     run.pitfalls.draw(g,left,top,t);
+    this.hazards.draw(run.hazards,left,top,prefs.reduceMotion);
     run.sites.draw(g,left,top,t);
     const zone=this.zoneArt.clear();
     for(let i=0;i<r.objects.length;i++){

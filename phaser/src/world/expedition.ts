@@ -12,6 +12,7 @@ import {Arena} from './arena';
 import {TILE,isCompact,type Landmark,type Region,type Point,type Spawn} from './region';
 import {Transit} from './transit';
 import {keyName} from '../ui/preferences';
+import {BiomeHazards} from './biome-hazards';
 import {Pitfalls} from './pitfalls';
 import {Features} from './features';
 import {Sites} from './sites';
@@ -80,6 +81,7 @@ export class Expedition{
   private readonly ambushChests=new Set<number>();
   readonly transit:Transit;
   readonly pitfalls:Pitfalls;
+  readonly hazards:BiomeHazards;
   readonly sites:Sites;
   readonly features:Features;
   readonly cleared=new Set<number>();
@@ -149,6 +151,7 @@ export class Expedition{
     this.arena=new Arena(f);
     this.transit=new Transit(r,walkableCabins);
     this.pitfalls=new Pitfalls(r);
+    this.hazards=new BiomeHazards(r);
     this.sites=new Sites(r,f.fracture??0);
     this.features=new Features(this);
     this.rewards=new Rewards(this);
@@ -188,7 +191,7 @@ export class Expedition{
     this.f.actors=this.initial;
     this.f.kit=[...old.p.kit];
     this.arena=new Arena(this.f);
-    this.features.bind();this.rewards.bind();
+    this.features.bind();this.rewards.bind();this.hazards.reset();
     if(this.journey?.home)this.journey.home.defeats++;
     const p=this.arena.p;
     p.hp=p.shownHp=p.maxHp+=this.hearts*20;
@@ -364,6 +367,7 @@ export class Expedition{
       }
       const drop=this.weaponLoot.nearest();
       if(drop){this.weaponLoot.choose(drop);return true}
+      if(this.hazards.light(a))return true;
     }
     const i=this.nearest(),o=this.r.objects[i];
     if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){a.cues.push('lift');if(!this.transit.riding)this.say('L’ascensor és de camí · Espera a la marca',2);return true}
@@ -411,6 +415,7 @@ export class Expedition{
     const a=this.arena,p=a.p,found=this.transit.found.size;
     const site=this.sites.step(a,dt,!!this.active||this.transit.riding);
     p.biomeSpeed=site.speed;
+    p.terrainTraction=this.hazards.traction;
     if(site.message)this.say(site.message,site.duration);
     if(site.reward){this.cells+=site.reward;a.cues.push('pickup')}
     this.transit.prepare(p,a.tiles);
@@ -426,6 +431,7 @@ export class Expedition{
     this.rewards.update(dt);
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
+    this.hazards.step(a,dt,!!this.active||this.transit.riding||this.departure);
     this.stepSecret(dt,input);
   }
 }

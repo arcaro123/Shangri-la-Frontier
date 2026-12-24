@@ -47,7 +47,7 @@ export const storyScenery:Record<string,readonly Tableau[]>={
   ],
   fortalesa:[
     s('La guàrdia del passadís',['wall',-9,1.04],['bones',-2,.94],['plaque',22,1],['flag',-26,.73,-56],['rubble',34,.71]),
-    s('El rastell mig caigut',['arch',0,1.14],['grate',-5,1.12],['chain',23,.78,-51],['rubble',-38,.72]),
+    s('La volta esquerdada',['pier',-25,.94],['arch',0,1.14],['chain',23,.78,-51],['rubble',-38,.72]),
     s('La garita abandonada',['wall',-12,1.17],['pier',-34,.94],['flag',-34,.8,-54],['gear',25,.92],['pack',42,.66]),
     s('El pont llevadís trencat',['bridge',0,1.15],['chain',-36,.9,-52],['chain',31,.58,-49],['gear',17,.83]),
     s('El pati de les estàtues caigudes',['statue',15,1.11],['head',-25,1.09],['plaque',-5,.84],['rubble',37,.77]),

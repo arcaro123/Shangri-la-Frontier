@@ -11,6 +11,7 @@ const GROUND_GRACE=.11,JUMP_QUEUE=.15,JUMP_RISE=.055,ROLL_TIME=.34,ROLL_QUEUE=.1
 export class Player implements Body{
   safePosition?:[number,number];
   biomeSpeed=1;
+  terrainTraction=1;
   readonly visual=new PlayerVisualMotion();hitWall=0;
   x:number;y:number;w:number;h:number;prevX:number;prevY:number;vx=0;vy=0;ground=true;stepUp=true;readonly cornerNudge:number;
   hp:number;shownHp:number;maxHp:number;face=1;invuln=0;stun=0;
@@ -215,7 +216,7 @@ export class Player implements Body{
       if(this.stun<=0){
         const reverse=dir!==0&&this.vx*dir<0;
         const acceleration=this.nativeMovement?(this.ground?(dir?3800:4400):2600):this.ground?(dir?(reverse?6800:3800):5400):(dir?(reverse?3400:2600):2100);
-        this.vx=approach(this.vx,healing?0:dir*speed,acceleration*dt);
+        this.vx=approach(this.vx,healing?0:dir*speed,acceleration*dt*(this.ground?this.terrainTraction:1));
         if(dir&&!this.attack&&!healing)this.face=dir;
       }
       if(!this.styledAttacks&&this.lunge>0&&this.attack)this.vx=this.face*(this.attack.weapon.lunge??150);

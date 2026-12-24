@@ -12,7 +12,7 @@ const overlap=(a:{left:number;right:number;top:number;bottom:number},b:typeof a)
   a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top;
 const rules=JSON.parse(readFileSync('public/fixture/world/rules.json','utf8'));
 
-it('puts windows beside, never in front of, the walled-in grate and columns',()=>{
+it('puts windows beside the blind masonry niche and columns',()=>{
   const b:WallBay={left:10,right:17,top:4,base:9,seed:123};
   const a=fortressElevation(b);
   expect(a.openings.map(o=>o.kind)).toEqual(['sealed','window','window']);
