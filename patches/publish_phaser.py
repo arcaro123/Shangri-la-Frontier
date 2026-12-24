@@ -19,6 +19,7 @@ def publish(root, revision):
                    cwd=SOURCE, check=True, timeout=360)
     subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
                    cwd=PHASER, check=True, timeout=150)
+    # The armory smoke test enters its refuge through the real, key-gated portal.
     subprocess.run([ 'npm', 'test', '--', '--minWorkers', '1', '--maxWorkers', '2', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
                     'tests/traversal.test.ts', 'tests/boss-progression.test.ts', 'tests/boss-body.test.ts', 'tests/boss-cels.test.ts', 'tests/final-bosses.test.ts', 'tests/exit-key.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',

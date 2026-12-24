@@ -62,7 +62,15 @@ it('makes a weapon eligible only after purchasing its blueprint, without grantin
   expect(Array.from({length:100},(_,i)=>from(i*32))).not.toContain(pick);
   expect(blueprint(h,g.f,pick,unlockPrice(pick)-1).spent).toBe(0);
   for(const [i,o] of r.objects.entries())if(o.kind==='boss')g.cleared.add(i);
-  g.departure=true;g.cells=500;const baseKit=g.arena.p.kit.slice();
+  g.setPosition(r.portal);
+  expect(g.use()).toBe(false); // The forge cannot be reached without the key.
+  const key=r.exitKey!;
+  g.setPosition([key.x,key.y]);
+  expect(g.use()).toBe(true);
+  g.setPosition(r.portal);
+  expect(g.use()).toBe(true);
+  expect(g.departure).toBe(true);
+  g.cells=500;const baseKit=g.arena.p.kit.slice();
   const refuge=new Refuge(g);
   expect(refuge.unlockWeapon(pick)).toBe('');
   expect(j.cells).toBe(500-unlockPrice(pick));
