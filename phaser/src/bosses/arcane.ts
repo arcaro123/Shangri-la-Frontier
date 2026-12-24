@@ -120,7 +120,9 @@ export const arcane:Record<string,BossKit>={
       b.face();
       const e=b.e,[lo,hi]=bounds(b);
       const tx=clamp(b.a.p.cx+Math.sin(e.time*.9)*200,lo,hi);
-      const ty=b.floor-190+Math.sin(e.time*2)*25;
+      // In campaign, move into jumping range after a cast. The original
+      // comparison and practice controller retain their native hover height.
+      const ty=b.floor-(b.pace?145:190)+Math.sin(e.time*2)*25;
       e.vx=clamp((tx-e.cx)*1.6,-200,200);
       e.vy=clamp((ty-e.cy)*2.5,-180,180);
     },

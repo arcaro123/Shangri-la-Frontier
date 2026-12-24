@@ -10,10 +10,10 @@ export interface GuardianFrame extends Layer{
 /** Preserve the Dragon and King's two overlapping poses in simulation time.
  * The renderer may draw a frame twice or skip one without advancing this clock.
  */
-export function sampleGuardian(b:Director,flow:GuardianFlow):GuardianFrame{
+export function sampleGuardian(b:Director,flow:GuardianFlow,expressive=false):GuardianFrame{
   const {e,a}=b,n=e.spec.sheet,phase=b.phase(),c=a.f.clips[n];
   const sample=guardianPose(n,c,{
-    time:b.time,state:e.state,age:e.age,vx:e.vx,vy:e.vy,ground:e.ground,dead:e.dead,
+    expressive,sheet:n,motion:b.motion,time:b.time,state:e.state,age:e.age,vx:e.vx,vy:e.vy,ground:e.ground,dead:e.dead,
     face:e.face,alpha:b.alpha,fadeIn:b.fadeIn,flying:e.flying,script:!!b.script,
     tele:b.tele,tell:b.tell,swing:b.swing,action:b.action,actionAge:b.time-b.actionAt,
     warning:b.special.warning,pulse:b.special.pulse,hurtUntil:e.hurtUntil,

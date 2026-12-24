@@ -1,3 +1,4 @@
+import {aerialHeadroom} from '../animations/boss-body';
 import {SecretView} from './secret-view';
 import {MiniMap} from '../ui/minimap';
 import {openRefuge} from '../ui/refuge';
@@ -64,7 +65,10 @@ export class FieldView{
     const intended=prefs.reduceMotion?0:clamp(p.vx*.16,-46,46);
     this.lead+=(intended-this.lead)*eased;
     const dx=clamp(px+this.lead-320,0,r.w*TILE-640);
-    const dy=clamp(py-226,0,r.h*TILE-360);
+    const guardian=a.director?.major&&run.active?a.director.e:undefined;
+    const lift=guardian&&!guardian.dead&&!guardian.ground
+      ?aerialHeadroom(px,py,py-226,guardian.cx,guardian.y-(guardian.flying?34:63),prefs.reduceMotion):0;
+    const dy=clamp(py-226-lift,0,r.h*TILE-360);
     // Keep the horizon steady on the one-tile ramps and small landings.
     const blend=1-Math.exp(-Math.min(ms,100)/85);
     this.x=!Number.isFinite(this.x)||Math.abs(this.x-dx)>300?dx:this.x+blend*(dx-this.x);
@@ -74,7 +78,7 @@ export class FieldView{
     const t=a.ticks/60;
     this.land.draw(left,top,t,px,py-p.h/2);
     this.tone.draw(left,top);
-    this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked);
+    this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked,run.hasExitKey);
     this.secrets.draw(run,left,top,t);
     this.shade.setPosition(left,top);
     const g=this.overlay.clear();

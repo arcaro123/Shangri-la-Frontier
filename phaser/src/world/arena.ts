@@ -1,3 +1,4 @@
+import type {bossPace} from '../bosses/progression';
 import {Fixture,Input,overlap} from '../core/types';
 import {Tiles} from '../physics/tiles';
 import {Player} from '../player/player';
@@ -16,7 +17,7 @@ import {shotPool,shoot,fireWeapon,stepProjectiles,explode} from '../combat/proje
 export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
-export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[]};
+export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'};
 export class Arena{
   /** Opt in for gameplay. The unmodified mode is used by native comparison traces. */
   enemyPolish=false;
@@ -44,12 +45,12 @@ export class Arena{
     const boss=this.enemies.find(e=>e.spec.boss);
     if(boss)this.bindGuardian(boss);
   }
-  bindGuardian(boss:Enemy){
+  bindGuardian(boss:Enemy,pace?:ReturnType<typeof bossPace>){
     const f=this.f;
     this.guardian=undefined;this.director=undefined;
     if(f.guardianId&&f.guardianId!=='CapitaBoss'){
-      this.director=new Director(this,boss,f.guardianId);
-    }else this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)})}
+      this.director=new Director(this,boss,f.guardianId,pace);
+    }else this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)},pace)}
   summon(key:string,x:number,bottom:number,size:EnemySize='petit'){
     const spec=this.f.roster?.[key]?.sizes[size];
     if(!spec||!this.director||this.director.e.dead)return;

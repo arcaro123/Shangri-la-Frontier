@@ -6,19 +6,14 @@ import type {Point,Region} from './region';
 
 type Graphics=Phaser.GameObjects.Graphics;
 type Trap={
-  kind:'spikes'|'fire'|'dart';x:number;y:number;dir:number;
+  kind:'spikes'|'dart';x:number;y:number;dir:number;
   t:number;warning:number;flash:number;
 };
 
-// SpikeTrap.state and FireVent.state share three states, but have different
-// periods. Both the renderer and collisions sample the same local clock.
+// The renderer and collisions sample the same local clock.
 function stage(tr:Trap){
-  if(tr.kind==='spikes'){
-    const k=tr.t%3;
-    return k<1.9?0:k<2.4?1:2;
-  }
-  const k=tr.t%4.4;
-  return k<2.8?0:k<3.5?1:2;
+  const k=tr.t%3;
+  return k<1.9?0:k<2.4?1:2;
 }
 
 /** Generated level hazards. Call after the arena advances projectiles, so a
@@ -31,7 +26,7 @@ export class Pitfalls{
 
   constructor(private readonly region:Region){
     for(const {kind,id,x,y,dir,phase} of region.objects){
-      if(kind!=='trap'||(id!=='spikes'&&id!=='fire'&&id!=='dart'))continue;
+      if(kind!=='trap'||(id!=='spikes'&&id!=='dart'))continue;
       this.traps.push({kind:id,x,y,dir:dir===-1?-1:1,t:id==='dart'?0:phase??0,warning:0,flash:0});
     }
   }
@@ -94,9 +89,7 @@ export class Pitfalls{
       tr.t+=dt;
       if(tr.kind==='dart'){this.dart(tr,a,dt);continue}
       if(stage(tr)!==2)continue;
-      const spikes=tr.kind==='spikes';
-      const box=spikes?{x:x-14,y:y-22,w:28,h:24}:{x:x-40,y:y-130,w:80,h:130};
-      if(overlap(box,p.hurtbox()))p.damage(spikes?1.5:1.8,x);
+      if(overlap({x:x-14,y:y-22,w:28,h:24},p.hurtbox()))p.damage(1.5,x);
     }
     if(p.hp<before){
       a.cues.push('hurt');
@@ -110,8 +103,7 @@ export class Pitfalls{
       const {x,y}=tr;
       if(x<=left-80||x>=left+720||y<=top-200||y>=top+480)continue;
       if(tr.kind==='dart')rune(g,tr);
-      else if(tr.kind==='spikes')plate(g,tr);
-      else vent(g,tr);
+      else plate(g,tr);
     }
   }
 }
@@ -147,20 +139,4 @@ function plate(g:Graphics,tr:Trap){
   }
   if(st===1&&Math.floor(t*14)%2)glow(g,x,y-10,0xffbe5a,26,.6);
   if(st===2)g.lineStyle(1,0x5c5458).lineBetween(x-14,y-7,x+14,y-7);
-}
-
-function vent(g:Graphics,tr:Trap){
-  const {x,y,t}=tr,st=stage(tr);
-  g.fillStyle(0x33262b).fillRect(x-40,y-9,80,10)
-    .lineStyle(1,0x8c7977).strokeRect(x-40,y-9,80,9);
-  for(let i=0;i<9;i++){
-    const left=x-36+i*9;
-    g.fillStyle(st?0xff8832:0x754836).fillRect(left,y-7,5,4);
-    if(st===2){
-      const h=126*(.55+.45*Math.sin(t*30+i*1.3));
-      g.fillStyle(0xff6e28+i*0xe00).fillTriangle(left,y-4,left+4,y-h,left+10,y-4);
-    }
-  }
-  if(st===1&&Math.floor(t*16)%2)glow(g,x,y-6,0xff963c,44,.8);
-  if(st===2)glow(g,x,y-60,0xff963c,120,.95*(1-.3*(t%4.4-3.5)/.9));
 }

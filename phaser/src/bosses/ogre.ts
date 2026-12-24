@@ -1,3 +1,4 @@
+import type {bossPace} from './progression';
 /** CapitaBoss port from assembled minibosses.py, bosses.py, boss_identity.py.
  * Generator delays and conditions follow native script semantics.
  * Seeded TS selection is reproducible, not Python random stream parity.
@@ -20,7 +21,7 @@ export class OgreController{
   idle=1;tele=0;tell=0;swing=0;time=0;actionAt=-Infinity;action:Pattern|null=null;history:Pattern[]=[];
   special={phase:1,cool:4.5,warning:0,rest:0,chain:0,cycle:0,zones:[] as number[]};
   seed:number;
-  constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
+  constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects,readonly pace?:ReturnType<typeof bossPace>){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
   get arena():[number,number]{return this.e.spec.arena??[0,this.f.width]}
   phase(){const {hp,maxHp}=this.e;return hp>maxHp*.66?1:hp>maxHp*.33?2:3}
   face(p:{cx:number}){this.e.face=p.cx>this.e.cx?1:-1}
@@ -28,16 +29,16 @@ export class OgreController{
     this.action=kind;this.history=[...this.history,kind].slice(-3);
     this.script=this.pattern(kind,p);this.condition=null;this.wait=0;this.e.vx=0;
   }
-  private warning(t:number){this.e.enter('windup',t);this.tele=Math.max(.53,t);this.tell=this.tele;return this.tele}
+  private warning(t:number){this.tele=Math.max(.53,t)+(this.pace?.warning??0);this.e.enter('windup',this.pace?this.tele:t);this.tell=this.tele;return this.tele}
   private *pattern(kind:Pattern,p:{cx:number}):Generator<Yield>{
     const e=this.e;
     if(kind==='swipe'){
-      const repetitions=e.hp<e.maxHp*.5?3:2;
+      const repetitions=e.hp<e.maxHp*(this.pace?.rematch ? .66 : .5)&&this.pace?.chain!==false?3:2;
       for(let i=0;i<repetitions;i++){
         this.face(p);yield this.warning(.42);
-        e.enter('attack',.2);e.vx=e.face*440;this.swing=.2;this.fx.cue?.('heavy');
+        e.enter('attack',.2);e.vx=e.face*(this.pace?.rematch&&this.phase()>=2?500:440);this.swing=.2;this.fx.cue?.('heavy');
         this.fx.hazard(()=>({x:e.cx+(e.face>0?0:-96),y:e.y+e.h-74,w:96,h:70}),.18,e.spec.dmg);
-        yield .2;e.vx=0;yield .18;
+        yield .2;e.vx=0;yield this.pace?.rematch&&this.phase()>=2 ? .12 : .18;
       }
       e.enter('idle',0);yield .25;
     }else if(kind==='charge'){
@@ -45,8 +46,9 @@ export class OgreController{
       e.enter('charge',0);e.vx=e.face*480;this.fx.cue?.('heavy');
       const start=this.time,[lo,hi]=this.arena,t=this.f.tile;
       yield ()=>!!e.hitWall||this.time>start+1.2||e.cx<lo+3*t-40||e.cx>hi-3*t+40;
-      e.vx=0;e.enter('dizzy',1.3);e.armor=false;e.vulnerability=1.6;
-      this.fx.impact(e.cx+e.face*30,e.cy);yield 1.3;
+      const exposed=this.pace?.rematch&&this.phase()>=2 ? 1.05 : 1.3;
+      e.vx=0;e.enter('dizzy',exposed);e.armor=false;e.vulnerability=1.6;
+      this.fx.impact(e.cx+e.face*30,e.cy);yield exposed;
       e.enter('idle',0);e.armor=true;e.vulnerability=1;
     }else{
       this.face(p);yield this.warning(.45);
@@ -86,7 +88,7 @@ export class OgreController{
     if(this.condition){if(this.condition())this.condition=null;else return}
     this.wait-=dt;if(this.wait>0)return;
     const next=this.script.next();
-    if(next.done){this.script=null;this.idle=Math.max(this.e.hp>this.e.maxHp*.5?.9:.55,.85);return}
+    if(next.done){this.script=null;this.idle=Math.max(this.e.hp>this.e.maxHp*.5?.9:.55,.85)+(this.pace?.recovery??0);return}
     if(typeof next.value==='function')this.condition=next.value;else this.wait=next.value;
   }
   // CapitaBoss cross formation. Fracture 5 also enables it in phase one.
@@ -113,7 +115,7 @@ export class OgreController{
       for(const x of s.zones)this.fx.impact(x,y-20);
       if(s.zones.some(x=>Math.abs(p.cx-x)<34&&y-92<p.cy&&p.cy<y+4&&tiles.clear(x,y-32,p.cx,p.cy)))p.damage((10+phase*2)/12,this.e.cx);
       s.zones=[];this.idle=Math.max(this.idle,.65);
-      if((phase===3||((this.f.fracture??0)>=5&&phase>=2))&&!s.chain){s.chain=1;s.cool=.65}
+      if((phase===3&&this.pace?.chain!==false||((this.f.fracture??0)>=5&&phase>=2))&&!s.chain){s.chain=1;s.cool=.65}
       else{s.chain=0;s.rest=1.5;s.cool=5.5;s.cycle++}
       return;
     }
@@ -121,7 +123,7 @@ export class OgreController{
     if(s.cool>0||this.script||this.tele>0||this.swing>0)return;
     s.zones=this.zonePositions(p.cx,s.chain,s.cycle);
     if(!s.zones.length){s.chain=0;s.cool=2;return}
-    s.warning=1.10;this.fx.cue?.('trap_warning');
+    s.warning=1.10+(this.pace?.warning??0);this.fx.cue?.('trap_warning');
   }
   step(dt:number,p:Player,tiles:Tiles,worldDt=dt){
     const e=this.e;

@@ -23,7 +23,7 @@ const history=z.object({
 });
 const point=z.tuple([num,num]);
 const checkpoint=z.object({
-  portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
+  exitKey:z.literal(true).optional(),portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
   hp:num.positive(),flasks:count.max(100),maxFlasks:count.max(100),slot:count.max(1),
   ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:z.array(z.string().regex(/^[A-Za-z0-9_:.-]{1,96}(?:\/[LR]){0,2}$/)).max(10000),used:ids,found:z.array(count),
   steps:z.array(count).max(20),solved:z.boolean(),secretReward:z.literal(true).optional(),secretOffering:z.literal(true).optional(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
@@ -94,7 +94,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
     gear:p?.kit.map((id,i)=>{
       const item=active?.f.modifiers?.gear?.[i];return item?.id===id?item:{id,q:0,mods:[]};
     }),run:active&&p?{
-      level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
+      exitKey:active.hasExitKey?true:undefined,level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
       hp:p.hp>0?p.hp:p.maxHp,flasks:p.hp>0?p.flasks:p.maxFlasks,maxFlasks:p.maxFlasks,slot:p.lastSlot,
       ammo:p.ammo,cooldowns:active.arena.skills.cooldowns,cleared:[...active.cleared],dead:[...active.rewards.defeated],
       used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
@@ -123,6 +123,8 @@ export function restoreEvents(r:Region,j:Journey,s:Checkpoint){
 export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   const {arena:a,r,features:v}=g,p=a.p;
   const b=r.objects.find(o=>o.kind==='bench'&&o.x===s.bench[0]&&o.y===s.bench[1]);
+  // Old saves parked at an already unlocked portal keep that access.
+  g.hasExitKey=s.exitKey??(s.portal===true);
   g.checkpoint=b?[b.x,b.y]:r.start;g.setPosition(s.portal?r.portal:g.checkpoint);
   p.hp=p.shownHp=Math.min(p.maxHp,s.hp);p.flasks=Math.min(s.flasks,p.maxFlasks);p.lastSlot=s.slot;
   Object.assign(p.ammo,s.ammo);a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];

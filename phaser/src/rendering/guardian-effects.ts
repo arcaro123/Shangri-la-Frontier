@@ -8,7 +8,7 @@ export function rgb(color:number[]|undefined,fallback:number){
   return color?(color[0]<<16)|(color[1]<<8)|color[2]:fallback;
 }
 
-export function hazardEffect(g:Graphics,h:Hazard,benchmark=false){
+export function hazardEffect(g:Graphics,h:Hazard,benchmark=false,reduced=false){
   const {x,y,w,h:height}=h.box(),color=rgb(h.color,0xffc878);
   if(h.delay&&h.delay>0){
     if(!benchmark)return; // The neutral enemy icon replaces pre-attack target overlays.
@@ -17,6 +17,30 @@ export function hazardEffect(g:Graphics,h:Hazard,benchmark=false){
     const q=1-h.delay/duration,bar=6+14*q;
     g.lineStyle(2,color,.4+.4*q).strokeRect(x,y,w,height)
       .fillStyle(color,.35).fillRect(x+2,y+height-bar,w-4,bar);
+    return;
+  }
+  if(!benchmark&&h.visual){
+    const fx=h.visual;
+    if(fx==='claw-east'||fx==='claw-west'){
+      const d=fx==='claw-east'?1:-1,near=x+(d>0?0:w),far=near+d*w;
+      const life=Math.min(1,h.life/.18);
+      const q=reduced?1:Math.min(1,(1-life)*3+.40);
+      for(let i=0;i<3;i++){
+        const py=y+height*.28+i*height*.22,reach=w*q;
+        g.fillStyle(color,.20+.48*life).fillTriangle(near,py+4,near+d*reach*.60,py-13,near+d*reach,py)
+          .fillStyle(0xffe6bf,.48+.4*life).fillTriangle(near+d*reach*.23,py+1,near+d*reach*.67,py-8,near+d*reach,py);
+      }
+      g.lineStyle(1,color,.34).lineBetween(far,y+height*.31,far,y+height*.72);
+    }else{
+      const px=x+w/2,foot=y+height,depth=fx==='royal'?.28:fx==='crystal'?.25:.30;
+      const remain=Math.min(1,h.life/depth);
+      const hot=reduced?.7:.47+.43*remain;
+      g.fillStyle(color,.25).fillRect(x,y,w,height);
+      g.fillStyle(color,hot).fillTriangle(x,foot,px-w*.09,y,px+w*.22,foot)
+        .fillTriangle(px-w*.18,foot,px+w*.16,y+height*.08,x+w,foot);
+      g.fillStyle(0xffeee0,hot*.77).fillTriangle(px-w*.12,foot,px+w*.035,y,px+w*.17,foot);
+      g.fillStyle(color,.69).fillRect(x,foot-5,w,5);
+    }
     return;
   }
   if(h.color){

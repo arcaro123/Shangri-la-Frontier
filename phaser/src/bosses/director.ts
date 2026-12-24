@@ -1,10 +1,13 @@
+import {bossReleaseWorld} from '../animations/boss-rig';
+import type {MotionBeat,MotionKind} from './motion-beats';
+import type {bossPace} from './progression';
 /** Executor shared by the five minibosses and two final guardians.
  * The decision rules follow the installed boss_identity overrides. Randomness
  * uses the actor's seeded stream, independent of rendering and player weapons.
  */
 import {clamp,type Box,type EnemySize} from '../core/types';
 import type {Enemy} from '../enemies/enemy';
-import type {Arena} from '../world/arena';
+import type {Arena,Hazard} from '../world/arena';
 import {arcane} from './arcane';
 import {finalBosses} from './final';
 import {ground} from './ground';
@@ -40,9 +43,13 @@ export class Director{
   actionAt=-Infinity;
   alpha=255;fadeIn=false;
   castUntil=0;landUntil=0;recoverUntil=0;
+  motion?:MotionBeat;
+  markMotion(kind:MotionKind,duration:number,accent=0){
+    this.motion={kind,start:this.time,duration,accent};
+  }
   variant=false;visualPhase=1;phaseChange=0;
 
-  constructor(readonly a:Arena,readonly e:Enemy,readonly kind:string){
+  constructor(readonly a:Arena,readonly e:Enemy,readonly kind:string,readonly pace?:ReturnType<typeof bossPace>){
     if(!Object.hasOwn(kits,kind))throw new Error('Guardià desconegut: '+kind);
     this.kit=kits[kind];
     this.special=new Special(kind);
@@ -53,26 +60,27 @@ export class Director{
   get time(){return this.e.time}
   get arena():[number,number]{return this.e.spec.arena??[0,this.a.f.width]}
   get floor(){return this.a.f.floor}
-  get block(){return this.kind==='BlackKnight'&&this.tele<=0&&this.swing<=0&&this.e.state==='idle'}
+  get block(){return this.kind==='BlackKnight'&&this.time>=this.recoverUntil&&this.tele<=0&&this.swing<=0&&this.e.state==='idle'}
   phase(){const {hp,maxHp}=this.e;return hp>maxHp*.66?1:hp>maxHp*.33?2:3}
   face(){this.e.face=this.a.p.cx>this.e.cx?1:-1}
   random(){return this.e.random()}
   range(lo:number,hi:number){return lo+(hi-lo)*this.random()}
 
   warn(duration:number){
-    this.tele=this.tell=Math.max(duration,pacing[this.kind][0]);
+    this.tele=this.tell=Math.max(duration,pacing[this.kind][0])+(this.pace?.warning??0);
     return this.tele;
   }
 
   shoot(angle:number,speed:number,radius=9,color=[255,90,120],dmg=this.e.spec.dmg){
     if(this.major)this.castUntil=this.time+.38;
     else this.actionAt=this.time;
-    const shot=this.a.shot(this.e.cx,this.e.cy,Math.cos(angle)*speed,Math.sin(angle)*speed,
+    const [x,y]=this.major?bossReleaseWorld(this)??[this.e.cx,this.e.cy]:[this.e.cx,this.e.cy];
+    const shot=this.a.shot(x,y,Math.cos(angle)*speed,Math.sin(angle)*speed,
       dmg,160,true,radius*2,radius*2,4,'bullet');
-    if(shot)shot.color=color;
+    if(shot){shot.color=color;if(this.kind==='KingBoss'&&(this.action==='aimed'||this.action==='orbs'))shot.bossFx='spell';}
   }
-  hazard(box:()=>Box,life:number,dmg:number,delay=0,color?:number[]){
-    this.a.hazards.push({box,life,dmg,delay,color});
+  hazard(box:()=>Box,life:number,dmg:number,delay=0,color?:number[],visual?:Hazard['visual']){
+    this.a.hazards.push(visual?{box,life,dmg,delay,color,visual}:{box,life,dmg,delay,color});
   }
   summon(key:string,x:number,bottom:number,size?:EnemySize){
     this.a.summon(key,x,bottom,size);
@@ -81,7 +89,7 @@ export class Director{
   begin(key:string){
     if(!Object.hasOwn(this.kit.actions,key))throw new Error(this.kind+' no té cap atac '+key);
     const action=this.kit.actions[key];
-    this.action=key;
+    this.action=key;this.motion=undefined;
     this.history=[...this.history,key].slice(-3);
     if(this.major)this.variant=!this.variant;
     this.script=action(this);
@@ -109,7 +117,7 @@ export class Director{
   }
 
   private changePhase(phase:number){
-    this.visualPhase=phase;
+    this.visualPhase=phase;this.motion=undefined;
     this.phaseChange=.95;
     this.castUntil=this.landUntil=this.recoverUntil=0;
     this.script=this.condition=null;
@@ -150,7 +158,8 @@ export class Director{
       this.script=null;this.auto=true;
       let rest=this.kit.rest(this);
       if(this.major){rest*=this.range(.88,1.22);this.recoverUntil=this.time+.32}
-      this.idle=Math.max(rest,pacing[this.kind][1]);
+      else if(this.kind==='BlackKnight'&&this.pace?.guardOpen)this.recoverUntil=this.time+this.pace.guardOpen;
+      this.idle=Math.max(rest,pacing[this.kind][1])+(this.pace?.recovery??0);
     }else if(typeof next.value==='function')this.condition=next.value;
     else this.wait=next.value;
   }

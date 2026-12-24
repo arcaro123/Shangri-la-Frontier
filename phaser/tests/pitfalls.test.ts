@@ -24,8 +24,7 @@ describe('Generated biome traps',()=>{
   // Reference contact intervals sampled from entities.py with a stationary
   // player, phase=0 and dt=1/60. Keep fractional-time boundaries intact.
   for(const [id,dmg,intervals] of [
-    ['spikes',1.5,[[145,181],[325,361],[505,540]]],
-    ['fire',1.8,[[211,265],[475,528]]]
+    ['spikes',1.5,[[145,181],[325,361],[505,540]]]
   ] as const)it(id+' attempts contact on the native frames',()=>{
     const {p,tick}=setup([{kind:'trap',id,x:198,y:288}]);
     const hit=vi.spyOn(p,'damage').mockReturnValue(false);
@@ -41,13 +40,13 @@ describe('Generated biome traps',()=>{
   });
 
   it('pauses distant traps, retains authored offsets and respects player invulnerability',()=>{
-    const {hazards,tick,a,p}=setup([{kind:'trap',id:'fire',x:192,y:288,phase:3.6}]);
+    const {hazards,tick,a,p}=setup([{kind:'trap',id:'spikes',x:192,y:288,phase:2.6}]);
     p.x+=700;tick(50);
-    expect(hazards.traps[0].t).toBe(3.6);
+    expect(hazards.traps[0].t).toBe(2.6);
     p.x-=700;tick(4);
-    expect(p.hp).toBeCloseTo(p.maxHp-1.8*base.unit);
+    expect(p.hp).toBeCloseTo(p.maxHp-1.5*base.unit);
     expect(a.cues).toEqual(['hurt']);
-    expect(a.labels[0].text).toBe('-21');
+    expect(a.labels[0].text).toBe('-18');
   });
 
   it('respects the exact horizontal boundary of a spike plate',()=>{

@@ -20,7 +20,7 @@ def publish(root, revision):
     subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
                    cwd=PHASER, check=True, timeout=150)
     subprocess.run([ 'npm', 'test', '--', '--minWorkers', '1', '--maxWorkers', '2', 'tests/two-maps.test.ts', 'tests/layout-snapshot.test.ts',
-                    'tests/traversal.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
+                    'tests/traversal.test.ts', 'tests/boss-progression.test.ts', 'tests/boss-body.test.ts', 'tests/boss-cels.test.ts', 'tests/final-bosses.test.ts', 'tests/exit-key.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts',
                     'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts'], cwd=PHASER, check=True, timeout=180)

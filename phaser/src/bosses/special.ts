@@ -79,7 +79,7 @@ export class Special{
       if(this.cool<=0&&!b.script&&b.tele<=0&&b.swing<=0){
         this.zones=this.zonePositions(b.arena,b.a.p.cx,b.e.cx);
         if(this.zones.length){
-          this.warning=this.pulse=this.tell;
+          this.warning=this.pulse=this.tell+(b.pace?.warning??0);
           b.a.cues.push('trap_warning');
         }else{
           this.chain=0;this.cool=2;
@@ -97,7 +97,7 @@ export class Special{
       p.damage((10+this.phase*2)/12,b.e.cx);
     }
     this.zones=[];this.pulse=0;b.idle=Math.max(b.idle,.65);
-    if((this.phase===3||fracture>=5&&this.phase>=2)&&!this.chain&&this.shape!=='web'){
+    if((this.phase===3&&b.pace?.chain!==false||fracture>=5&&this.phase>=2)&&!this.chain&&this.shape!=='web'){
       this.chain=1;this.cool=.65;
     }else{
       this.chain=0;this.rest=1.5;this.cool=5.5;this.cycle++;

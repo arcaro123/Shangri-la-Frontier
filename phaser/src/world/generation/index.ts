@@ -1,3 +1,4 @@
+import {placeExitKey} from './exit-key';
 import {Journey,schedule} from '../../campaign/journey';
 import {finishFeatures,placeFeatures} from './features';
 import type {Landmark,Point,Region,RouteLayout,Spawn} from '../region';
@@ -25,7 +26,7 @@ function mount(r:Room,o:Landmark,used:Set<string>){
     used.add(key);
     return {...o,x,dir:-side,phase:0};
   }
-  return {...o,id:'fire'};
+  return {...o,id:'retired'};
 }
 
 function flora(r:Room){
@@ -105,7 +106,7 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   markTerritorial(r,enemies,objects);
   const {w,h,chart,start,portal,lifts,secrets,points,edges,main,decor,torches,mystery}=r;
   const result:Region={id,seed,w,h,name:chart.name,theme:chart.theme,next:chart.next.slice(),grid:r.rows.map(row=>row.join('')),
-    start,portal,lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,events,storySpots:plan.storySpots,sites:sites(r,objects)};
+    start,portal,exitKey:placeExitKey(r,objects),lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,events,storySpots:plan.storySpots,sites:sites(r,objects)};
   if(routeLayout!=='classic'){result.routeLayout=routeLayout;result.climbs=r.climbs}
   if(routeLayout==='branched'||routeLayout==='lateral'||routeLayout==='graded'||r.compact)result.branches=r.branches;
   if(r.exterior)result.exterior=r.exterior;

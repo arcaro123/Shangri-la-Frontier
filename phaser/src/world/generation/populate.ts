@@ -40,7 +40,9 @@ function traps(r:Room,nodes:string[]){
       const tx=x+offset,cx=px(tx),y=f*32;
       if(r.marks.some(m=>important(m)&&abs(cx-m.x)<160&&abs(y-m.y)<96)||r.nearShaft(cx,y))continue;
       if(![tx-1,tx,tx+1].every(col=>r.tile(col,f)==='#'&&r.tile(col,f-1)==='.'))continue;
-      const id=['dart','fire','spikes'][(i+placed+r.id)%3];
+      // Leave empty ordinal slots where vents used to be, so older save
+      // indexes, spawn randomness and placements have the same meaning.
+      const id=['dart','retired','spikes'][(i+placed+r.id)%3];
       r.marks.push({kind:'trap',x:cx,y,id,dir:offset>0?-1:1,phase:r.rng.random()*3});
       if(++placed>=2-(i+r.id)%2)break;
     }

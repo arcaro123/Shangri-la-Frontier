@@ -45,8 +45,9 @@ export const ground:Record<string,BossKit>={
         b.swing=.35;
         b.a.cues.push('explode');
         waves(b,320,[220,200,160]);
-        // Pillars lock onto the player at impact, before their own delay.
-        for(const offset of [0,-110,110]){
+        // In the campaign, pillars are a separate telegraphed pattern.
+        // Never stack them with this shockwave and close the escape route.
+        if(!b.pace)for(const offset of [0,-110,110]){
           const x=b.a.p.cx+offset,y=b.floor;
           b.hazard(()=>({x:x-26,y:y-320,w:52,h:320}),.25,b.e.spec.dmg,.9,[200,180,140]);
         }
@@ -55,14 +56,14 @@ export const ground:Record<string,BossKit>={
       *throw(b){
         const {a,e}=b;
         yield b.warn(.6);
-        for(let i=0;i<3;i++){
+        for(let i=0;i<(b.pace?2:3);i++){
           const t=.95+.1*i,y=e.cy-30;
           const vx=(a.p.cx-e.cx)/t,vy=(a.p.cy-y-.5*900*t*t)/t;
           const rock=a.shot(e.cx,y,vx,vy,e.spec.dmg,160,true,30,30,3,'bullet');
           if(rock){rock.grav=900;rock.color=[160,150,140]}
           a.cues.push('shoot');
           b.swing=.2;
-          yield .5;
+          yield b.pace ? .72 : .5;
         }
         yield .4;
       },

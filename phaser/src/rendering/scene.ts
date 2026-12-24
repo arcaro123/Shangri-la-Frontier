@@ -1,3 +1,8 @@
+import {bossContactY} from '../animations/boss-rig';
+import {bossContactEffects,bossProjectileEffect} from './boss-contact-effects';
+import {BossCels} from './boss-cels';
+import {bossBody,type BossBodyPose} from '../animations/boss-body';
+import {bossMotionEffects} from './boss-motion-effects';
 import {restore} from '../saves/snapshot';
 import {sessions} from '../saves/slots';
 import {Hall,loadHall} from '../sanctuary/hall';
@@ -65,6 +70,7 @@ export class CombatScene extends Phaser.Scene{
   }
   private flow=new GuardianFlow();
   private bossFrame?:GuardianFrame;
+  private bossCels?:BossCels;
   private previousBoss?:Phaser.GameObjects.Sprite;
   private monument?:Phaser.GameObjects.Image;
   private interrupted=false;
@@ -109,6 +115,10 @@ export class CombatScene extends Phaser.Scene{
     }
   }
   create(){
+    if(!this.bench){
+      this.bossCels=new BossCels(this.textures);
+      this.events.once(Phaser.Scenes.Events.DESTROY,()=>this.bossCels?.destroy());
+    }
     this.f.weaponFootwork=!this.bench;
     const pipelines=(this.game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).pipelines;
     pipelines.add('BackdropPipeline',new BackdropPipeline(this.game));
@@ -145,7 +155,7 @@ export class CombatScene extends Phaser.Scene{
     this.cameras.main.setZoom(this.game.canvas.width/this.f.width).centerOn(this.f.width/2,this.f.height/2);
     if(!this.region)this.add.image(0,0,'arena').setOrigin(0).setPipeline('BackdropPipeline');
     if(this.arena.director){
-      this.bossFrame=sampleGuardian(this.arena.director,this.flow);
+      this.bossFrame=sampleGuardian(this.arena.director,this.flow,!this.bench&&!prefs.reduceMotion);
       if(this.f.guardianId==='KingBoss'){
         this.monument=this.add.image(this.f.width/2,this.f.floor,'motion/monument_1').setOrigin(.5,1);
       }
@@ -405,7 +415,7 @@ export class CombatScene extends Phaser.Scene{
           }
         }
       }else this.arena.step(DT,input);
-      if(this.arena.director)this.bossFrame=sampleGuardian(this.arena.director,this.flow);
+      if(this.arena.director)this.bossFrame=sampleGuardian(this.arena.director,this.flow,!this.bench&&!prefs.reduceMotion);
       if(this.bench){const a=this.arena,o=a.ogre,e=o.e,pose=enemyPose(this.f,e,o),p=a.p,player=playerPose(this.f,p);this.trace.push({tick:a.ticks,x:a.p.x,y:a.p.y,hp:a.p.hp,shownHp:a.p.shownHp,enemyPoses:a.enemies.flatMap((actor,j)=>{if(actor===e)return [];const pose=enemyPose(this.f,actor),opacity=enemyAlpha(this.f,actor);return [{actor:j,kind:actor.spec.sheet,pose:opacity===0?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(actor,pose),alpha:Math.round(255*opacity)},visual:{time:actor.time,state:actor.state,vx:actor.vx,vy:actor.vy,face:actor.face,hp:actor.hp,age:actor.age,timer:actor.timer,walkPhase:actor.walkPhase,hurtUntil:actor.hurtUntil,shotAt:Number.isFinite(actor.shotAt)?actor.shotAt:null}}]}),playerPose:{sheet:player.sheet,index:player.index,face:p.face},playerVisual:{ground:p.ground,vx:p.vx,vy:p.vy,anim:p.time,roll:p.roll,stun:p.stun,hurt:p.visual.hurt,jump:p.visual.jump,land:p.visual.land,stride:p.visual.stride,transition:p.visual.transition,attack:p.attack?{id:p.attack.weapon.id,t:p.attack.t,combo:p.attack.combo}:null},bossPose:e.dead?null:{sheet:pose.sheet,index:pose.index,face:enemyFacing(e,pose)},bossVisual:{time:e.time,tele:o.tele,swing:o.swing,actionAge:Number.isFinite(o.actionAt)?o.time-o.actionAt:100+e.time,stateAge:e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt)},enemyHp:a.enemies.map(e=>e.hp),contacts:a.contacts,grossDamage:a.damageDealt,actors:a.enemies.map(e=>({kind:e.spec.sheet,x:e.x,y:e.y,vx:e.vx,vy:e.vy,state:e.state,hp:e.hp}))})}}});
     const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
@@ -460,17 +470,29 @@ export class CombatScene extends Phaser.Scene{
         continue;
       }
       const frame=director?.e===e?this.bossFrame:undefined;
-      const pose=frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
+      const cel=frame&&director?.major?this.bossCels?.frame(director,frame.pose,prefs.reduceMotion):undefined;
+      const pose=cel?.pose??frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
       this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);
-      const opacity=frame?.alpha??enemyAlpha(this.f,e);
+      const opacity=cel?Number(cel.visible):frame?.alpha??enemyAlpha(this.f,e);
       const bottom=e.spec.sheet==='king'?pos[1]-e.h/2-1:
         e.spec.sheet==='dragon'&&e.dead?pos[1]-1:pos[1];
+      const guardian=director?.e===e?director:ogre?.e===e?ogre:undefined;
+      const body=guardian&&!this.bench?bossBody({
+        sheet:e.spec.sheet,time:guardian.time,face:frame?.face??e.face,vx:e.vx,vy:e.vy,
+        ground:e.ground,flying:e.flying,dead:e.dead,tele:guardian.tele,tell:guardian.tell,swing:guardian.swing,
+        action:guardian.action,cell:pose.index,motion:guardian===director?director?.motion:undefined,
+        recoverUntil:guardian===director?director?.recoverUntil:undefined,phaseChange:guardian===director?director?.phaseChange:undefined
+      },prefs.reduceMotion):undefined;
+      const style=(s:Phaser.GameObjects.Sprite,p:Pose,b:BossBodyPose|undefined)=>{
+        s.setAngle(b?.angle??0).setScale(p.scale*(b?.sx??1),(p.scaleY??p.scale)*(b?.sy??1));
+      };
       if(frame&&director){
         if(this.previousBoss){
-          const layer=frame.previous;
+          const layer=cel?undefined:frame.previous;
           this.previousBoss.setVisible(!!layer);
           if(layer){
-            this.drawActor(this.previousBoss,layer.pose,pos[0],bottom,frame.face);
+            this.drawActor(this.previousBoss,layer.pose,pos[0]+(body?.x??0),bottom+(body?.y??0),frame.face);
+            style(this.previousBoss,layer.pose,body);
             this.previousBoss.setAlpha(layer.alpha);
           }
         }
@@ -481,7 +503,16 @@ export class CombatScene extends Phaser.Scene{
         }
         guardianEffects(this.effects,director,frame,this.bench);
       }
-      this.drawActor(this.sprites[i+1],pose,pos[0],bottom,frame?.face??enemyFacing(e,pose),opacity>0);
+      const bodyPose=cel?undefined:body;
+      const artY=cel?bossContactY(bottom,this.f.floor,cel.edge,e.ground):bottom+(bodyPose?.y??0);
+      const deathFall=cel&&e.dead&&!e.ground?Math.min(1,Math.floor(e.age*8)/5)**2:0;
+      const drawY=deathFall&&cel?artY+(bossContactY(bottom,this.f.floor,cel.edge,true)-artY)*deathFall:artY;
+      this.drawActor(this.sprites[i+1],pose,pos[0]+(bodyPose?.x??0),drawY,cel?.face??frame?.face??enemyFacing(e,pose),opacity>0);
+      if(cel&&director&&!e.dead)
+        bossContactEffects(this.effects,director,cel.sockets,pos[0],drawY,cel.face,prefs.reduceMotion);
+      style(this.sprites[i+1],pose,bodyPose);
+      if(body&&guardian&&!e.dead&&!prefs.reduceMotion)
+        bossMotionEffects(this.effects,body,guardian,pos[0],pos[1],frame?.phase??guardian.phase());
       this.sprites[i+1].setAlpha(opacity);
       const tell=this.bench?null:attackTell(e);
       const warning=this.bench&&!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
@@ -503,10 +534,9 @@ export class CombatScene extends Phaser.Scene{
         if(e.angerTell>0)this.effects.lineStyle(1,color,.38+.39*e.angerTell/.9)
           .strokeEllipse(x,bottom-1,Math.min(140,e.w+100*(1-e.angerTell/.9)),10);
       }
-      const guardian=director?.e===e?director:ogre?.e===e?ogre:undefined;
       const winding=guardian?guardian.tele>0||guardian.special.warning>0||guardian.special.chain>0:
         tell?.phase==='prepare'&&tell.kind!=='heal'&&e.stun<=0;
-      if(!this.bench&&winding)drawAttackSignal(this.signals,pos[0],bottom-e.h-9);
+      if(!this.bench&&winding)drawAttackSignal(this.signals,pos[0],guardian&&this.field?Math.max(top+47,bottom-e.h-9):bottom-e.h-9);
       if(!e.spec.boss){
         const cat=e.spec.category??'normal';
         if(e.hp<e.maxHp||cat==='gran'){
@@ -558,9 +588,10 @@ export class CombatScene extends Phaser.Scene{
     if(this.bench&&ogre&&!ogre.e.dead&&ogre.special.warning>0){
       for(const x of ogre.special.zones){const y=this.f.floor;this.effects.lineStyle(1,0xd79e67).strokeRect(x-34,y-92,68,92).lineBetween(x-34,y-2,x+34,y-2).lineBetween(x-34,y-18,x,y-6).lineBetween(x,y-6,x+34,y-18).fillStyle(0xd79e67).fillRect(x-34,y-97,68*ogre.special.warning/1.10,2)}
     }
-    for(const h of this.arena.hazards)hazardEffect(this.effects,h,this.bench);
+    for(const h of this.arena.hazards)if(prefs.reduceMotion||director?.kind!=='DragonBoss'||!h.visual?.startsWith('claw-'))hazardEffect(this.effects,h,this.bench,prefs.reduceMotion);
     for(const s of this.arena.shots)if(s.active){
       if(s.kind==='wave'){this.effects.fillStyle(0x995a36).fillTriangle(s.x-s.w/2,s.y+s.h/2,s.x,s.y-s.h/2-4,s.x+s.w/2,s.y+s.h/2).fillStyle(rgb(s.color,0xff965a)).fillTriangle(s.x-s.w/3,s.y+s.h/2,s.x,s.y-s.h/2+3,s.x+s.w/3,s.y+s.h/2).fillStyle(0xfff0c8).fillTriangle(s.x-s.w/6,s.y+s.h/2,s.x,s.y,s.x+s.w/6,s.y+s.h/2)}
+      else if(s.bossFx&&!this.bench)bossProjectileEffect(this.effects,s,this.arena.ticks,prefs.reduceMotion);
       else if(s.kind==='bullet'){
         const r=s.w/2,tint=rgb(s.color,0xf39379);
         this.effects.fillStyle(tint,.25).fillCircle(s.x,s.y,r+4).fillStyle(tint).fillCircle(s.x,s.y,r)

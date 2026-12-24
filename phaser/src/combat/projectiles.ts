@@ -9,7 +9,7 @@ export const fireBurstLifetime=.34;
 
 export interface Shot extends Box {
   vx:number; vy:number; dmg:number; kb:number; life:number; hostile:boolean; active:boolean;
-  kind:string; wid?:string; color?:number[]; skill?:'gel'|'granada';
+  kind:string; bossFx?:'breath'|'spell'; wid?:string; color?:number[]; skill?:'gel'|'granada';
   grav:number; explode:number; pierce:boolean; tags:readonly string[];
   originX:number; originY:number; source?:Attack; spent:Set<string>; signature?:string;
   // Successful contacts last for the flight. A rejected hit can retry next tick.
@@ -30,7 +30,7 @@ export function shoot(a:Arena,x:number,y:number,vx:number,vy:number,dmg:number,k
   s.hits.clear();s.spent.clear();s.source=undefined;
   s.attempted.clear();
   Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,w,h,life,kind,active:true,originX:x,originY:y,
-    wid:undefined,skill:undefined,signature:undefined,color:undefined,grav:0,explode:0,pierce:false,tags:[]});
+    wid:undefined,bossFx:undefined,skill:undefined,signature:undefined,color:undefined,grav:0,explode:0,pierce:false,tags:[]});
   if(!hostile)a.shotsFired++;
   return s;
 }

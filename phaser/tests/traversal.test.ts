@@ -24,11 +24,14 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
   const fixture=worldFixture({...fromQuery(base,q),movementProfile:'agile',weaponFootwork:modern},r,q);
   // New route geometry can change boss arrival timing; give the test driver
   // extra training health so it checks traversability, not encounter balance.
-  if(modern)fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
+  if(modern||n===7)fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
   const g=new Expedition(fixture,r,[...journey.completed].join(','),journey,modern),a=g.arena,p=a.p;
   let last=new Set<Action>(),waypoint=1,timeout=0;
   const path=[...r.main,'portal'];
   let returning:[number,number]|undefined;
+  const key=r.exitKey;
+  let seekingKey=key?.node===r.main[0];
+  const combatProgress=new Map<number,number>();
   for(let tick=0;tick<24000&&!g.departure;tick++){
     const keys=new Set<Action>();
     const current=path[waypoint],prev=path[waypoint-1];
@@ -62,6 +65,12 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         ?a.enemies.filter(e=>!e.dead&&e.encounterBounds).sort((a,b)=>Math.hypot(a.cx-p.cx,a.cy-p.cy)-Math.hypot(b.cx-p.cx,b.cy-p.cy))[0]
         :(a.director??a.ogre).e;
       if(!e){g.step(1/60,{held:keys,pressed:new Set()});continue}
+      if(n===7&&g.active.kind==='boss'){
+        const lastHp=combatProgress.get(g.encounter)??e.maxHp;
+        if(lastHp-e.hp>=e.maxHp*.10){
+          combatProgress.set(g.encounter,e.hp);timeout=0;
+        }
+      }
       const dd=e.cx-p.cx,vert=e.cy-p.cy;
       const dist=Math.abs(dd);
       if(dist>distance||dd*p.face<0)keys.add(dd>0?'right':'left');
@@ -70,6 +79,18 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         if(dist<(armored?88:95)&&Math.abs(vert)<e.h/2+40)keys.add('attack');
         else if(dist<=256&&Math.abs(vert)<140&&(p.ammo.tom_llamps??6)>=1)keys.add('attack2');
       }
+      // If the route driver keeps attacking into the Knight's shield,
+      // dodge through to the other side instead of looping into his guard.
+      if(timeout>1200&&a.director?.block&&dist<90&&p.rollCd===0&&!last.has('dash')){
+        keys.delete('attack');keys.delete('attack2');
+        keys.add(dd>=0?'right':'left');keys.add('dash');
+      }
+    }else if(!g.transit.riding&&seekingKey&&key&&!g.hasExitKey){
+      if(g.prompt.includes('Agafa la clau del bioma')){
+        expect(g.use()).toBe(true);
+        expect(g.hasExitKey).toBe(true);
+        seekingKey=false;timeout=0;
+      }else if(Math.abs(key.x-p.cx)>7)keys.add(key.x>p.cx?'right':'left');
     }else if(!g.transit.riding&&returning){
       const [rx,ry]=returning,sx=rx-p.cx,sy=ry-feet;
       if(Math.abs(sx)>7)keys.add(sx>0?'right':'left');
@@ -78,6 +99,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     }else if(!g.transit.riding){
       if(Math.abs(dx)<9&&Math.abs(dy)<5&&p.ground){
         if(current==='portal'){g.use();if(g.departure)break}
+        else if(key?.node===current&&!g.hasExitKey){seekingKey=true;timeout=0}
         else {waypoint++;timeout=0}
       }else if(via&&Math.abs(dy)>5){
         const {high,low}=via;
@@ -134,6 +156,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     last=keys;
   }
   expect(p.hp).toBeGreaterThan(0);
+  expect(g.hasExitKey).toBe(!!key);
   expect(g.unlocked).toBe(true);
   expect(g.departure).toBe(true);
   return g;

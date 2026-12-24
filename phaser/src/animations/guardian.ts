@@ -1,3 +1,4 @@
+import type {MotionBeat} from '../bosses/motion-beats';
 /** Visual input for the six material variants and the two 24-cell guardians.
  * Time, ages and countdowns are simulation seconds. The AI owns these values.
  * 'age' is time since entering the current state (or time since defeat).
@@ -5,6 +6,9 @@
  */
 export interface GuardianState {
   time:number;
+  motion?:MotionBeat;
+  expressive?:boolean;
+  sheet?:string;
   state?:string;
   age?:number;
   face?:number;
@@ -111,6 +115,26 @@ export class GuardianFlow {
       this.recoverUntil=0;
       return {role:'phase',index:progress(phaseChange,.95)};
     }
+    const b=s.expressive?s.motion:undefined;
+    const q=b?(t-b.start)/b.duration:1;
+    if(b&&q>=0&&q<1){
+      // These short atlas ranges contain the distinct contact poses; using
+      // the whole 24-cell oscillation here hid fast releases in the blend.
+      switch(b.kind){
+        case 'rise':
+          return {role:'flight',index:index(CELLS,(t*(s.sheet==='king'?1.9:1.55))%1)};
+        case 'suspend':return {role:'windup',index:19+index(4,q)};
+        case 'plunge':return {role:'flight',index:8+index(13,q*2.7)};
+        case 'impact':
+          this.recoverUntil=t+.28;
+          return {role:'land',index:3+index(21,q)};
+        case 'strike':
+          return {role:b.accent%2?'attack_alt':'attack',index:4+index(19,q)};
+        case 'breath':return {role:'attack_alt',index:6+index(14,q)};
+        case 'cast':
+          return {role:s.action==='orbs'||s.action==='crown'?'attack':'attack_alt',index:6+index(17,q)};
+      }
+    }
     if(tele>0){
       if(tele>this.tele+.001||this.last?.role!=='windup')this.maxTele=tele;
       return {role:'windup',index:progress(tele,this.maxTele)};
@@ -156,7 +180,8 @@ export class GuardianFlow {
       this.changedAt=time;
       this.from=continuous&&this.last?{role:this.last.role,index:this.last.index}:undefined;
     }
-    const k=Math.max(0,Math.min(1,(time-this.changedAt)/.10));
+    const contact=s.expressive&&s.motion&&['plunge','strike','breath','cast','impact'].includes(s.motion.kind)&&time-s.motion.start<.07;
+    const k=Math.max(0,Math.min(1,(time-this.changedAt)/(contact?.045:.10)));
     const pose:GuardianPose={...frame,face,alpha:1};
     if(this.from&&k<1){
       const blend=k*k*(3-2*k);

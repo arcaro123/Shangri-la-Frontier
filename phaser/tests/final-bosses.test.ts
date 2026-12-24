@@ -2,6 +2,8 @@ import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import type {Fixture} from '../src/core/types';
 import {Arena} from '../src/world/arena';
+import {bossPace} from '../src/bosses/progression';
+import {bossReleaseWorld,bossContactY} from '../src/animations/boss-rig';
 import type {Director} from '../src/bosses/director';
 
 const f=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8')) as Fixture;
@@ -95,8 +97,11 @@ describe('Final guardian scripts',()=>{
       advance(b,55);
       const fire=b.a.shots.filter(s=>s.active);
       expect(fire.map(s=>s.vy)).toEqual([-.16*230,.16*230]);
+      const [x,y]=bossReleaseWorld(b)!;
+      expect(x).toBeLessThan(b.e.cx-65);
+      expect(y).toBeLessThan(b.e.cy-5);
       for(const s of fire)expect(s).toMatchObject({
-        x:256,y:241,vx:-360,dmg:2.2,hostile:true,w:24,h:24,life:1.8,kind:'bullet',
+        x,y,vx:-360,dmg:2.2,hostile:true,w:24,h:24,life:1.8,kind:'bullet',
         color:phase===1?[247,145,73]:[133,211,255]
       });
       expect(b.castUntil-b.time).toBeCloseTo(.38);
@@ -162,4 +167,41 @@ describe('Final guardian scripts',()=>{
     expect(lanes).toEqual([0,1,5,6,2,3,4,5,6]);
     expect(a.hazards[0]).toMatchObject({delay:.95,life:.28,dmg:2,color:[130,213,255]});
   });
+  it.each(['aimed','orbs'])('starts the King’s %s at the casting hand, in both directions',action=>{
+    for(const dir of [-1,1]){
+      const b=setup(king,action==='aimed'?1:2);
+      b.e.y-=140;b.e.face=dir;b.a.p.x=b.e.cx+dir*230;
+      b.begin(action);advance(b,39);
+      const [x,y]=bossReleaseWorld(b)!;
+      expect((x-b.e.cx)*dir).toBeGreaterThan(54);
+      expect(Math.abs(y-b.e.cy)).toBeLessThan(35);
+      const shots=b.a.shots.filter(s=>s.active);
+      expect(shots.length).toBeGreaterThan(1);
+      expect(shots.every(s=>s.originX===x&&s.originY===y)).toBe(true);
+    }
+  });
+
+  it('a campaign dive that clips a wall only produces its shockwave on actual floor contact',()=>{
+    const b=setup(king,1);
+    Object.assign(b,{pace:bossPace(5)});
+    b.begin('dive');
+    b.e.ground=false;
+    for(let i=0;i<120&&b.motion?.kind!=='plunge';i++)advance(b,1);
+    expect(b.motion?.kind).toBe('plunge');
+    b.e.hitWall=1;b.e.vx=100;
+    advance(b,1);
+    expect(b.e.vx).toBe(0);
+    expect(b.a.shots.filter(s=>s.active)).toHaveLength(0);
+    b.e.ground=true;
+    advance(b,1);
+    expect(b.motion?.kind).toBe('impact');
+    expect(b.a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(2);
+  });
+
+  it('keeps animated feet above the floor, whether grounded or still descending',()=>{
+    expect(bossContactY(303,320,63,true)+63).toBe(320);
+    expect(bossContactY(303,320,74,false)+74).toBe(320);
+    expect(bossContactY(135,320,92,false)).toBe(135);
+  });
+
 });

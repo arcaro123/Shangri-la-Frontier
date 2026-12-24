@@ -23,8 +23,10 @@ export type Spawn={id:string;x:number;y:number;size:EnemySize;elite:boolean;leve
 export type Ruin={kind:string;name:string;biomes:number[];color:[number,number,number];description:string;lore:string;label:string;cost:number};
 export type Discipline={id:'valor'|'arcana'|'ritme'|'guarda'|'flux';name:string;text:string};
 export type Feature={key:string;kind:string;effect:string;name:string;prop:string;x:number;y:number;ruin?:Ruin;choices?:Discipline[];event?:Encounter};
+export type ExitKey={x:number;y:number;node:string};
 export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
+  exitKey?:ExitKey;
   start:Point;portal:Point;next:number[];lifts:Lift[];secrets:Secret[];
   routeLayout?:RouteLayout;climbs?:Climb[];branches?:RouteBranch[];
   main:string[];points:Record<string,Point>;edges:[string,string][];

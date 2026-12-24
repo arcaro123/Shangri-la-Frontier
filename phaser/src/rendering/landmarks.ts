@@ -154,7 +154,7 @@ export class Landmarks{
     }
   }
 
-  draw(left:number,top:number,time:number,transit:Transit,cleared:Set<number>,steps:number[],solved:boolean,unlocked:boolean){
+  draw(left:number,top:number,time:number,transit:Transit,cleared:Set<number>,steps:number[],solved:boolean,unlocked:boolean,hasExitKey=false){
     this.rails.clear();this.sparks.clear();this.used=this.lit=this.signed=0;
     const r=this.r,right=left+640,bottom=top+360;
     for(const c of transit.lifts){
@@ -171,6 +171,24 @@ export class Landmarks{
         this.sparks.lineStyle(1,0xe9a56d,.55).lineBetween(c.x-10,stop-4,c.x-14,stop-4+d*3)
           .lineBetween(c.x+10,stop-4,c.x+14,stop-4+d*3);
       }
+    }
+    const key=r.exitKey;
+    if(key&&!hasExitKey&&key.x>=left-40&&key.x<=right+40&&key.y>=top-32&&key.y<=bottom+42){
+      const {x,y}=key,g=this.sparks;
+      const cy=Math.round(y-40+(prefs.reduceMotion?0:Math.sin(time*3)*2));
+      // Brass pedestal and key silhouette; do not advertise its position
+      // on the map or add a physics object to the corridor.
+      this.glow(x,cy,0xffd18a,64,.78);
+      this.rails.fillStyle(ink,.7).fillEllipse(x,y,36,6)
+        .fillStyle(0x302a31).fillRect(x-9,y-22,18,22)
+        .fillStyle(0x715946).fillRect(x-14,y-25,28,5)
+        .fillStyle(brass).fillRect(x-13,y-25,26,2)
+        .fillStyle(0x9e774f).fillRect(x-10,y-4,20,3);
+      g.fillStyle(ink).fillRect(x-12,cy-7,14,14).fillRect(x,cy-4,18,8)
+        .fillRect(x+10,cy,8,7).fillStyle(0xffcc75).fillRect(x-10,cy-5,10,10)
+        .fillRect(x,cy-2,16,4).fillRect(x+8,cy,3,4).fillRect(x+13,cy,3,5)
+        .fillStyle(0x55391c).fillRect(x-7,cy-2,4,4)
+        .fillStyle(0xfff0b5).fillRect(x-8,cy-5,6,1).fillRect(x+1,cy-2,14,1);
     }
     for(let i=0;i<r.objects.length;i++){
       const o=r.objects[i],{x,y}=o;
