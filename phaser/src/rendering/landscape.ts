@@ -54,7 +54,7 @@ function biome(r:Region,x:number){
 
 // Native world_art._alcoves. The whole base must stand on rock, and the
 // complete sprite footprint must fit in the air above it.
-function alcoves(scene:Phaser.Scene,r:Region){
+export function alcoves(scene:Phaser.Scene,r:Region){
   const result:Part[]=[];
   for(let column=0;column*13<r.w;column++){
     const origin=column*13+2+(column*17+r.name.length)%5;
@@ -135,7 +135,14 @@ export class Landscape{
 
   constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
     this.parts=scenery(scene,r);
-    this.terrainBackdrop=new TerrainBackdrop(scene,r);
+    // The painted relics are already framing their own pockets. Do not
+    // stack another arch or tableau on top of them.
+    const authored=this.parts.flatMap(p=>{
+      if(!p.frame.startsWith('relic-')&&p.frame!=='post')return [];
+      const f=scene.textures.getFrame('land-'+p.theme,p.frame);
+      return f?[{left:p.x,right:p.x+f.width,top:p.y,bottom:p.y+f.height}]:[];
+    });
+    this.terrainBackdrop=new TerrainBackdrop(scene,r,authored);
     // Let an exterior opening reveal sky in its own world-space footprint.
     // Previously the whole screen swapped sky when the camera crossed it.
     const aperture=r.exterior&&scene.make.graphics({x:0,y:0},false);
@@ -225,6 +232,9 @@ export class Landscape{
   draw(left:number,top:number,time:number,px:number,py:number){
     const tx=Math.floor(left/TILE),ty=Math.floor(top/TILE);
     if(tx!==this.tileX||ty!==this.tileY)this.refresh(tx,ty);
+    this.terrainBackdrop.atmosphere.draw(left,top,time);
+    this.terrainBackdrop.ceiling.draw(left,top,time);
+    this.terrainBackdrop.floorDetails.draw(left,top);
     this.terrainBackdrop.living.draw(left,top,time,px,py);
     const exterior=this.r.exterior;
     const seen=!!exterior&&left<exterior[1]*TILE&&left+WIDTH>exterior[0]*TILE;

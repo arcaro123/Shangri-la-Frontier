@@ -1,20 +1,16 @@
+import {InlaidScenery} from './inlaid-scenery';
+import {paintFortressElevation,selectFortressElevations,type FortressWall} from './fortress-masonry';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
+import {terrainColors,type Palette} from './terrain-colors';
 import {ink,stoneMix} from './world-material';
+import {BiomeAmbience,type WallLight} from './biome-ambience';
+import {ceilingDetails,CeilingScenery} from './ceiling-detail';
+import {BiomeFloorDetail} from './biome-decor';
+import {collidesWithArchitecture,placeStoryScenery,type SceneryFootprint} from './story-scenery';
 import {doorSettings,LivingScenery,paintDoorSetting,type PortalSetting} from './living-scenery';
 
 type BackdropMap=Pick<Region,'grid'|'w'|'h'|'theme'|'exterior'|'secrets'|'features'|'events'|'gallery'>;
-type Palette={shade:number;wall:number;face:number;edge:number;gleam:number;detail:'stone'|'roots'|'timber'|'ice'|'crystal'};
-const palettes:Record<string,Palette>={
-  coves:{shade:0x101822,wall:0x243341,face:0x344653,edge:0x4c5b61,gleam:0x81918e,detail:'stone'},
-  mines:{shade:0x171820,wall:0x362b2d,face:0x4a3834,edge:0x675044,gleam:0x9b7758,detail:'timber'},
-  gel:{shade:0x091b2b,wall:0x1d3b52,face:0x305774,edge:0x4d788a,gleam:0x8db6bc,detail:'ice'},
-  panta:{shade:0x101d20,wall:0x263e39,face:0x384944,edge:0x4f634a,gleam:0x718365,detail:'roots'},
-  cripta:{shade:0x181725,wall:0x382d43,face:0x483a50,edge:0x61556c,gleam:0x968283,detail:'stone'},
-  cristall:{shade:0x14162d,wall:0x2d3051,face:0x393e61,edge:0x56527c,gleam:0x9086b3,detail:'crystal'},
-  fortalesa:{shade:0x141821,wall:0x3a3b46,face:0x4c4751,edge:0x625861,gleam:0x9c8175,detail:'stone'},
-  tron:{shade:0x211521,wall:0x42303c,face:0x59414a,edge:0x6a4c55,gleam:0xa77b75,detail:'stone'}
-};
 
 const hash=(x:number,y:number)=>(Math.imul(x+971,73856093)^Math.imul(y+347,19349663))>>>0;
 const rock=(r:BackdropMap,x:number,y:number)=>(r.grid[y]?.[x]??'#')==='#';
@@ -56,19 +52,109 @@ export function terrainBays(r:BackdropMap,doors:PortalSetting[]=[]):WallBay[]{
   return bays;
 }
 
+function windowGeometry(b:WallBay){
+  const base=b.base*TILE,left=b.left*TILE+4,right=b.right*TILE-4,h=(b.base-b.top)*TILE;
+  const top=base-Math.min(h-6,146),mid=(left+right)/2;
+  const window=top+Math.min(32,Math.floor((base-top)*.34));
+  const bottom=base-Math.min(28,Math.max(13,(base-top)*.18));
+  const count=right-left>=150&&h>=96?2:1,span=count===2?27:0;
+  const panes=bottom-window>=24?Array.from({length:count},(_,j)=>({
+    cx:mid+(j*2+1-count)*span,w:count===2?18:Math.min(26,(right-left)*.29),
+  })):[];
+  return {base,left,right,top,mid,window,bottom,panes};
+}
+function mineGeometry(b:WallBay){
+  const base=b.base*TILE,x=b.left*TILE+6,r=b.right*TILE-6;
+  return {base,x,r,top:Math.max(b.top*TILE+3,base-137)};
+}
+/** The same coordinates used to paint the architectural silhouettes. */
+export function architecturalFootprints(theme:string,bays:readonly WallBay[]):SceneryFootprint[]{
+  const out:SceneryFootprint[]=[];
+  for(const b of bays){
+    if(masonry(theme)){
+      const {base,left,right,top,window,bottom,panes}=windowGeometry(b);
+      for(const {cx,w} of panes)out.push({left:cx-w-5,right:cx+w+5,top:window-5,bottom:bottom+5});
+      for(const x of [left,right-12])out.push({left:x-2,right:x+14,top:top+8,bottom:base});
+    }else if(theme==='mines'){
+      const {base,x,r,top}=mineGeometry(b);
+      for(const a of [x+4,r-4])out.push({left:a-5,right:a+5,top:top+3,bottom:base});
+    }
+  }
+  return out;
+}
+
+/** Ambient window light shares the exact plan used by the wall renderer. */
+export function wallLightSources(bays:readonly WallBay[],integrated:ReadonlyMap<WallBay,FortressWall>,neutral:ReadonlySet<WallBay>){
+  const marks=new Map<WallBay,WallLight[]>();
+  for(const b of bays){
+    if(neutral.has(b))continue;
+    const c=integrated.get(b);
+    if(c){
+      marks.set(b,c.openings.filter(o=>o.kind==='window').map(o=>({x:o.x,y:o.y+22})));
+    }else{
+      const g=windowGeometry(b);
+      marks.set(b,g.panes.map(o=>({x:o.cx,y:g.window+22})));
+    }
+  }
+  return marks;
+}
+
+export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],authored:readonly SceneryFootprint[]){
+  const framed=bays.map(b=>({b,marks:architecturalFootprints(r.theme,[b])})).filter(x=>x.marks.length);
+  const neutral=new Set<WallBay>();
+  const footprints=()=>[...authored,...framed.flatMap(x=>neutral.has(x.b)?[]:x.marks)];
+  let stories=placeStoryScenery(r,doors,footprints());
+  const sector=(p:{tx:number})=>Math.floor(p.tx*5/r.w);
+  const settled=()=>stories.length>=10&&new Set(stories.map(sector)).size>=3;
+  // If a wall is too busy, reserve whole quiet pockets instead of squeezing
+  // a grate into a window. Those pockets keep the ordinary wall texture.
+  // Never remove a window/column at a portal or one from an authored sprite.
+  if(!settled()&&framed.length){
+    const used=new Set(stories.map(sector));
+    const bare=placeStoryScenery(r,doors,authored).slice().sort((a,b)=>Number(used.has(sector(a)))-Number(used.has(sector(b))));
+    for(const p of bare){
+      if(stories.some(q=>Math.abs(p.x-q.x)<70&&Math.abs(p.y-q.y)<55))continue;
+      let changed=false;
+      for(const {b,marks} of framed)if(!neutral.has(b)&&marks.some(m=>collidesWithArchitecture(p,m))){
+        neutral.add(b);changed=true;
+      }
+      if(changed){
+        stories=placeStoryScenery(r,doors,footprints());
+        if(settled())break;
+      }
+    }
+  }
+  return {stories,neutral,footprints:footprints()};
+}
+
 /** Fixed world-space wall relief behind actors, collision and platform art.
  * A footprint fits its floor and ceiling; the sky stays a separate far layer. */
 export class TerrainBackdrop{
   private readonly g:Phaser.GameObjects.Graphics;
   private readonly bays:WallBay[];
+  private readonly neutral:Set<WallBay>;
+  readonly fortressWalls:Map<WallBay,FortressWall>;
   private readonly p:Palette;
   private readonly doors:PortalSetting[];
   readonly living:LivingScenery;
-  constructor(scene:Phaser.Scene,private readonly r:Region){
+  readonly atmosphere:BiomeAmbience;
+  readonly ceiling:CeilingScenery;
+  readonly floorDetails:BiomeFloorDetail;
+  readonly inlaid:InlaidScenery;
+  constructor(scene:Phaser.Scene,private readonly r:Region,footprints:readonly SceneryFootprint[]=[]){
     this.g=scene.add.graphics().setDepth(-10);
-    this.p=palettes[r.theme]??palettes.coves;
+    this.p=terrainColors(r.theme);
     this.doors=doorSettings(r);
     this.bays=terrainBays(r,this.doors);
+    this.ceiling=new CeilingScenery(scene,r,this.doors);
+    this.floorDetails=new BiomeFloorDetail(scene,r,this.doors,ceilingDetails(r,this.doors));
+    this.fortressWalls=r.theme==='fortalesa'?selectFortressElevations(this.bays,footprints):new Map();
+    const layout=storyWallPlan(r,this.bays.filter(b=>!this.fortressWalls.has(b)),this.doors,[...footprints,...this.fortressWalls.values()]);
+    this.neutral=layout.neutral;
+    // The old standalone grate is superseded by the one recessed in this wall.
+    const scenery=this.fortressWalls.size>=2?layout.stories.filter(p=>!p.scene.props.some(prop=>prop[0]==='grate')):layout.stories;
+    this.inlaid=new InlaidScenery(r,scenery);
+    this.atmosphere=new BiomeAmbience(scene,r,this.bays,wallLightSources(this.bays,this.fortressWalls,this.neutral));
     this.living=new LivingScenery(scene,r,this.bays,this.doors);
   }
   draw(tx:number,ty:number){
@@ -173,18 +259,21 @@ export class TerrainBackdrop{
       }
     }
     for(const b of this.bays){
-      if(b.right<tx||b.left>tx+21||b.base<ty||b.top>ty+13)continue;
-      if(masonry(r.theme))this.windowBay(b);
+      if(b.right<tx||b.left>tx+21||b.base<ty||b.top>ty+13||this.neutral.has(b))continue;
+      const fortress=this.fortressWalls.get(b);
+      if(fortress)paintFortressElevation(g,fortress);
+      else if(masonry(r.theme))this.windowBay(b);
       else if(p.detail==='timber')this.mineBay(b);
       else this.bay(b);
     }
+    this.floorDetails.drawInlaid(g,tx*TILE,ty*TILE);
+    this.inlaid.draw(g,tx*TILE,ty*TILE);
     for(const d of this.doors)if(d.right>=tx*TILE-10&&d.left<=(tx+21)*TILE+10&&d.y>=ty*TILE&&d.top<=(ty+13)*TILE)paintDoorSetting(g,d);
   }
   // Room-scale stonework. Every column and sill ends on the same walkable
   // floor as the map and fits within the ceiling/wall clearance of its bay.
   private windowBay(b:WallBay){
-    const {g,p,r}=this,base=b.base*TILE,left=b.left*TILE+4,right=b.right*TILE-4;
-    const h=(b.base-b.top)*TILE,top=base-Math.min(h-6,146),mid=(left+right)/2;
+    const {g,p,r}=this,{base,left,right,top,mid,window,bottom,panes}=windowGeometry(b);
     const torch=r.theme==='tron'?0xd89a57:r.theme==='cripta'?0x756ba3:0xa47357;
     const dark=stoneMix(p.shade,ink,.18);
     g.fillStyle(dark,.94).fillRect(left,top+14,right-left,base-top-14)
@@ -193,12 +282,9 @@ export class TerrainBackdrop{
       return [{x:x-w,y:bottom},{x:x-w,y:y+18},{x:x-w+5,y:y+18},{x:x-w+5,y:y+10},
         {x:x-5,y},{x:x+5,y},{x:x+w-5,y:y+10},{x:x+w-5,y:y+18},{x:x+w,y:y+18},{x:x+w,y:bottom}];
     };
-    const window=top+Math.min(32,Math.floor((base-top)*.34)),bottom=base-Math.min(28,Math.max(13,(base-top)*.18));
-    if(bottom-window>=24){
+    if(panes.length){
       const ext=r.theme!=='cripta';
-      const count=right-left>=150&&h>=96?2:1,span=count===2?27:0;
-      for(let j=0;j<count;j++){
-        const cx=mid+(j*2+1-count)*span,w=count===2?18:Math.min(26,(right-left)*.29);
+      for(const {cx,w} of panes){
         g.fillStyle(dark).fillPoints(stepped(cx,window-5,w+5,bottom+3),true)
           .fillStyle(p.edge,.92).fillPoints(stepped(cx,window-3,w+2,bottom+1),true)
           .fillStyle(ext?stoneMix(torch,p.shade,.59):dark).fillPoints(stepped(cx,window,w,bottom),true);
@@ -240,8 +326,7 @@ export class TerrainBackdrop{
   }
 
   private mineBay(b:WallBay){
-    const {g,p}=this,base=b.base*TILE,x=b.left*TILE+6,r=b.right*TILE-6;
-    const top=Math.max(b.top*TILE+3,base-137);
+    const {g,p}=this,{base,x,r,top}=mineGeometry(b);
     const beam=stoneMix(p.face,p.edge,.60),dark=stoneMix(ink,p.shade,.28);
     // Stand the entire timber frame on the floor, with lamplight contained
     // inside it. Narrow and uneven tunnels only get the floor/wall trim.
