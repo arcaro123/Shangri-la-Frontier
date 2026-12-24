@@ -1,3 +1,4 @@
+import {wearMiniature} from './miniature-material';
 import type {DecorArt} from './biome-decor-art';
 
 export type Theme='coves'|'mines'|'panta'|'gel'|'cristall'|'tron'|'fortalesa'|'cripta';
@@ -118,5 +119,5 @@ export function sculptPixels(art:DecorArt){
     if(v>=2&&(x*11+y*7+(seed%23))%19===0)value=Math.max(2,value-1);
     result[y][x]=value;
   }
-  return result.map(r=>r.map(v=>v||'.').join(''));
+  return wearMiniature(art,result).map(r=>r.map(v=>v||'.').join(''));
 }

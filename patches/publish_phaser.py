@@ -23,7 +23,7 @@ def publish(root, revision):
                     'tests/traversal.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts',
-                    'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts'], cwd=PHASER, check=True, timeout=180)
+                    'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts'], cwd=PHASER, check=True, timeout=180)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
     # Both the HTTPS shortcut and the public build are separate from the owner site.
     dist = PHASER / 'dist'

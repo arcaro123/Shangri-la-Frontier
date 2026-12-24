@@ -1,3 +1,5 @@
+import {materialFor} from '../src/rendering/miniature-material';
+import {accentsFor,ageSceneWall} from '../src/rendering/scene-material';
 import {describe,expect,it} from 'vitest';
 import {biomeDecor} from '../src/rendering/biome-decor-art';
 import {craft,paintVault,sculptPixels} from '../src/rendering/scenery-craft';
@@ -36,4 +38,34 @@ describe('biome scenery form and material',()=>{
     const record=(k:'boat'|'cart')=>{marks.length=0;paintSceneProp(g as unknown as Phaser.GameObjects.Graphics,[k,0,1],s,biomeDecor.mines,0,'mines');return JSON.stringify(marks);};
     expect(record('boat')).not.toBe(record('cart'));
   });
+});
+
+it('assigns a material to every miniature and changes its carved pixels',()=>{
+  let count=0;
+  for(const set of Object.values(biomeDecor))for(const art of set.art){
+    expect(materialFor(art),art.name).toBeTruthy();
+    const plain=sculptPixels({...art}),aged=sculptPixels(art);
+    expect(aged,art.name).not.toEqual(plain);
+    expect(aged.every((r,y)=>[...r].every((v,x)=>v==='.'||plain[y][x]!=='.'))).toBe(true);
+    count++;
+  }
+  expect(count).toBe(80);
+});
+
+it('gives every tableau two distinct, mirrored wall wear traces',()=>{
+  let count=0;
+  const signatures=new Set<string>();
+  for(const set of Object.values(storyScenery))for(const scene of set){
+    expect(accentsFor(scene),scene.name).toHaveLength(2);
+    const marks:unknown[][]=[];
+    ageSceneWall(scene,62,75,false,(...args)=>marks.push(args));
+    expect(marks.length).toBeGreaterThanOrEqual(8);
+    const mirrored:unknown[][]=[];
+    ageSceneWall(scene,62,75,true,(...args)=>mirrored.push(args));
+    expect(mirrored).not.toEqual(marks);
+    signatures.add(JSON.stringify(marks));
+    count++;
+  }
+  expect(count).toBe(40);
+  expect(signatures.size).toBe(40);
 });

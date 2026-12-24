@@ -112,20 +112,51 @@ export function paintFortressElevation(g:Phaser.GameObjects.Graphics,a:FortressW
         for(let x=o.x-o.half+9+(y%3)*3;x<o.x+o.half-3;x+=13)
           paint(navy,.62,x,y+1,1,6);
       }
-      const topRail=o.y+22,lowRail=o.bottom-23;
+      const topRail=o.y+20,lowRail=o.bottom-23;
       for(let x=-o.half+6;x<=o.half-5;x+=9){
         const broken=x>1&&x<12,end=broken?lowRail-16:lowRail+4;
-        paint(navy,.8,o.x+x+2,topRail,4,end-topRail);
-        paint(0x56434a,.86,o.x+x,topRail,3,end-topRail);
-        paint(0x9e7660,.53,o.x+x,topRail+3,1,end-topRail-4);
-        if(broken)paint(0x79594f,.7,o.x+x-1,end-2,3,2);
+        paint(navy,.9,o.x+x+2,topRail,5,end-topRail);
+        paint(0x655059,.97,o.x+x,topRail,4,end-topRail);
+        paint(0xa9826c,.75,o.x+x,topRail+3,1,end-topRail-2);
+        // Hammers, rivets and oxidation identify solid iron under side light.
+        for(let y=topRail+8;y<end-3;y+=9){
+          paint(0x9b6954,.63,o.x+x+1,y,2,2);
+          paint(navy,.63,o.x+x+2,y+2,1,2);
+        }
+        // The narrow cold bevel is bare iron; rust collects below a nick,
+        // along the rain path, without turning every bar orange.
+        const nick=topRail+12+hash(o.x+x,bay.seed%401)%9;
+        if(nick+5<end){
+          paint(0x513b36,.89,o.x+x+1,nick,2,1);
+          paint(0xc49576,.66,o.x+x,nick+1,1,1);
+          paint(0x805047,.76,o.x+x+1,nick+2,1,4);
+        }
+        if(broken){
+          paint(0x978b89,.88,o.x+x-1,end-2,2,1);
+          paint(0xa67a63,.76,o.x+x-1,end-1,3,1);
+          paint(0x5f4851,.88,o.x+x-1,end-1,2,3);
+        }else paint(0x9b6954,.68,o.x+x,topRail,3,2);
       }
       for(const y of [topRail+6,lowRail-6]){
-        paint(0x4d3940,.93,o.x-o.half+3,y,o.half*2-6,4);
-        paint(0x996c55,.49,o.x-o.half+4,y,o.half*2-8,1);
+        paint(navy,.96,o.x-o.half+2,y+1,o.half*2-4,5);
+        paint(0x5a444a,.97,o.x-o.half+3,y,o.half*2-6,4);
+        paint(0xb38266,.66,o.x-o.half+4,y,o.half*2-8,1);
+        for(let x=-o.half+7;x<o.half-6;x+=8){
+          paint(navy,.9,o.x+x,y+1,3,2);
+          paint(0xb28e76,.64,o.x+x,y+1,1,1);
+        }
       }
       paint(fort.edge,.62,o.x-o.half-6,o.bottom+1,o.half*2+12,3);
       paint(navy,.77,o.x-o.half-8,o.bottom+4,o.half*2+16,4);
+      // A chipped sill and mineral streak below the iron, in the stone plane.
+      const chip=Math.floor(o.x+o.half*.44);
+      paint(navy,.85,chip,o.bottom+1,5,2);
+      paint(fort.gleam,.44,chip-2,o.bottom,3,1);
+      paint(fort.gleam,.31,chip+1,o.bottom+3,4,1);
+      for(const x of [o.x-o.half+10,o.x+o.half-8]){
+        paint(0x785a50,.46,x,o.bottom-2,2,6);
+        paint(0x785a50,.29,x+1,o.bottom+5,1,5);
+      }
     }else{
       // Warm spill is bounded by the side opening, never in the closed niche.
       const muted=0x9b6f53;

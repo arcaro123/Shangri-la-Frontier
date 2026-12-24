@@ -1,3 +1,4 @@
+import {ageSceneWall} from './scene-material';
 import {readableRelief} from './decor-readability';
 import type {Form} from './story-scenery-art';
 import type Phaser from 'phaser';
@@ -97,6 +98,10 @@ export class InlaidScenery{
         if(at(x,y)&&at(x+4,y))gfx(i%4?skin.edge:skin.gleam,mineral?.29:.20,x,y,3+i%3,1+i%2);
       }
     }
+    ageSceneWall(p.scene,half,h,p.flip,(c,a,u,v,w,h)=>{
+      const x=p.x+u,y=bottom+v;
+      if(at(x,y)&&at(x+w-1,y+h-1))gfx(skin[c],a,x,y,w,h);
+    });
     const mount={...p,size:p.size*.89,y:bottom-4};
     for(const prop of p.scene.props){
       const palette=style.props.get(prop[0]);
