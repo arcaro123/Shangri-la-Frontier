@@ -1,3 +1,8 @@
+import {biomeVistas,vistaPiers} from './biome-vistas';
+import {sceneryOverlaps} from './scenery-spacing';
+import {mountedRelic} from './wall-surface';
+import {fieldReservations,ScenerySpacing,SMALL_GAP} from './scenery-spacing';
+import type {BiomeHazard} from '../world/biome-hazards';
 import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
@@ -54,37 +59,54 @@ function biome(r:Region,x:number){
 
 // Native world_art._alcoves. The whole base must stand on rock, and the
 // complete sprite footprint must fit in the air above it.
-export function alcoves(scene:Phaser.Scene,r:Region){
+export function alcoves(scene:Phaser.Scene,r:Region,spacing?:ScenerySpacing){
   const result:Part[]=[];
+  const vistas=r.theme==='fortalesa'?biomeVistas(r):[];
+  const piers=vistas.flatMap(vistaPiers);
+  function fit(frame:string,center:number,y:number){
+    const tex=scene.textures.getFrame('land-'+r.theme,frame);
+    if(!tex)return false;
+    const left=Math.round(center-tex.width/2);
+    const top=y*TILE-tex.height+2,roof=Math.floor(top/TILE);
+    const tx=Math.floor(left/TILE),end=Math.floor((left+tex.width-1)/TILE);
+    if(tx<1||end>=r.w-1||roof<0||!/^#+$/.test(r.grid[y].slice(tx,end+1)))return false;
+    if(r.exterior&&tx<r.exterior[1]&&end>=r.exterior[0])return false;
+    if(r.gallery&&Math.abs(r.gallery.floor-y)<=1&&tx<=r.gallery.hi+2&&end>=r.gallery.lo-2)return false;
+    if([...(r.features??[]),...(r.events??[])].some(f=>Math.abs(f.x-center)<96&&Math.abs(f.y-y*TILE)<48))return false;
+    for(let i=roof;i<y;i++)if(!/^\.+$/.test(r.grid[i].slice(tx,end+1)))return false;
+    const box={left,right:left+tex.width,top,bottom:top+tex.height};
+    if(piers.some(p=>sceneryOverlaps(p,box,4))||spacing&&!spacing.addAccent(box,1.8))return false;
+    result.push({x:left,y:top,frame,depth:-9,theme:r.theme});
+    return true;
+  }
+  // Compose one window or relief in a bay before scattering optional pieces.
+  // Align it to the centre between piers, not to an arbitrary nearby tile.
+  if(spacing)for(const v of vistas){
+    const bearings=vistaPiers(v);
+    for(const j of [2,0,1]){
+      const x=(bearings[j].right+bearings[j+1].left)/2;
+      if(fit('relic-0',x,v.y/TILE)||fit('relic-1',x,v.y/TILE)||fit('relic-2',x,v.y/TILE))break;
+    }
+  }
   for(let column=0;column*13<r.w;column++){
     const origin=column*13+2+(column*17+r.name.length)%5;
     let last=-10;
     for(let y=3;y<r.h-1;y++){
       if(y-last<4)continue;
-      for(const shift of [0,-1,1,-2,2]){
+      for(const shift of spacing?[0,-1,1,-2,2,-3,3,-4,4]:[0,-1,1,-2,2]){
         const x=origin+shift;
-        if(x<2||x>=r.w-2||r.grid[y][x]!=='#'||biome(r,x)==='exterior')continue;
-        const frame='relic-'+(column*7+y)%3,tex=scene.textures.getFrame('land-'+r.theme,frame);
-        if(!tex)continue;
-        const center=x*TILE+16,left=Math.round(center-tex.width/2);
-        const tx=Math.floor(left/TILE),end=Math.floor((left+tex.width-1)/TILE);
-        const top=y*TILE-tex.height+2,roof=Math.floor(top/TILE);
-        if(roof<0||!/^#+$/.test(r.grid[y].slice(tx,end+1)))continue;
-        if(r.gallery&&Math.abs(r.gallery.floor-y)<=1&&x>=r.gallery.lo-2&&x<=r.gallery.hi+2)continue;
-        if([...(r.features??[]),...(r.events??[])].some(f=>Math.abs(f.x-center)<96&&Math.abs(f.y-y*TILE)<48))continue;
-        let free=true;
-        for(let i=roof;i<y;i++)if(!/^\.+$/.test(r.grid[i].slice(tx,end+1))){free=false;break}
-        if(!free)continue;
-        result.push({x:left,y:top,frame,depth:-9,theme:r.theme});
-        last=y;break;
+        if(x<2||x>=r.w-2||r.grid[y][x]!=='#')continue;
+        const frame='relic-'+(column*7+y)%3;
+        if((piers.length?[0,-8,8,-16,16,-24,24]:[0]).some(nudge=>fit(frame,x*TILE+16+nudge,y))){
+          last=y;break;
+        }
       }
     }
   }
   return result;
 }
 
-function scenery(scene:Phaser.Scene,r:Region){
-  const parts=alcoves(scene,r);
+export function scenery(scene:Phaser.Scene,r:Region,parts:Part[],spacing:ScenerySpacing){
   if(r.gallery){
     const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
     const center=Math.floor((lo+hi)/2)*TILE+16;
@@ -98,23 +120,40 @@ function scenery(scene:Phaser.Scene,r:Region){
     let x=-1;
     while((x=r.grid[y].indexOf('=',x+1))!==-1){
       if(r.grid[y][x-1]==='='&&r.grid[y][x+1]==='=')continue;
-      for(let j=y;j<r.h&&(j===y||r.grid[j][x]==='.');j++){
-        parts.push({x:x*TILE,y:j*TILE,frame:'post',theme:biome(r,x),depth:-8});
+      const col=x*TILE+16;let end=y;
+      for(;end<r.h&&(end===y||r.grid[end][x]==='.');end++){
+        if(!spacing.clear({left:col-8,right:col+8,top:end*TILE,bottom:(end+1)*TILE},SMALL_GAP))break;
       }
+      if(end>y){
+        spacing.reserve({left:col-8,right:col+8,top:y*TILE,bottom:end*TILE});
+        for(let j=y;j<end;j++)parts.push({x:x*TILE,y:j*TILE,frame:'post',theme:biome(r,x),depth:-8});
+      }
+    }
+  }
+  // Keep the flame and the full length of its chain together. If a
+  // floor-to-ceiling reservation is busy, find a nearby clear ceiling.
+  for(const [tx,ty] of r.torches){
+    for(const dx of [0,-1,1,-2,2]){
+      const col=tx+dx;
+      if(r.grid[ty]?.[col]!=='.'||r.grid[ty-1]?.[col]!=='.')continue;
+      const theme=biome(r,col);let top=ty;
+      while(top>0&&!rock(r.grid,col,top-1)&&ty-top<10)top--;
+      if(top<=0||!rock(r.grid,col,top-1))continue;
+      const x=col*TILE+16;
+      if(!spacing.try({left:x-9,right:x+9,top:top*TILE,bottom:ty*TILE+29}))continue;
+      for(let j=top;j<=ty;j++)parts.push({theme,frame:'iron',x:col*TILE+11,y:j*TILE,depth:-8});
+      parts.push({theme,frame:'flame-0',x:col*TILE+6,y:ty*TILE,depth:-5,lamp:col,glow:0xff9646});
+      break;
     }
   }
   for(const [name,x,y,side,theme] of r.decor){
     const frame='prop-'+name,tex=scene.textures.getFrame('land-'+theme,frame);
     if(!tex)continue;
-    const floor=side==='floor';
-    parts.push({x:Math.trunc(floor?x-tex.width/2:x),y:floor?y-tex.height:y,theme,frame,depth:-6,glow:colors[name]});
-  }
-  for(const [tx,ty] of r.torches){
-    const theme=biome(r,tx);
-    let top=ty;
-    while(top>0&&!rock(r.grid,tx,top-1))top--;
-    for(let j=top;j<=ty;j++)parts.push({theme,frame:'iron',x:tx*TILE+11,y:j*TILE,depth:-8});
-    parts.push({theme,frame:'flame-0',x:tx*TILE+6,y:ty*TILE,depth:-5,lamp:tx,glow:0xff9646});
+    const floor=side==='floor',l=Math.trunc(floor?x-tex.width/2:x),t=floor?y-tex.height:y;
+    // Allow animated ivy/chains to sway without entering the neighbour.
+    const sway=name==='chain'||name==='banner'?10:2;
+    if(!spacing.addAccent({left:l-sway,right:l+tex.width+sway,top:t,bottom:t+tex.height+sway},name==='chain'||name==='banner'?1.1:.7,SMALL_GAP))continue;
+    parts.push({x:l,y:t,theme,frame,depth:-6,glow:colors[name]});
   }
   return parts;
 }
@@ -133,8 +172,9 @@ export class Landscape{
   private tileX=NaN;
   private tileY=NaN;
 
-  constructor(private readonly scene:Phaser.Scene,private readonly r:Region){
-    this.parts=scenery(scene,r);
+  constructor(private readonly scene:Phaser.Scene,private readonly r:Region,hazards:readonly BiomeHazard[]=[]){
+    const spacing=new ScenerySpacing(fieldReservations(r,hazards));
+    this.parts=alcoves(scene,r,spacing);
     // The painted relics are already framing their own pockets. Do not
     // stack another arch or tableau on top of them.
     const authored=this.parts.flatMap(p=>{
@@ -142,7 +182,8 @@ export class Landscape{
       const f=scene.textures.getFrame('land-'+p.theme,p.frame);
       return f?[{left:p.x,right:p.x+f.width,top:p.y,bottom:p.y+f.height}]:[];
     });
-    this.terrainBackdrop=new TerrainBackdrop(scene,r,authored);
+    this.terrainBackdrop=new TerrainBackdrop(scene,r,authored,spacing);
+    scenery(scene,r,this.parts,spacing);
     // Let an exterior opening reveal sky in its own world-space footprint.
     // Previously the whole screen swapped sky when the camera crossed it.
     const aperture=r.exterior&&scene.make.graphics({x:0,y:0},false);
@@ -178,7 +219,9 @@ export class Landscape{
   }
 
   private paint(theme:string,frame:string,x:number,y:number,depth:number){
-    const key='land-'+theme;
+    const mount=frame.startsWith('relic-')?mountedRelic(this.scene,theme,frame,x,y):undefined;
+    const key=mount??'land-'+theme;
+    if(mount)frame='__BASE';
     let item=this.slots[this.used];
     if(!item){
       item=this.scene.add.image(x,y,key,frame).setOrigin(0);

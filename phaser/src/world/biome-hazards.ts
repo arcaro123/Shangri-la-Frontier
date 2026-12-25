@@ -82,7 +82,9 @@ export function hazardPlan(r:Region){
   };
   if(r.id===1||r.id===6){
     for(const f of floors){
-      if(out.filter(o=>o.kind==='cart'||o.kind==='boulder').length>=(r.id===1?4:2)||!away(f,15*T))continue;
+      if(out.filter(o=>o.kind==='cart'||o.kind==='boulder').length>=(r.id===1?4:r.biomeRooms?1:2)||!away(f,15*T))continue;
+      // The new vaulted layouts need a rock-backed launch niche.
+      if(r.id===6&&r.biomeRooms&&!f.roof)continue;
       for(const d of [1,-1]){
         const route=track(f,d,r.id===6,r.id===6?25:22);
         if(!route||out.some(o=>o.track&&Math.max(Math.min(o.track.start,o.track.end),Math.min(route.start,route.end))<

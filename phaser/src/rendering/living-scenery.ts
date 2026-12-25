@@ -1,3 +1,4 @@
+import type {ScenerySpacing} from './scenery-spacing';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
 import {inSecret} from '../world/secret-room';
@@ -119,10 +120,18 @@ export class LivingScenery{
   private readonly g:Graphic;
   private readonly sites:WallBay[];
   private readonly doors:PortalSetting[];
-  constructor(scene:Phaser.Scene,private readonly r:MapData,bays:WallBay[],doors:PortalSetting[]){
+  constructor(scene:Phaser.Scene,private readonly r:MapData,bays:WallBay[],doors:PortalSetting[],spacing?:ScenerySpacing){
     this.g=scene.add.graphics().setDepth(-8.3);
     this.doors=doors;
-    this.sites=bays.filter(b=>b.seed%5<2&&(b.base-b.top)>=3);
+    this.sites=bays.filter(b=>{
+      if(b.seed%5>=2||b.base-b.top<3)return false;
+      const x=Math.round((b.left+b.right)*TILE/2),y=b.base*TILE,j=b.seed%13;
+      const kind=(material[r.theme]??material.coves)[0];
+      const built=kind==='wood'||['fortalesa','cripta','tron'].includes(r.theme);
+      const root=y-Math.min((b.base-b.top)*32-15,110+j*2);
+      return !spacing||spacing.addAccent(built?{left:x-21,right:x+21,top:root,bottom:root+60}:
+        {left:x-30,right:x+33,top:y-35,bottom:y},built?1.1:.85);
+    });
   }
   draw(left:number,top:number,time:number,px:number,py:number){
     const g=this.g;g.clear();

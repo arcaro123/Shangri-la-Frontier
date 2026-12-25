@@ -47,6 +47,7 @@ export class Room{
   readonly arenas:Chamber[]=[];
   readonly segments:Segment[]=[];
   readonly paths:Segment[]=[];
+  readonly biomeRooms:NonNullable<Region['biomeRooms']>=[];
   readonly torches:Point[]=[];
   readonly secrets:Secret[]=[];
   readonly mystery:NonNullable<Region['mystery']>;

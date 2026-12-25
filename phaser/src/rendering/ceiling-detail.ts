@@ -1,3 +1,4 @@
+import type {ScenerySpacing} from './scenery-spacing';
 import {contactInks,paintContact,sceneryContact,type Contact,type ContactMap} from './scenery-contact';
 import type Phaser from 'phaser';
 import {TILE,type Region} from '../world/region';
@@ -19,7 +20,7 @@ const themes:Record<string,[Motif,number,number,number]>={
   cripta:['vault',0x211c2b,0x58475f,0x948097],
 };
 export const CEILING_VIEW_CAP=9;
-export function ceilingDetails(r:RoofMap,doors:PortalSetting[]=[]):RoofDetail[]{
+export function ceilingDetails(r:RoofMap,doors:PortalSetting[]=[],spacing?:ScenerySpacing):RoofDetail[]{
   const open=(x:number,y:number)=>r.grid[y]?.[x]==='.';
   const inside=(x:number)=>!(r.exterior&&x>=r.exterior[0]-1&&x<r.exterior[1]+1);
   const avoid=[...(r.features??[]),...(r.events??[]),...doors];
@@ -33,6 +34,7 @@ export function ceilingDetails(r:RoofMap,doors:PortalSetting[]=[]):RoofDetail[]{
     if(avoid.some(f=>Math.abs(f.x-x)<72&&Math.abs(f.y-y)<155)
       ||(r.gallery&&tx>=r.gallery.lo-1&&tx<=r.gallery.hi&&Math.abs(r.gallery.floor-ty)<6)
       ||result.some(p=>Math.abs(p.tx-tx)<4&&Math.abs(p.ty-ty)<3))continue;
+    if(spacing&&!spacing.addAccent({left:x-30,right:x+30,top:y-2,bottom:y+62},1.15))continue;
     result.push({tx,ty,x,y,seed,motif:(themes[r.theme]??themes.coves)[0]});
   }
   return result;
@@ -44,9 +46,9 @@ export class CeilingScenery{
   private readonly spots:RoofDetail[];
   private readonly tone:[Motif,number,number,number];
   private readonly contacts=new WeakMap<RoofDetail,Contact>();
-  constructor(scene:Phaser.Scene,r:RoofMap&ContactMap,doors:PortalSetting[]){
+  constructor(scene:Phaser.Scene,r:RoofMap&ContactMap,doors:PortalSetting[],spots?:RoofDetail[]){
     this.g=scene.add.graphics().setDepth(-8.71);
-    this.spots=ceilingDetails(r,doors);
+    this.spots=spots??ceilingDetails(r,doors);
     this.tone=themes[r.theme]??themes.coves;
     for(const p of this.spots)this.contacts.set(p,sceneryContact(r,p.x,p.y,'roof'));
   }

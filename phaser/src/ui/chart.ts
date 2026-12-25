@@ -112,7 +112,8 @@ export class Chart{
     const map=chartShape(r,(x,y)=>this.seen(x,y),zones);
     const rects=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges)p.rect(x,y,a-x,b-y);return p};
     const lines=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges){p.moveTo(x,y);p.lineTo(a,b)}return p};
-    const fills=[['#4c6872',rects(map.fills.route)],['#86633b',rects(map.fills.haven)],
+    const colors=['#4c657d','#806553','#526e57','#587b97','#70638f','#8a6956','#865463','#477584'];
+    const fills=[[r.biomeRooms?colors[r.id]??'#4c6872':'#4c6872',rects(map.fills.route)],['#86633b',rects(map.fills.haven)],
       ['#825258',rects(map.fills.danger)],['#3e665f',rects(map.fills.exit)]] as const;
     const walls=lines(map.walls),decks=lines(map.decks),frontier=lines(map.frontier);
     const glyphs=new Map(order.map(key=>[key,new Path2D(symbols[key][2])]));

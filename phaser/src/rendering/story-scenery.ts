@@ -1,3 +1,4 @@
+import {sceneryOverlaps,SCENERY_GAP,type ScenerySpacing} from './scenery-spacing';
 import {ageSupportingProp} from './scene-material';
 import {engraveRelief} from './scene-engraving';
 import {contactInks,paintContact,sceneryContact,type Contact,type ContactMap} from './scenery-contact';
@@ -14,16 +15,20 @@ type MapView=Pick<Region,'seed'|'theme'|'grid'|'w'|'h'|'secrets'|'objects'|'even
 type Stage={tx:number;ty:number;x:number;y:number;rank:number;height:number;span:number;size:number};
 export type ScenePlacement=Stage&{scene:Tableau;flip:boolean;wear:number};
 export const SCENES_CAP=4;
-export type SceneryFootprint={left:number;right:number;top:number;bottom:number};
+export type {SceneryFootprint} from './scenery-spacing';
+import type {SceneryFootprint} from './scenery-spacing';
+export function storyFootprint(p:{x:number;y:number;size:number}):SceneryFootprint{
+  const extent=Math.ceil(57*p.size)+5,height=Math.ceil(71*p.size)+4;
+  return {left:p.x-extent,right:p.x+extent,top:p.y-height,bottom:p.y};
+}
 export function collidesWithArchitecture(p:{x:number;y:number;size:number},d:SceneryFootprint){
   // Conservative envelope around the full painted composition and its footing.
-  const extent=Math.ceil(57*p.size)+5,height=Math.ceil(71*p.size)+4;
-  return p.x+extent>d.left-2&&p.x-extent<d.right+2&&p.y-height<d.bottom-1&&p.y>d.top+1;
+  return sceneryOverlaps(storyFootprint(p),d,2);
 }
 const hash=(x:number,y:number,n:number)=>(Math.imul(x+599,73856093)^Math.imul(y+71,19349663)^Math.imul(n+23,83492791))>>>0;
 
 /** Ground footprint and headroom are verified against the real room grid. */
-export function placeStoryScenery(r:MapView,doors:PortalSetting[]=[], footprints:readonly SceneryFootprint[]=[]):ScenePlacement[]{
+export function placeStoryScenery(r:MapView,doors:PortalSetting[]=[], footprints:readonly SceneryFootprint[]=[],spacing?:ScenerySpacing):ScenePlacement[]{
   const catalog=storyScenery[r.theme];if(!catalog)return [];
   const avoid=[...r.objects,...(r.features??[]),...(r.events??[]),...doors],candidates:Stage[]=[];
   const open=(x:number,y:number)=>r.grid[y]?.[x]==='.'&&!r.secrets.some(s=>inSecret(s,x,y));
@@ -47,7 +52,8 @@ export function placeStoryScenery(r:MapView,doors:PortalSetting[]=[], footprints
       for(const offset of [0,-9,9,-14,14]){
         const x=origin+offset,trial={x,y,size};
         if(x-extent<(tx-span)*TILE||x+extent>(tx+span+1)*TILE)continue;
-        if(footprints.some(d=>collidesWithArchitecture(trial,d)))continue;
+        const box=storyFootprint(trial);
+        if(spacing&&!spacing.clear(box)||footprints.some(d=>sceneryOverlaps(box,d,spacing?SCENERY_GAP:2)))continue;
         if(doors.some(d=>x+extent>d.left-16&&x-extent<d.right+16&&y-84<d.y+9&&y>d.top-10))continue;
         if(avoid.some(o=>{
           const large='kind' in o&&['portal','lore'].includes(o.kind);

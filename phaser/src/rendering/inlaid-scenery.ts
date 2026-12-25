@@ -1,10 +1,11 @@
+import {wallCourses} from './wall-surface';
 import {ageSceneWall} from './scene-material';
 import {readableRelief} from './decor-readability';
 import type {Form} from './story-scenery-art';
 import type Phaser from 'phaser';
 import {terrainColors} from './terrain-colors';
 import {stoneMix} from './world-material';
-import {contactInks,sceneryContact,type ContactMap} from './scenery-contact';
+import {contactInks,paintContact,sceneryContact,type ContactMap} from './scenery-contact';
 import {type ScenePlacement,paintSceneProp,visibleStoryScenery} from './story-scenery';
 import {biomeDecor,type DecorSet} from './biome-decor-art';
 
@@ -61,11 +62,33 @@ export class InlaidScenery{
     // one shape, so the bottom and sides read as the cut of the same rock.
     const outer=contour(profile,1,.97,bottom),inside=contour(profile,.88,.90,bottom-3);
     const timber=skin.detail==='timber',masonry=t==='fortalesa'||t==='tron'||t==='cripta';
-    poly(skin.edge,timber?.78:.51,outer);
-    poly(skin.shade,.93,inside);
-    poly(style.pocket,.93,contour(profile,.80,.83,bottom-5));
+    if(masonry){
+      // A broken statue or a skeleton belongs on this wall's floor, not in
+      // its own black arch. Only deliberately architectural props draw a
+      // vertical silhouette. Carry the masonry through the footing.
+      const foot=sceneryContact(this.r,p.x,bottom,'floor'),mount={...p,size:p.size*.96};
+      const l=p.x-half*.81, w=half*1.62;
+      for(let i=0;i<5;i++){
+        const n=(p.rank>>>(i*4))&15;
+        gfx(skin.shade,.24,l+i*w/5,bottom-5-n*.42,w/5+1,8+n*.42);
+      }
+      wallCourses(g,skin,Math.round(l),bottom-12,Math.floor(w),7,.46);
+      for(const prop of p.scene.props){
+        const [kind,offset,k,raise=0]=prop,palette=style.props.get(kind);
+        if(!palette)continue;
+        if(!raise&&!['water','chain','beam','flag','grate'].includes(kind)){
+          const x=p.x+(p.flip?-offset:offset)*mount.size;
+          paintContact(g,foot,x,Math.min(22,16*k*mount.size),.90);
+        }
+        paintSceneProp(g,prop,mount,palette,0,t);
+      }
+      return;
+    }
+    poly(skin.edge,timber?.61:.24,outer);
+    poly(skin.shade,timber?.82:.61,inside);
+    poly(style.pocket,timber?.84:.68,contour(profile,.80,.83,bottom-5));
     // Catch just one lip of the stone, not a luminous outline around the whole scene.
-    trace(stoneMix(skin.edge,skin.gleam,.33),.51,outer.slice(1,Math.ceil(outer.length*.55)));
+    trace(stoneMix(skin.edge,skin.gleam,.33),timber?.45:.31,outer.slice(1,Math.ceil(outer.length*.55)));
     const at=(x:number,y:number)=>{
       if(x<left+6||x>right-6||y>bottom-6)return false;
       const u=(x-p.x)/(half*.78);
@@ -77,14 +100,7 @@ export class InlaidScenery{
       }
       return y>=bottom-5+h*.79*edge+3;
     };
-    if(masonry){
-      // These bed joints continue the surrounding y=7,19,... courses.
-      for(let y=Math.ceil((top-7)/12)*12+7;y<bottom-5;y+=12)for(let x=left+5;x<right-8;x+=5){
-        if(!at(x,y)||!at(x+5,y))continue;
-        gfx(skin.shade,.60,x,y,5,1);
-        if((x+Math.floor(y/12)*13)%23<5)gfx(skin.shade,.43,x,y-5,1,5);
-      }
-    }else if(timber){
+    if(timber){
       for(let x=left+6;x<right-6;x+=8)for(let y=top+4;y<bottom-5;y+=5){
         if(!at(x,y)||!at(x,y+5))continue;
         gfx(skin.shade,.42,x,y,1,5);
@@ -108,7 +124,7 @@ export class InlaidScenery{
       if(palette)paintSceneProp(g,prop,mount,palette,0,t);
     }
     // The lip passes in front of the relief, not under it like a separate prop.
-    for(const edge of [outer.slice(0,3),outer.slice(-3)])trace(skin.shade,.75,edge);
+    for(const edge of [outer.slice(0,3),outer.slice(-3)])trace(skin.shade,timber?.65:.35,edge);
     for(let i=0;i<6;i++){
       const n=(p.rank>>>((i*3)%24))%5,x=left+6+(right-left-12)*(i+.17)/6;
       gfx(skin.shade,.69,x,bottom-4,9+n,2);

@@ -23,7 +23,7 @@ const history=z.object({
 });
 const point=z.tuple([num,num]);
 const checkpoint=z.object({
-  exitKey:z.literal(true).optional(),portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
+  exitKey:z.literal(true).optional(),portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt','compact-flat-biome','compact-flat-biome-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
   hp:num.positive(),flasks:count.max(100),maxFlasks:count.max(100),slot:count.max(1),
   ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:z.array(z.string().regex(/^[A-Za-z0-9_:.-]{1,96}(?:\/[LR]){0,2}$/)).max(10000),used:ids,found:z.array(count),
   steps:z.array(count).max(20),solved:z.boolean(),secretReward:z.literal(true).optional(),secretOffering:z.literal(true).optional(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),

@@ -18,34 +18,35 @@ function crystal(g:G,x:number,y:number,s:number,lit:boolean,n:number){
 export class BiomeHazardView{
   private readonly ground:G;
   private readonly fronts:G;
-  private readonly cart:Phaser.GameObjects.Image|undefined;
-  constructor(scene:Phaser.Scene,theme:string){
+  constructor(scene:Phaser.Scene){
     this.ground=scene.add.graphics().setDepth(-.7);
     this.fronts=scene.add.graphics().setDepth(1.05);
-    const atlas='land-'+theme;
-    if(theme==='mines'&&scene.textures.exists(atlas)&&scene.textures.get(atlas).has('prop-cart'))
-      this.cart=scene.add.image(0,0,atlas,'prop-cart').setOrigin(.5,1).setDepth(1.1).setVisible(false);
   }
   draw(h:BiomeHazards,l:number,t:number,quiet:boolean){
     const g=this.ground.clear(),fg=this.fronts.clear(),time=quiet?0:h.clock;
-    this.cart?.setVisible(false);
     for(const o of h.items){
       const visible=(x:number,y:number,f=100)=>x>=l-f&&x<=l+640+f&&y>=t-340&&y<=t+445;
       if(o.track){
         if(Math.max(o.x,o.track.end)<l-100||Math.min(o.x,o.track.end)>l+740||
           Math.max(o.y,trackHeight(o.track,o.track.end))<t-180||o.y>t+445)continue;
-        this.track(g,fg,o,time,visible);continue;
+        this.track(g,fg,o,time,visible,l);continue;
       }
       if(!visible(o.x,o.y))continue;
       const {x,y,roof,size,state,span}=o;
       if(o.kind==='acid'){
-        const sides=span/2;
-        poly(g,0x2a4926,[[x-sides-3,y-3],[x-sides+5,y-10],[x-sides+12,y-11],[x+sides-12,y-11],[x+sides-2,y-6],[x+sides+3,y-2],[x+sides-8,y+1],[x-sides+6,y+1]]);
-        poly(g,0x547828,[[x-sides,y-4],[x-sides+11,y-8],[x+sides-12,y-8],[x+sides,y-4],[x+sides-8,y-1],[x-sides+6,y-1]]);
-        for(let i=0;i<6;i++){
-          const ox=x-sides+8+i*(span-16)/5;
-          g.fillStyle(i%2?0xa2bf4b:0x789541,.68).fillRect(ox,y-6+Math.round(Math.sin(time*4+i)*1.5),4+i%3,1);
-          if(!quiet&&Math.sin(time*2.7+i*2+x)>.55)rim(g,ox,y-9-Math.sin(time*2.7+i*2+x)*6,2,0xaec657,.63);
+        const left=x-span/2,right=x+span/2;
+        // Dark wet stone rim and a bright meniscus that matches the actual contact width.
+        poly(fg,0x26301f,[[left-4,y-2],[left+3,y-9],[left+12,y-11],[right-11,y-11],[right-3,y-7],[right+4,y-2],[right-5,y+1],[left+5,y+1]]);
+        poly(fg,0x658427,[[left,y-3],[left+8,y-8],[right-9,y-8],[right,y-4],[right-7,y],[left+6,y]]);
+        poly(fg,0x9bbd37,[[left+3,y-4],[left+12,y-7],[right-10,y-7],[right-3,y-4],[right-11,y-2],[left+12,y-2]]);
+        fg.fillStyle(0xd1e879,.9).fillRect(left+9,y-6,9,1).fillRect(right-20,y-5,13,1);
+        for(let i=0;i<5;i++){
+          const ox=Math.round(left+8+i*(span-16)/4),phase=(time*.9+i*.39+(x%31)/31)%1;
+          const yy=y-4-Math.round(phase*13);
+          if(quiet||phase<.74){
+            rim(fg,ox,quiet?y-5-(i%2)*3:yy,i%3===0?3:2,0xd4e982,quiet?.67:.88-phase*.5);
+            if(i%2===0)fg.fillStyle(0xe2efad,.84).fillRect(ox,quiet?y-8:yy-2,1,1);
+          }
         }
       }else if(o.kind==='crystal'){
         if(state==='idle'||state==='warning'){
@@ -82,18 +83,37 @@ export class BiomeHazardView{
           g.fillStyle(0xffb95d,.26).fillEllipse(x,y-2,span*1.7,6);
         }else fg.fillStyle(0xedd289,.72).fillRect(torch-1,y-33,2,2);
       }else if(o.kind==='pendulum'){
-        const [px,py]=pendulumPosition(o,time);
-        g.fillStyle(0x352c2c).fillRect(x-12,roof-3,24,9).fillStyle(0xad8065).fillRect(x-8,roof+1,16,2);
-        for(let i=4;i<py-roof;i+=7){
-          const q=i/(py-roof),cx=x+(px-x)*q;
-          g.lineStyle(2,0x543d35).strokeEllipse(cx,roof+i,5,8).lineStyle(1,0x9a7460).lineBetween(cx-1,roof+i-2,cx-1,roof+i+1);
+        const [px,py]=pendulumPosition(o,time),len=Math.hypot(px-x,py-roof);
+        const dx=(px-x)/len,dy=(py-roof)/len;
+        const at=(u:number,v:number)=>({x:Math.round(px+dy*u+dx*v),y:Math.round(py-dx*u+dy*v)});
+        const shape=(c:number,points:number[][])=>poly(fg,c,points.map(([u,v])=>{const p=at(u,v);return [p.x,p.y]}));
+        g.fillStyle(0x30292b).fillRect(x-14,roof-4,28,8)
+          .fillStyle(0x827564).fillRect(x-13,roof,26,3)
+          .fillStyle(0xa58d6f).fillRect(x-10,roof+2,3,3).fillRect(x+7,roof+2,3,3);
+        fg.fillStyle(0x2a252b).fillRect(x-6,roof+3,12,9);
+        fg.lineStyle(2,0xa18b72).strokeCircle(x,roof+7,4);
+        for(let i=10;i<len-11;i+=7){
+          const q=at(0,i-len),wide=Math.floor((i-10)/7)%2===0;
+          const pts=[at(wide?-3:-1,i-len-4),at(wide?3:1,i-len-4),at(wide?3:1,i-len+3),at(wide?-3:-1,i-len+3)];
+          fg.fillStyle(0x312a2d).fillPoints(pts,true);
+          fg.lineStyle(1,wide?0xb5a18a:0x817467).strokePoints(pts,true);
+          fg.fillStyle(0x342e31).fillRect(q.x,q.y-1,1,3);
         }
-        poly(fg,0x513b36,[[px-17,py-6],[px+13,py-9],[px+17,py+4],[px+5,py+13],[px-10,py+10]]);
-        poly(fg,0x9e7856,[[px-15,py-5],[px+12,py-7],[px+15,py-2],[px-14,py+2]]);
+        shape(0x28252a,[[-5,-20],[5,-20],[8,-13],[17,-10],[21,0],[16,12],[9,17],[-10,17],[-17,11],[-21,1],[-17,-10],[-8,-13]]);
+        shape(0x6a5750,[[-15,-8],[-6,-11],[8,-11],[15,-8],[18,1],[13,11],[7,14],[-8,14],[-15,8],[-18,1]]);
+        shape(0x988474,[[-15,-8],[-6,-11],[8,-11],[15,-8],[17,-3],[-13,-2],[-18,1]]);
+        shape(0x4a3e3d,[[-15,7],[12,7],[17,2],[13,11],[7,14],[-8,14]]);
+        shape(0xba9e70,[[-3,-14],[4,-14],[5,11],[-3,13]]);
+        shape(0x7f6249,[[-3,-13],[0,-13],[1,11],[-3,13]]);
+        for(const [u,v] of [[-12,2],[12,2],[1,7],[0,-16]]){
+          const p=at(u,v);
+          fg.fillStyle(0x3e3130).fillRect(p.x-1,p.y-1,3,3).fillStyle(0xd2b99a).fillRect(p.x-1,p.y-1,1,1);
+        }
+
       }
     }
   }
-  private track(g:G,fg:G,o:BiomeHazard,time:number,visible:(x:number,y:number,f?:number)=>boolean){
+  private track(g:G,fg:G,o:BiomeHazard,time:number,visible:(x:number,y:number,f?:number)=>boolean,l:number){
     const tr=o.track!,cart=o.kind==='cart';
     if(visible(o.x,o.y)){
       masonry(g,o.x,o.y,cart?28:37,cart?59:74,cart?0x4c4941:0x61434a);
@@ -102,11 +122,23 @@ export class BiomeHazardView{
       if(o.state==='warning')g.fillStyle(0xec8b45,.21).fillCircle(o.x-o.dir*17,o.y-39,14);
     }
     const min=Math.min(tr.start,tr.end),max=Math.max(tr.start,tr.end);
-    if(cart)for(let x=min;x<=max;x+=16){
-      const y=trackHeight(tr,x);
-      if(!visible(x,y,24))continue;
-      g.fillStyle(0x43332a).fillRect(x-2,y-4,9,5).fillStyle(0x8c7965).fillRect(x,y-6,16,2);
-      g.fillStyle(0xad9780,.72).fillRect(x+4,y-4,2,2);
+    if(cart){
+      // A single level track from the masonry mouth through to the wall.
+      const y=trackHeight(tr,tr.start),from=Math.max(min-13,Math.floor(l-70)),to=Math.min(max+15,Math.ceil(l+710));
+      if(to>from){
+        fg.fillStyle(0x322c29).fillRect(from,y-10,to-from,10);
+        for(let x=min-10;x<max+15;x+=16){
+          if(x<from-6||x>to)continue;
+          fg.fillStyle(0x755441).fillRect(x,y-11,6,9)
+            .fillStyle(0xa17553).fillRect(x,y-11,6,1)
+            .fillStyle(0x3a2a27).fillRect(x+2,y-8,4,1);
+        }
+        fg.fillStyle(0x36383a).fillRect(from,y-9,to-from,3).fillRect(from,y-4,to-from,4)
+          .fillStyle(0x9ca49a).fillRect(from,y-9,to-from,1)
+          .fillStyle(0xb7b9aa).fillRect(from,y-4,to-from,1);
+        for(let x=min-9;x<max+12;x+=16)if(x>=from&&x<to)
+          fg.fillStyle(0x5e625e).fillRect(x,y-3,2,2);
+      }
     }
     if(!cart&&tr.shelf&&visible(tr.shelf.x,tr.shelf.y)){
       const {x,y}=tr.shelf;
@@ -123,30 +155,48 @@ export class BiomeHazardView{
     if(o.state!=='moving'||!visible(o.px,o.py))return;
     const x=o.px,y=o.py,s=o.size;
     if(cart){
-      if(this.cart&&!this.cart.visible)this.cart.setPosition(x,y).setFlipX(o.dir<0).setDisplaySize(51,42).setVisible(true);
-      else{
-        poly(fg,0x593e32,[[x-26,y-40],[x+24,y-40],[x+17,y-14],[x-20,y-14]]);
-        fg.fillStyle(0xa08263).fillRect(x-26,y-40,50,5).fillStyle(0x292628).fillCircle(x-13,y-8,8).fillCircle(x+13,y-8,8);
+      const axle=y-13;
+      fg.fillStyle(0x282427,.65).fillEllipse(x,y-2,55,7);
+      const shell=[[-29,-42],[28,-42],[24,-31],[18,-18],[-18,-18],[-25,-28]];
+      const body=(c:number,pts:number[][])=>poly(fg,c,pts.map(([u,v])=>[x+u*o.dir,y+v]));
+      body(0x30282b,shell);
+      body(0x855b40,[[-26,-37],[25,-37],[22,-30],[17,-21],[-17,-21],[-22,-29]]);
+      body(0xa67c54,[[-24,-35],[24,-35],[22,-32],[-22,-32]]);
+      body(0x5b3e31,[[-22,-29],[22,-29],[20,-26],[-21,-26]]);
+      body(0x34363a,[[-23,-38],[-16,-37],[-12,-20],[-17,-19]]);
+      body(0x34363a,[[16,-37],[23,-38],[17,-19],[12,-20]]);
+      fg.fillStyle(0xaaa18c).fillRect(x-28,y-41,56,2).fillStyle(0x56545a).fillRect(x-28,y-39,56,3)
+        .fillStyle(0x3a3639).fillRect(x-20,y-20,40,5)
+        .fillStyle(0xb1a086).fillRect(x-20,y-36,2,2).fillRect(x+19,y-36,2,2);
+      for(const wx of [x-16,x+16]){
+        fg.fillStyle(0x242428).fillCircle(wx,axle,9).fillStyle(0x8c8275).fillCircle(wx,axle,7)
+          .fillStyle(0x49474b).fillCircle(wx,axle,5);
+        const a=x*.15;
+        fg.lineStyle(1,0xc0ad8e).lineBetween(wx-4*Math.cos(a),axle-4*Math.sin(a),wx+4*Math.cos(a),axle+4*Math.sin(a));
+        fg.fillStyle(0xd1b795).fillRect(wx-1,axle-1,2,2);
       }
-      fg.fillStyle(0xffc971).fillRect(x+22*o.dir-2,y-28,4,6);
+      const lamp=x+24*o.dir;
+      fg.fillStyle(0xf19c52,.17).fillCircle(lamp,y-31,10)
+        .fillStyle(0x473431).fillRect(lamp-3,y-35,7,9)
+        .fillStyle(0xffcf77).fillRect(lamp-1,y-33,4,5);
     }else{
-      const k=Math.round(x/7),cy=y-s;
-      const spin=k*.135;
+      const radius=s+9,cy=y-radius;
+      const spin=(x-o.x)/radius;
       const at=(a:number,l:number)=>[Math.round(x+Math.cos(a+spin)*l),Math.min(y,Math.round(cy+Math.sin(a+spin)*l))];
-      const p=Array.from({length:14},(_,i)=>at(i*Math.PI/7,s*(.92+.08*Math.sin(i*12.7))));
-      g.fillStyle(0x17121c,.62).fillEllipse(x,y-1,s*2.35,6);
+      const p=Array.from({length:24},(_,i)=>at(i*Math.PI/12,radius*(.97+.026*Math.sin(i*12.7))));
+      g.fillStyle(0x17121c,.62).fillEllipse(x,y-1,radius*2.25,6);
       poly(fg,0x211c23,p);
       poly(fg,0x625451,p.map(([a,b])=>[x+(a-x)*.91,cy+(b-cy)*.91]));
       const faults=[[-.42,.51,14],[.83,1.04,7],[1.94,.76,12],[3.17,.82,8],[4.32,.85,15],[5.41,.63,11]];
       for(let i=0;i<faults.length;i++){
-        const [a,width,r]=faults[i],q=at(a+.16,r),u=at(a,s-4),v=at(a+width,s-5),z=at(a+width*.91,r+3);
+        const [a,width,r]=faults[i],q=at(a+.16,r),u=at(a,radius-4),v=at(a+width,radius-5),z=at(a+width*.91,r+3);
         const facing=(u[1]+v[1])*.5<cy;
         poly(fg,facing?(i%2?0x8e8072:0x74675f):(i%2?0x50403f:0x594a49),[q,u,v,z]);
         fg.lineStyle(1,0x372d34,.82).lineBetween(q[0],q[1],u[0],u[1]);
         fg.lineStyle(1,0xa8937f,facing?.77:.29).lineBetween(u[0],u[1],v[0],v[1]);
       }
       for(let i=0;i<26;i++){
-        const [cx,py]=at(i*2.399,(s-5)*Math.sqrt((i+.5)/26));
+        const [cx,py]=at(i*2.399,(radius-5)*Math.sqrt((i+.5)/26));
         const highlight=(i%5===0||py<cy-3&&i%3===0);
         fg.fillStyle(highlight?0xb19a81:0x372e36,highlight?.61:.52).fillRect(cx,py,i%4===0?3:2,i%5===0?2:1);
       }

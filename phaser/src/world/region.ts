@@ -6,12 +6,14 @@ import {generateRegion,maxSeed} from './generation';
 import {type Encounter,Journey} from '../campaign/journey';
 import type {Site} from './sites';
 export type Point=[number,number];
-export type RouteLayout='classic'|'woven'|'branched'|'lateral'|'graded'|'compact'|'compact-alt'|'compact-flat'|'compact-flat-alt';
+export type RouteLayout='classic'|'woven'|'branched'|'lateral'|'graded'|'compact'|'compact-alt'|'compact-flat'|'compact-flat-alt'|'compact-flat-biome'|'compact-flat-biome-alt';
 export type MapVariant=1|2;
-export const hasFlatArenas=(layout?:RouteLayout)=>layout==='compact-flat'||layout==='compact-flat-alt';
+export const hasBiomeShape=(layout?:RouteLayout)=>layout==='compact-flat-biome'||layout==='compact-flat-biome-alt';
+export const hasFlatArenas=(layout?:RouteLayout)=>layout==='compact-flat'||layout==='compact-flat-alt'||hasBiomeShape(layout);
 export const isCompact=(layout?:RouteLayout)=>layout==='compact'||layout==='compact-alt'||hasFlatArenas(layout);
-export const mapVariant=(layout?:RouteLayout):MapVariant=>layout==='compact-alt'||layout==='compact-flat-alt'?2:1;
+export const mapVariant=(layout?:RouteLayout):MapVariant=>layout==='compact-alt'||layout==='compact-flat-alt'||layout==='compact-flat-biome-alt'?2:1;
 export const compactLayout=(variant:MapVariant):RouteLayout=>variant===2?'compact-flat-alt':'compact-flat';
+export const biomeLayout=(variant:MapVariant):RouteLayout=>variant===2?'compact-flat-biome-alt':'compact-flat-biome';
 export const campaignVariant=(seed:number,id:number):MapVariant=>(seed+id)%2?2:1;
 export type RouteBranch={name:string;ends:[Point,Point];floor:Point[];tops:number[];chest:Point;shafts:Climb[]};
 export type Climb={x:number;high:number;low:number;decks:Point[];bend?:number;routeX?:number};
@@ -23,10 +25,12 @@ export type Spawn={id:string;x:number;y:number;size:EnemySize;elite:boolean;leve
 export type Ruin={kind:string;name:string;biomes:number[];color:[number,number,number];description:string;lore:string;label:string;cost:number};
 export type Discipline={id:'valor'|'arcana'|'ritme'|'guarda'|'flux';name:string;text:string};
 export type Feature={key:string;kind:string;effect:string;name:string;prop:string;x:number;y:number;ruin?:Ruin;choices?:Discipline[];event?:Encounter};
+export type BiomeRoom={x:number;y:number;half:number;top:number;index:number};
 export type ExitKey={x:number;y:number;node:string};
 export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
   exitKey?:ExitKey;
+  biomeRooms?:BiomeRoom[];
   start:Point;portal:Point;next:number[];lifts:Lift[];secrets:Secret[];
   routeLayout?:RouteLayout;climbs?:Climb[];branches?:RouteBranch[];
   main:string[];points:Record<string,Point>;edges:[string,string][];
@@ -56,7 +60,7 @@ export async function readRegion(id:number,seed:number,journey?:Journey,variant:
   if(!res.ok)throw Error('No s’han pogut carregar les regles del món');
   const rules=await res.json();
   const path=journey??new Journey(rules.campaign);
-  return {region:generateRegion(rules,id,seed,path,compactLayout(variant)),path};
+  return {region:generateRegion(rules,id,seed,path,biomeLayout(variant)),path};
 }
 export function travelURL(current:string,id?:number,seed=seeds[0],visited:number[]=[],variant:MapVariant=1){
   const url=new URL(current),q=url.searchParams;

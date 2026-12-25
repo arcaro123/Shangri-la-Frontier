@@ -39,7 +39,7 @@ export class FieldView{
   left=0;top=0;
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,private travel:(url:string)=>void){
     const r=run.r;
-    this.land=new Landscape(scene,r);
+    this.land=new Landscape(scene,r,run.hazards.items);
     this.tone=new TerrainTone(scene,r);
     this.marks=new Landmarks(scene,r);
     this.secrets=new SecretView(scene);
@@ -47,7 +47,7 @@ export class FieldView{
     this.weaponLootView=new WeaponLootView(scene);
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
-    this.hazards=new BiomeHazardView(scene,run.r.theme);
+    this.hazards=new BiomeHazardView(scene);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.zoneArt=scene.add.graphics().setDepth(-5.4);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66).setVisible(scene.game.canvas.width>640);

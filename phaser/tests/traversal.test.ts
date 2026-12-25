@@ -214,3 +214,9 @@ for(const seed of seeds)for(let n=0;n<8;n++)it('walks compact alternate '+seed+'
 for(const seed of seeds)for(let n=0;n<8;n++)for(const type of ['compact-flat','compact-flat-alt'] as const)it('walks '+type+' '+seed+' / '+n+' from entry to portal',()=>{
   walk(seed,n,n===5||n===6?'gran':'guadanya',undefined,type);
 },30000);
+
+// Test the new biome-shaped layouts through the real movement driver.
+for(let n=0;n<8;n++)for(const type of ['compact-flat-biome','compact-flat-biome-alt'] as const)
+  it('walks themed '+type+' / '+n+' from entry to portal',()=>{
+    walk(31749,n,n===5||n===6?'gran':'guadanya',undefined,type);
+  },30000);

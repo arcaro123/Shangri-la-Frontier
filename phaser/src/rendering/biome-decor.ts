@@ -1,3 +1,4 @@
+import {SMALL_GAP,type ScenerySpacing} from './scenery-spacing';
 import {pixelSilhouette,readableRelief} from './decor-readability';
 import {contactInks,paintContact,sceneryContact,type Contact,type ContactMap} from './scenery-contact';
 import {sculptPixels} from './scenery-craft';
@@ -14,7 +15,7 @@ type Site=Omit<DecorPoint,'art'|'flip'>&{rank:number};
 const hash=(x:number,y:number,n:number)=>(Math.imul(x+123,73856093)^Math.imul(y+319,19349663)^Math.imul(n,83492791))>>>0;
 export const DECOR_DEPTH=-8.73;
 
-export function placeBiomeDecor(r:DecorMap&ContactMap,doors:PortalSetting[]=[],existingRoof:readonly {x:number;y:number}[]=[]):DecorPoint[]{
+export function placeBiomeDecor(r:DecorMap&ContactMap,doors:PortalSetting[]=[],existingRoof:readonly {x:number;y:number}[]=[],spacing?:ScenerySpacing):DecorPoint[]{
   const set=biomeDecor[r.theme];
   if(!set)return [];
   const near=[...(r.objects??[]),...(r.features??[]),...(r.events??[]),...doors];
@@ -41,16 +42,19 @@ export function placeBiomeDecor(r:DecorMap&ContactMap,doors:PortalSetting[]=[],e
     const selected:Site[]=[];
     // Coordinate order gives reproducible placements. A hash breaks up repetition
     // without calling RNG used by generation, loot, enemies or saves.
-    candidates.sort((a,b)=>a.rank-b.rank);
-    const spacing=floor?2:5;
+    const bounds=(s:Site)=>({left:s.x-20,right:s.x+20,top:floor?s.y-26:s.y-2,bottom:floor?s.y:s.y+26});
+    const levels=new Map(candidates.map(s=>[s,spacing?.density(bounds(s))??0]));
+    candidates.sort((a,b)=>levels.get(a)!-levels.get(b)!||a.rank-b.rank);
+    const tileGap=floor?2:5;
     const occupied=new Set<number>();
     for(const s of candidates){
       let close=false;
-      for(let dy=-1;dy<=1&&!close;dy++)for(let dx=-spacing;dx<=spacing;dx++){
+      for(let dy=-1;dy<=1&&!close;dy++)for(let dx=-tileGap;dx<=tileGap;dx++){
         const xx=s.tx+dx;
         if(xx>=0&&xx<r.w&&occupied.has((s.ty+dy)*r.w+xx)){close=true;break;}
       }
       if(close)continue;
+      if(spacing&&!spacing.addAccent(bounds(s),floor?.8:.9,SMALL_GAP))continue;
       selected.push(s);occupied.add(s.ty*r.w+s.tx);
     }
     selected.sort((a,b)=>a.tx-b.tx||a.ty-b.ty);
@@ -97,9 +101,9 @@ export class BiomeFloorDetail{
   private readonly contacts=new WeakMap<DecorPoint,Contact>();
   private bucketX=NaN;
   private bucketY=NaN;
-  constructor(scene:Phaser.Scene,r:DecorMap&ContactMap,doors:PortalSetting[],existingRoof:readonly {x:number;y:number}[]){
+  constructor(scene:Phaser.Scene,r:DecorMap&ContactMap,doors:PortalSetting[],existingRoof:readonly {x:number;y:number}[],spacing?:ScenerySpacing){
     this.g=scene.add.graphics().setDepth(DECOR_DEPTH);
-    this.spots=placeBiomeDecor(r,doors,existingRoof);
+    this.spots=placeBiomeDecor(r,doors,existingRoof,spacing);
     this.set=biomeDecor[r.theme];this.theme=r.theme;
     for(const p of this.spots)this.contacts.set(p,sceneryContact(r,p.x,p.y,p.side));
   }
@@ -131,9 +135,15 @@ export class BiomeFloorDetail{
     if(inlaid&&contact){
       const {palette}=contact,a=offX-3,wide=count+6;
       // This low cavity is painted into the same depth as the wall.
-      g.fillStyle(palette.wall,.83).fillRect(a,offY+2,wide,y-offY-4)
-        .fillStyle(pocket,.91).fillRect(a+2,offY,wide-4,y-offY-4)
-        .fillStyle(palette.edge,.43).fillRect(a+3,y-5,wide-6,1);
+      // A chipped contact shadow rather than a rectangular card behind the detail.
+      const rise=y-offY,fade=rise*.28;
+      g.fillStyle(pocket,.48).fillPoints([
+        {x:a,y:y-3},{x:a+2,y:offY+fade},{x:a+6,y:offY+2},{x:a+wide-7,y:offY},
+        {x:a+wide-3,y:offY+fade},{x:a+wide,y:y-4},{x:a+wide-7,y:y-2}
+      ],true);
+      paintContact(g,contact,x,Math.min(18,count/2+5),.69);
+      g.fillStyle(palette.edge,.33).fillRect(a+4,y-5,Math.min(wide-8,8),1)
+        .fillRect(a+wide-9,y-4,5,1);
     }
     if(contact&&!inlaid&&floor&&(this.theme==='panta'||this.theme==='coves'||this.theme==='tron')&&contact.key%3===0){
       const u=x+(flip?-1:1)*(Math.ceil(count/2)+4);

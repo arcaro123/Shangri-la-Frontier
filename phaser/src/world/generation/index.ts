@@ -108,6 +108,7 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   const result:Region={id,seed,w,h,name:chart.name,theme:chart.theme,next:chart.next.slice(),grid:r.rows.map(row=>row.join('')),
     start,portal,exitKey:placeExitKey(r,objects),lifts,secrets,points,edges,main,objects,enemies,decor,torches,mystery,features:plan.features,events,storySpots:plan.storySpots,sites:sites(r,objects)};
   if(routeLayout!=='classic'){result.routeLayout=routeLayout;result.climbs=r.climbs}
+  if(r.biomeRooms.length)result.biomeRooms=r.biomeRooms;
   if(routeLayout==='branched'||routeLayout==='lateral'||routeLayout==='graded'||r.compact)result.branches=r.branches;
   if(r.exterior)result.exterior=r.exterior;
   if(r.gallery)result.gallery=r.gallery;

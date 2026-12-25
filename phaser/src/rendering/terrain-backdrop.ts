@@ -1,3 +1,6 @@
+import {wallCourses} from './wall-surface';
+import {type ScenerySpacing} from './scenery-spacing';
+import {biomeVistas,paintVista,spaceVista,underVista,vistaPiers,type Vista} from './biome-vistas';
 import {InlaidScenery} from './inlaid-scenery';
 import {paintFortressElevation,selectFortressElevations,type FortressWall} from './fortress-masonry';
 import type Phaser from 'phaser';
@@ -7,7 +10,7 @@ import {ink,stoneMix} from './world-material';
 import {BiomeAmbience,type WallLight} from './biome-ambience';
 import {ceilingDetails,CeilingScenery} from './ceiling-detail';
 import {BiomeFloorDetail} from './biome-decor';
-import {collidesWithArchitecture,placeStoryScenery,type SceneryFootprint} from './story-scenery';
+import {collidesWithArchitecture,placeStoryScenery,storyFootprint,type SceneryFootprint} from './story-scenery';
 import {doorSettings,LivingScenery,paintDoorSetting,type PortalSetting} from './living-scenery';
 
 type BackdropMap=Pick<Region,'grid'|'w'|'h'|'theme'|'exterior'|'secrets'|'features'|'events'|'gallery'>;
@@ -99,11 +102,11 @@ export function wallLightSources(bays:readonly WallBay[],integrated:ReadonlyMap<
   return marks;
 }
 
-export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],authored:readonly SceneryFootprint[]){
+export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],authored:readonly SceneryFootprint[],spacing?:ScenerySpacing){
   const framed=bays.map(b=>({b,marks:architecturalFootprints(r.theme,[b])})).filter(x=>x.marks.length);
   const neutral=new Set<WallBay>();
   const footprints=()=>[...authored,...framed.flatMap(x=>neutral.has(x.b)?[]:x.marks)];
-  let stories=placeStoryScenery(r,doors,footprints());
+  let stories=placeStoryScenery(r,doors,footprints(),spacing);
   const sector=(p:{tx:number})=>Math.floor(p.tx*5/r.w);
   const settled=()=>stories.length>=10&&new Set(stories.map(sector)).size>=3;
   // If a wall is too busy, reserve whole quiet pockets instead of squeezing
@@ -111,7 +114,7 @@ export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],auth
   // Never remove a window/column at a portal or one from an authored sprite.
   if(!settled()&&framed.length){
     const used=new Set(stories.map(sector));
-    const bare=placeStoryScenery(r,doors,authored).slice().sort((a,b)=>Number(used.has(sector(a)))-Number(used.has(sector(b))));
+    const bare=placeStoryScenery(r,doors,authored,spacing).slice().sort((a,b)=>Number(used.has(sector(a)))-Number(used.has(sector(b))));
     for(const p of bare){
       if(stories.some(q=>Math.abs(p.x-q.x)<70&&Math.abs(p.y-q.y)<55))continue;
       let changed=false;
@@ -119,7 +122,7 @@ export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],auth
         neutral.add(b);changed=true;
       }
       if(changed){
-        stories=placeStoryScenery(r,doors,footprints());
+        stories=placeStoryScenery(r,doors,footprints(),spacing);
         if(settled())break;
       }
     }
@@ -133,6 +136,7 @@ export class TerrainBackdrop{
   private readonly g:Phaser.GameObjects.Graphics;
   private readonly bays:WallBay[];
   private readonly neutral:Set<WallBay>;
+  private readonly vistas:Vista[];
   readonly fortressWalls:Map<WallBay,FortressWall>;
   private readonly p:Palette;
   private readonly doors:PortalSetting[];
@@ -141,21 +145,39 @@ export class TerrainBackdrop{
   readonly ceiling:CeilingScenery;
   readonly floorDetails:BiomeFloorDetail;
   readonly inlaid:InlaidScenery;
-  constructor(scene:Phaser.Scene,private readonly r:Region,footprints:readonly SceneryFootprint[]=[]){
+  constructor(scene:Phaser.Scene,private readonly r:Region,footprints:readonly SceneryFootprint[]=[],spacing?:ScenerySpacing){
     this.g=scene.add.graphics().setDepth(-10);
     this.p=terrainColors(r.theme);
     this.doors=doorSettings(r);
-    this.bays=terrainBays(r,this.doors);
-    this.ceiling=new CeilingScenery(scene,r,this.doors);
-    this.floorDetails=new BiomeFloorDetail(scene,r,this.doors,ceilingDetails(r,this.doors));
-    this.fortressWalls=r.theme==='fortalesa'?selectFortressElevations(this.bays,footprints):new Map();
-    const layout=storyWallPlan(r,this.bays.filter(b=>!this.fortressWalls.has(b)),this.doors,[...footprints,...this.fortressWalls.values()]);
+    this.vistas=biomeVistas(r);
+    if(spacing)for(const v of this.vistas){
+      spaceVista(v,spacing,footprints);
+      for(const pier of vistaPiers(v))spacing.reserve(pier);
+    }
+    this.bays=terrainBays(r,this.doors).filter(b=>!underVista(b,this.vistas));
+    const fortress=r.theme==='fortalesa'?selectFortressElevations(this.bays,footprints):new Map<WallBay,FortressWall>();
+    // Leave plain masonry where a window would cross a door or large mural.
+    // The full elevation is paintable only when it fits its own bay.
+    if(spacing)for(const [b,f] of fortress)if(!spacing.clear(f))fortress.delete(b);
+    this.fortressWalls=fortress;
+    if(spacing)this.bays=this.bays.filter(b=>fortress.has(b)||architecturalFootprints(r.theme,[b]).every(o=>spacing.clear(o)));
+    const layout=storyWallPlan(r,this.bays.filter(b=>!fortress.has(b)),this.doors,[...footprints,...fortress.values()],spacing);
     this.neutral=layout.neutral;
     // The old standalone grate is superseded by the one recessed in this wall.
     const scenery=this.fortressWalls.size>=2?layout.stories.filter(p=>!p.scene.props.some(prop=>prop[0]==='grate')):layout.stories;
-    this.inlaid=new InlaidScenery(r,scenery);
+    let stories=scenery;
+    if(spacing){
+      for(const v of fortress.values())spacing.reserve(v);
+      for(const b of this.bays)if(!fortress.has(b)&&!this.neutral.has(b))
+        for(const f of architecturalFootprints(r.theme,[b]))spacing.reserve(f);
+      stories=scenery.filter(p=>spacing.addAccent(storyFootprint(p),2.1));
+    }
+    this.inlaid=new InlaidScenery(r,stories);
+    const roof=ceilingDetails(r,this.doors,spacing);
+    this.ceiling=new CeilingScenery(scene,r,this.doors,roof);
+    this.floorDetails=new BiomeFloorDetail(scene,r,this.doors,roof,spacing);
     this.atmosphere=new BiomeAmbience(scene,r,this.bays,wallLightSources(this.bays,this.fortressWalls,this.neutral));
-    this.living=new LivingScenery(scene,r,this.bays,this.doors);
+    this.living=new LivingScenery(scene,r,this.bays,this.doors,spacing);
   }
   draw(tx:number,ty:number){
     const {r,p,g}=this;
@@ -178,12 +200,7 @@ export class TerrainBackdrop{
       const wall=stoneMix(p.wall,p.face,close*.51);
       g.fillStyle(wall,built?.96:mine?.91:.58+close*.27).fillRect(X,Y,TILE,TILE);
       if(built){
-        const course=(y%3)*TILE+TILE;
-        for(let i=8;i<=32;i+=12){
-          const yy=Y+i-1,joint=(((y*TILE+i)*3+(x%2)*19+course)%30)+1;
-          g.fillStyle(p.shade,.48).fillRect(X,yy,TILE,1).fillRect(X+joint,yy-9,1,9)
-            .fillStyle(p.edge,.27).fillRect(X+1,yy+1,TILE-1,1);
-        }
+        wallCourses(g,p,X,Y,TILE,TILE);
       }else if(mine){
         const seam=4+(x*7%13);
         g.fillStyle(p.shade,.53).fillRect(X+seam,Y,2,32).fillRect(X+seam+18,Y,1,32)
@@ -266,6 +283,7 @@ export class TerrainBackdrop{
       else if(p.detail==='timber')this.mineBay(b);
       else this.bay(b);
     }
+    for(const v of this.vistas)if(v.x+v.w/2>=tx*TILE&&v.x-v.w/2<=(tx+21)*TILE&&v.y>=ty*TILE&&v.y-v.h<=(ty+13)*TILE)paintVista(g,v);
     this.floorDetails.drawInlaid(g,tx*TILE,ty*TILE);
     this.inlaid.draw(g,tx*TILE,ty*TILE);
     for(const d of this.doors)if(d.right>=tx*TILE-10&&d.left<=(tx+21)*TILE+10&&d.y>=ty*TILE&&d.top<=(ty+13)*TILE)paintDoorSetting(g,d);

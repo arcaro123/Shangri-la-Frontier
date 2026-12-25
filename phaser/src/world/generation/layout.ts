@@ -1,3 +1,5 @@
+import {chamberRoof,ledgePattern,passageRoof,roomHeight,sideRelief} from './biome-shape';
+import {hasBiomeShape,mapVariant} from '../region';
 import {Room,px,range} from './room';
 import {round} from './random';
 
@@ -68,7 +70,8 @@ function corridor(r:Room,a:string,b:string,widths:Record<string,number>,optional
     if(i)f=limit(f,floors[i-1],1);
     f=limit(f,f1,length-1-i);
     const arch=r.routeLayout!=='classic'?(r.compact?1.1:2.4)*sin(3*PI*t+(k+n)%3)**2*shape:0;
-    floors.push(f);tops.push(f-5-round((2+(n+k)%4)*shape+arch));
+    const biome=hasBiomeShape(r.routeLayout)&&n!==6?passageRoof(n,t,(seed+k)%5*.21):0;
+    floors.push(f);tops.push(f-5-Math.max(0,round((2+(n+k)%4)*shape+arch)+biome));
   }
   // Flat optional galleries support bridges. Regrade both approaches and
   // preserve the clearance and the one-tile step limit through the last lip.
@@ -317,7 +320,8 @@ export function layout(r:Room){
   r.edges.push(...sorted.map(e=>e.split(' ') as [string,string]));
   for(const k of nodes){
     const [x,f]=points[k],w=widths[k],boss=bosses.get(k),arena=!!boss||k===c.fight;
-    const roof=boss?height:arena?12:7+(+k+n)%5;
+    const themed=hasBiomeShape(r.routeLayout)&&!arena;
+    const roof=boss?height:arena?12:7+(+k+n)%5+(themed?roomHeight(n):0);
     const cols=range(w*2+1,x-w),floors:number[]=[],tops:number[]=[];
     for(const col of cols){
       const offset=abs(col-x),t=(col-x)/w;
@@ -325,10 +329,12 @@ export function layout(r:Room){
       let y=f;
       if(!lateral&&!fixed.has(k)&&!vertical.has(k)&&offset>3&&offset<w-2)
         y+=round(min(1.7,(w-5)/2)*sin((offset-3)*PI/max(1,w-5)))*((n+Number(k))%2?-1:1);
-      floors.push(y);tops.push(y-5-round((roof-5)*crown));
+      if(themed&&!fixed.has(k)&&!vertical.has(k)&&offset>3&&offset<w-2)y=f+sideRelief(n,t,(n+Number(k))*.7);
+      floors.push(y);tops.push(y-5-round((roof-5)*(themed?chamberRoof(n,t,Number(k),mapVariant(r.routeLayout)):crown)));
     }
     const kind=boss?'boss':arena?'ambush':k===start||k===c.rest?'bench':'cavern';
     r.carve(kind,cols,floors,tops);
+    if(themed&&(k===start||!fixed.has(k)))r.biomeRooms.push({x,y:f,half:w,top:Math.min(...tops),index:Number(k)});
     if(kind==='boss'||kind==='ambush'){
       const left=x-w+2,right=x+w-2;
       for(const col of [left,right])for(let row=f-roof-1;row<f;row++)r.doors.add(row*r.w+col);
@@ -339,9 +345,12 @@ export function layout(r:Room){
       if(boss)r.marks.push(box);
     }else if(!fixed.has(k)&&!vertical.has(k)){
       const xx=x+[-3,0,3][(mode+Number(k))%3]-2;
-      for(const up of r.flatArenas?[4]:mode===1?[3,6]:[3]){
+      const ledge=ledgePattern[n],where=x-Math.floor(ledge.width/2)+ledge.offset*(mapVariant(r.routeLayout)===1?1:-1);
+      const wellFits=(tx:number,y:number,width:number)=>range(width,tx).every(col=>[y-2,y-1,y].every(ty=>r.tile(col,ty)==='.'));
+      if(themed&&n!==6&&wellFits(where,f-ledge.height,ledge.width))r.platform(where,f-ledge.height,ledge.width);
+      else for(const up of r.flatArenas?[4]:mode===1?[3,6]:[3]){
         const y=f-up;
-        if(range(5,xx).every(tx=>[y-2,y-1,y].every(ty=>r.tile(tx,ty)==='.')))r.platform(xx,y,5);
+        if(wellFits(xx,y,5))r.platform(xx,y,5);
       }
     }
   }

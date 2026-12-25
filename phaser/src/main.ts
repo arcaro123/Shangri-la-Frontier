@@ -6,7 +6,7 @@ import {titleScreen} from './ui/title';
 import {Legacy} from './narrative/history';
 import {Journey} from './campaign/journey';
 import Phaser from 'phaser';
-import {campaignVariant,compactLayout,readRegion,regionChoice} from './world/region';
+import {campaignVariant,biomeLayout,readRegion,regionChoice} from './world/region';
 import {worldFixture} from './world/expedition';
 import {encounter} from './enemies/duel';
 import {fromQuery} from './classes/loadout';
@@ -81,7 +81,7 @@ async function start(journey?:Journey){
     const session=journey&&sessions.get(journey);
     const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
       session.checkpoint?.events?new Journey(journey.data):journey,
-      session.checkpoint?(session.checkpoint.routeLayout??'classic'):compactLayout(campaignVariant(choice.seed,choice.id)))}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
+      session.checkpoint?(session.checkpoint.routeLayout??'classic'):biomeLayout(campaignVariant(choice.seed,choice.id)))}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
       journey?.home?{region:journey.home.region(),path:journey}:undefined;
     const region=world?.region;
     if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
