@@ -1,6 +1,7 @@
 import type {CombatModifiers,Weapon} from '../core/types';
 import type {Player} from '../player/player';
 import {createAttack,type Attack} from './attack';
+import {prepareGuardianPerk} from './guardian-perks';
 import {applyFinish} from '../weapons/gear';
 
 function prepareWeapon(w:Weapon,m:CombatModifiers){
@@ -72,9 +73,10 @@ function legendary(p:Player,a:Attack,afterRoll:boolean){
 
 /** Snapshot a successful attack. Modifier order follows Player.start_attack. */
 export function prepareAttack(p:Player,base:Weapon,combo:number,slot:number,previousSlot:number|null):Attack{
-  const {modifiers:m,rules,weapons}=p.fixture;
-  if(!m)return createAttack(base.signature?{...base}:base,combo,p.face);
+  const {modifiers,rules,weapons}=p.fixture;
+  if(!modifiers&&!base.guardianGift)return createAttack(base.signature?{...base}:base,combo,p.face);
 
+  const m=modifiers??{};
   const w:Weapon={...base,tags:[...base.tags]};
   const startupFloor=base.startup*.72;
   const recoveryFloor=base.recovery*(rules?.floors[w.id]??0);
@@ -146,5 +148,6 @@ export function prepareAttack(p:Player,base:Weapon,combo:number,slot:number,prev
     w.tags.push('guard_break');
     w.dmg*=1.35;
   }
+  prepareGuardianPerk(a,afterRoll);
   return a;
 }

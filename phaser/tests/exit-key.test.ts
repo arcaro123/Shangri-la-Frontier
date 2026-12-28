@@ -49,7 +49,7 @@ it('collecting the key first does not bypass the guardians',()=>{
   const g=fresh(5);
   visitKey(g);
   g.setPosition(g.r.portal);
-  expect(g.prompt).toContain('guardià');
+  expect(g.prompt).toContain('guardians');
   expect(g.use()).toBe(false);
   const first=g.r.objects.findIndex(o=>o.kind==='boss');
   g.cleared.add(first);
@@ -100,3 +100,12 @@ it('places a key on a reachable room floor across both layouts and eight biomes'
     expect(r.objects.some(o=>o.kind==='trap'&&o.id==='fire')).toBe(false);
   }
 },20000);
+
+it('introduces the key in sight from the entrance of either first-level map',()=>{
+  for(const seed of [0,1,31749,31750,31751,0xffffffff])for(const layout of [compactLayout(1),compactLayout(2),'classic'] as const){
+    const r=generateRegion(rules,0,seed,undefined,layout),k=r.exitKey!;
+    expect(k.node).toBe(r.main[0]);
+    expect(k.y).toBe(r.start[1]);
+    expect(Math.abs(k.x-r.start[0])).toBeLessThanOrEqual(4*TILE);
+  }
+});

@@ -12,6 +12,7 @@ import {arcane} from './arcane';
 import {finalBosses} from './final';
 import {ground} from './ground';
 import {Special} from './special';
+import {adaptiveAttack} from './adaptive';
 
 type Script=Generator<number|(()=>boolean),void,unknown>;
 export interface BossKit{
@@ -100,6 +101,21 @@ export class Director{
   private pick(){
     if(this.special.busy){this.idle=Math.max(this.idle,.08);return}
     const options=this.kit.options(this);
+    if(this.pace){
+      const {p}=this.a,[left,right]=this.arena;
+      const eligible=options.filter(key=>key!=='summon'||(
+        this.kind==='SpiderQueen'
+          ? this.a.enemies.filter(e=>!e.dead&&!e.spec.boss&&e.spec.sheet==='spider').length<4
+          : this.a.enemies.filter(e=>!e.dead&&e.summoner===this.e).length<3
+      ));
+      const situation={
+        distance:Math.abs(p.cx-this.e.cx),
+        playerAirborne:!p.ground&&p.y+p.h<this.floor-54,
+        nearWall:Math.min(this.e.x-left,right-this.e.x-this.e.w)<90,
+      };
+      this.begin(adaptiveAttack(this.kind,eligible.length?eligible:options,this.history,situation,this.random()));
+      return;
+    }
     const recent=this.history.slice(-2);
     let pool=options.filter(key=>!recent.includes(key));
     if(!pool.length)pool=options.filter(key=>key!==this.action);
@@ -125,8 +141,7 @@ export class Director{
     this.e.vx=this.e.vy=0;
     this.e.enter('idle',0);
     this.idle=1;
-    // The installed selector keeps its identity history and air/ground
-    // alternation through a phase change. Only hostile effects are cleared.
+    // Retain move history through a phase change; only hostile effects are cleared.
     for(const shot of this.a.shots)if(shot.hostile)shot.active=false;
     this.a.hazards.length=0;
     this.a.cues.push('boss');

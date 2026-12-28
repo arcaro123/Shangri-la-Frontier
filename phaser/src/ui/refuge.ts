@@ -1,26 +1,26 @@
 import {imageURL} from '../core/fixture';
-import type {Expedition} from '../world/expedition';
-import {Refuge,type Gear} from '../campaign/refuge';
+import {finishOf,finishedDamage,finishedRecovery} from '../weapons/gear';
+import type {Refuge,Gear} from '../campaign/refuge';
 import styles from './refuge.css?inline';
 import {armory} from './armory';
 import {brases,emberWords} from '../progression/currency';
 
-type Tab='Rutes'|'Mercat'|'Forja'|'Mutacions'|'Relíquies'|'Plànols';
-export function openRefuge(run:Expedition,travel:(id:number)=>void){
-  const home=new Refuge(run),{j}=home,{f}=run;
+export type RefugeService='Mercat'|'Forja'|'Mutacions'|'Relíquies'|'Plànols';
+export function openRefugeService(home:Refuge,service:RefugeService,save:()=>void,back:()=>void){
+  const {j,g:run}=home,{f}=run;
   const dialog=document.createElement('dialog');
   dialog.className='vx-refuge';
   dialog.setAttribute('aria-labelledby','refuge-title');
   dialog.innerHTML=`<style>${styles}</style>
-    <header><div><small></small><h2 id="refuge-title">Refugi dels caminants</h2></div>
+    <header><div><small></small><h2 id="refuge-title"></h2></div>
     <div class="purse"><strong></strong><span></span></div></header>
-    <nav aria-label="Serveis del refugi"></nav><main></main>
-    <footer><span role="status"></span><button>Tria una ruta →</button></footer>`;
-  const content=dialog.querySelector('main')!,nav=dialog.querySelector('nav')!;
+    <main></main>
+    <footer><button data-back>Torna a la sala</button><span role="status"></span><button data-confirm>Confirma</button></footer>`;
+  const content=dialog.querySelector('main')!;
   const status=dialog.querySelector<HTMLElement>('[role="status"]')!;
-  const forward=dialog.querySelector('footer button') as HTMLButtonElement;
-  const ready='Vida i flascons recuperats'+(home.reward?' · Lliuraments completats · +'+home.reward+' brases':'');
-  let tab:Tab='Rutes',draft=j.mutations.slice();
+  const forward=dialog.querySelector<HTMLButtonElement>('[data-confirm]')!;
+  dialog.querySelector<HTMLButtonElement>('[data-back]')!.onclick=()=>dialog.close();
+  let draft=j.mutations.slice();
   function add<K extends keyof HTMLElementTagNameMap>(parent:HTMLElement,tag:K,text:string){
     const e=document.createElement(tag);e.textContent=text;parent.append(e);return e;
   }
@@ -31,38 +31,17 @@ export function openRefuge(run:Expedition,travel:(id:number)=>void){
   function describe(parent:HTMLElement,item:Gear){
     const icon=add(parent,'img','');
     icon.src=imageURL('hud-weapon_'+item.id);icon.alt='';
-    add(parent,'small',j.data.qualities[item.q]);
-    add(parent,'h3',f.weapons[item.id].name);
+    const w=f.weapons[item.id];
+    add(parent,'small',j.data.qualities[item.q]+' · '+finishOf(item).name);
+    add(parent,'h3',w.name);
+    add(parent,'p',finishedDamage(w.dmg,item).toLocaleString('ca')+' de dany base · '+finishedRecovery(w.recovery,item).toLocaleString('ca',{maximumFractionDigits:2})+' s de recuperació');
+    if(w.guardianGift&&w.desc)add(parent,'p',w.desc);
     for(const k of item.mods)add(parent,'p',f.rules!.affixes[k][7]);
     if(item.q===4)add(parent,'p',f.rules!.legends[item.id]?.[0]??'');
   }
   function respond(error:string,success:string){
     if(error){status.textContent=error;return}
-    render(success);
-  }
-  function routes(){
-    add(content,'h3','Cap on vols anar?');
-    const row=add(content,'section','');
-    for(const id of run.routes){
-      const [kind,amount]=j.data.bonuses[id],bonus=j.benefits.route??0;
-      const b=button(row,'',()=>{
-        if(!home.leave(id))return;
-        dialog.close();dialog.remove();travel(id);
-      });
-      b.className='destination';
-      add(b,'small','Grau '+(f.difficultyRules!.tiers[id]+1)+' / 5');
-      add(b,'strong',f.difficultyRules!.names[id]);
-      const reward=amount?'+'+amount+(kind==='cells'?' brases':' de vida màxima'):'Tram final';
-      add(b,'span',reward+(bonus?' · +'+bonus+' brases':'')+'   →');
-    }
-    const kit=add(content,'section','');
-    for(const [i,item] of home.gear.entries()){
-      const card=add(kit,'article','');card.className='equipped';
-      const image=add(card,'img','');image.src=imageURL('hud-weapon_'+item.id);image.alt='';
-      add(card,'small',(i?'K':'J')+' · '+j.data.qualities[item.q]);
-      add(card,'h3',f.weapons[item.id].name);
-    }
-    add(content,'p',j.mutations.length?'Mutacions · '+j.mutations.map(k=>j.data.mutations[k][0]).join(' · '):'Pots equipar fins a tres mutacions abans de marxar.');
+    save();render(success);
   }
   function market(){
     const row=add(content,'section','');
@@ -129,29 +108,19 @@ export function openRefuge(run:Expedition,travel:(id:number)=>void){
       add(b,'span',description);
     }
   }
-  function open(t:Tab){
-    if(t!==tab)draft=j.mutations.slice();
-    tab=t;render(t==='Mutacions'?'Tria fins a tres mutacions i confirma la selecció.':'');
-  }
   function render(note:string){
-    dialog.querySelector('header small')!.textContent=run.r.name+' · Ruta '+j.completed.size;
+    dialog.querySelector('header small')!.textContent='Refugi dels caminants';
+    dialog.querySelector('header h2')!.textContent=service;
     dialog.querySelector('.purse strong')!.textContent=j.cells+' brases';
     dialog.querySelector('.purse span')!.textContent=j.maxHp+' vida · '+j.fragments+' fragments';
     status.textContent=note;
-    for(const b of Array.from(nav.querySelectorAll('button')))b.setAttribute('aria-pressed',String(b.textContent===tab));
-    content.replaceChildren();forward.hidden=tab==='Rutes';
-    forward.textContent=tab==='Mutacions'?'Confirma '+draft.length+'/3 · '+(home.confirmed?'40 brases':'Gratuït'):'Tria una ruta →';
-    forward.onclick=()=>{
-      if(tab!=='Mutacions')return open('Rutes');
-      const error=home.confirm(draft);
-      if(error){status.textContent=error;return}
-      tab='Rutes';render('Mutacions confirmades.');
-    };
-    ({Rutes:routes,Mercat:market,Forja:forge,Mutacions:mutations,Relíquies:relics,Plànols:plans})[tab]();
+    content.replaceChildren();forward.hidden=service!=='Mutacions';
+    forward.textContent='Confirma '+draft.length+'/3 · '+(home.confirmed?'40 brases':'Gratuït');
+    forward.onclick=()=>respond(home.confirm(draft),'Mutacions confirmades.');
+    ({Mercat:market,Forja:forge,Mutacions:mutations,Relíquies:relics,Plànols:plans})[service]();
   }
-  for(const name of ['Rutes','Mercat','Forja','Mutacions','Relíquies'] as const)button(nav,name,()=>open(name));
-  if(j.home)button(nav,'Plànols',()=>open('Plànols'));
   dialog.onkeydown=e=>e.stopPropagation();
-  dialog.oncancel=e=>{e.preventDefault();open('Rutes')};
-  document.body.append(dialog);render(ready);dialog.showModal();
+  dialog.oncancel=e=>{e.preventDefault();dialog.close()};
+  dialog.onclose=()=>{dialog.remove();back()};
+  document.body.append(dialog);render('');dialog.showModal();
 }

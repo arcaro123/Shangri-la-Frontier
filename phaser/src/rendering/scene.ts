@@ -638,7 +638,7 @@ export class CombatScene extends Phaser.Scene{
     }
     if(p.hp>0&&this.run?.departure&&this.field&&!this.choosing){
       this.choosing=true;this.resetCombatInput();
-      this.field.exit(()=>{this.last=performance.now();this.choosing=false});
+      this.field.exit(()=>this.resumeGame(),()=>this.persist());
     }
     if(this.journey?.home&&this.arena.ticks-this.lastSave>=600&&!this.choosing&&this.field instanceof FieldView)this.persist();
     window.vortexPreview!.tick=this.arena.ticks;

@@ -6,6 +6,8 @@ import {fieldLight} from './field-lighting';
 import {finishOf} from '../weapons/gear';
 import {ink,brass,stoneMix} from './world-material';
 import {terrainPalette} from './terrain-tone';
+import {clueStonework,secretFooting,visibleStone,type Footing} from './secret-stonework';
+import type {Region} from '../world/region';
 
 const colors=[0xf1ba86,0xe29d55,0x98ce88,0xa7dfff,0xc0adff,0xffdb91,0xf2a4a4,0x8bdccf];
 type Art=Phaser.GameObjects.Graphics;
@@ -22,6 +24,71 @@ const symbols=[
   [[-7,-6,7,-6,7,3,0,8,-7,3,-7,-6],[5,-7,8,-4,6,0,2,0,-6,8,-9,5,0,-4,1,-8,5,-7],[-8,8,-1,1,-5,-3,1,1,8,-7,7,-2,-2,5,-5,2,-2,5,-6,9]],
   [[-9,3,-6,0,-3,1,0,4,3,3,6,0,9,1],[-8,5,-5,0,-4,-6,0,-8,4,-6,5,0,8,5,-8,5,0,5,0,8],[-8,7,-8,-5,-4,-6,0,-4,4,-6,8,-5,8,7,4,6,0,8,-4,6,-8,7,0,8,0,-4]],
 ] as const;
+/** Narrow contact shoe, broad shoulders: even the larger reliefs only
+ * stand where the original terrain can bear the whole shoe. */
+function plinth(g:Art,foot:Footing,tone:number,edge:number,height=18){
+  const {x,y,half}=foot;
+  g.fillStyle(ink,.98).fillRect(x-half,y-5,half*2,5)
+    .fillStyle(stoneMix(tone,edge,.24),1).fillRect(x-half+1,y-4,half*2-2,4)
+    .fillStyle(tone,.96).fillRect(x-half+3,y-height,half*2-6,height-4)
+    .fillStyle(stoneMix(tone,edge,.60),.90).fillRect(x-half+3,y-height,half*2-6,2)
+    .fillStyle(edge,.80).fillRect(x-half+1,y-6,half*2-2,2);
+}
+function facade(g:Art,r:Region,x:number,y:number,stone:number,c:number){
+  const frame=clueStonework(r,x,y);
+  const shaded=stoneMix(stone,ink,.48),edge=stoneMix(stone,brass,.50);
+  const rect=(color:number,alpha:number,x:number,y:number,w:number,h:number)=>{
+    g.fillStyle(color,alpha);
+    for(const a of visibleStone(r,x,y,w,h))g.fillRect(a.x,a.y,a.w,a.h);
+  };
+  if(!frame){
+    const foot=secretFooting(r,x,y);
+    if(!foot)return;
+    // In a low or broken section use a carved altar rather than suspending
+    // the seal panel where a full arch cannot be supported.
+    rect(shaded,.92,x-26,y-73,52,21);
+    rect(edge,.87,x-24,y-73,48,2);
+    rect(stone,1,x-10,y-52,20,34);
+    rect(edge,.66,x-8,y-51,3,33);
+    return;
+  }
+  const {left,right,top,sill}=frame;
+  const arch=[
+    [19,8],[28,17],[34,23],[38,27],[45,31],
+  ] as const;
+  const rise=(sill-top)/arch.length;
+  // A stepped vault instead of one flat translucent block. The sunken
+  // center has a brass inlay and dark stone reveals; no highlight blooms.
+  for(const [i,[outer,inner]] of arch.entries()){
+    const yy=Math.round(top+i*rise),h=Math.round(top+(i+1)*rise)-yy;
+    rect(shaded,.92,x-outer-2,yy,2*outer+4,h);
+    rect(ink,.82,x-inner+4,yy+1,2*inner-8,h);
+    for(const d of [-1,1]){
+      const flank=d<0?x-outer:x+inner;
+      const w=outer-inner;
+      rect(stone,1,flank,yy,w,h-1);
+      rect(edge,.76,flank+1,yy,w-2,1);
+    }
+  }
+  rect(ink,.79,x-30,sill,60,Math.max(3,Math.min(left.y,right.y)-sill-4));
+  for(const foot of [left,right]){
+    const {x:cx,y:base,half}=foot;
+    for(let cy=base-4;cy>sill;cy-=10){
+      const ceil=Math.max(sill,cy-9),joint=Math.floor(cy/10)%2?1:0;
+      rect(shaded,.98,cx-half,ceil,2*half,cy-ceil);
+      rect(stone,1,cx-half+1+joint,ceil+1,2*half-3,cy-ceil-1);
+      rect(edge,.72,cx-half+2+joint,ceil+1,2*half-6,1);
+    }
+    rect(edge,.84,cx-7,sill,14,2);
+    rect(c,.50,cx-6,sill+3,12,1);
+    plinth(g,foot,stone,edge,10);
+  }
+  const cap=top+10;
+  rect(edge,1,x-5,top,10,12);
+  rect(shaded,1,x-4,top+2,8,8);
+  g.fillStyle(c,.8).fillTriangle(x,cap-8,x-3,cap-3,x+3,cap-3)
+    .fillTriangle(x,cap,x-3,cap-3,x+3,cap-3);
+}
 export class SecretView{
   private readonly art:Art;
   private readonly light:Phaser.GameObjects.Image;
@@ -62,39 +129,45 @@ export class SecretView{
       const {x,y}=o,dark=ink;
       if(o.id.startsWith('stone')){
         const j=Number(o.id.slice(5)),lit=run.solved?run.r.mystery!.answer.includes(j):run.steps.includes(j);
-        g.fillStyle(dark,.98).fillRect(x-17,y-5,34,5).fillRoundedRect(x-13,y-36,26,32,4)
-          .lineStyle(2,c,lit?.95:.43).strokeRoundedRect(x-13,y-36,26,32,4)
-          .fillStyle(c,lit?.25:.05).fillCircle(x,y-21,10)
-          .lineStyle(1.7,lit?0xffefd0:c,lit?.98:.75);
+        const foot=secretFooting(r,x,y);
+        if(foot)plinth(g,foot,stone,stoneMix(stone,brass,.68),12);
+        g.fillStyle(dark,.98).fillRoundedRect(x-11,y-39,22,32,4)
+          .fillStyle(stone,.84).fillRoundedRect(x-10,y-38,20,29,3)
+          .lineStyle(1,c,lit?.95:.51).strokeRoundedRect(x-11,y-39,22,32,4)
+          .fillStyle(dark,.92).fillCircle(x,y-23,9)
+          .fillStyle(c,lit?.25:.05).fillCircle(x,y-23,9)
+          .lineStyle(1.7,lit?0xffefd0:c,lit?.98:.85);
         const glyph=symbols[r.id][j];
-        if(glyph.length)path(g,x,y-21,glyph);
-        else g.strokeCircle(x,y-21,5).lineBetween(x-8,y-21,x-11,y-21).lineBetween(x+8,y-21,x+11,y-21)
-          .lineBetween(x,y-29,x,y-32).lineBetween(x,y-13,x,y-10);
+        if(glyph.length)path(g,x,y-23,glyph);
+        else g.strokeCircle(x,y-23,5).lineBetween(x-7,y-23,x-10,y-23).lineBetween(x+7,y-23,x+10,y-23)
+          .lineBetween(x,y-30,x,y-33).lineBetween(x,y-16,x,y-13);
         if(lit)g.fillStyle(0xffefd0).fillRect(x-3,y-9,6,2);
         continue;
       }
       if(o.id==='clue'){
-        // Broken arch, sockets, and a small lit lectern distinguish the puzzle.
-        for(let j=0;j<10;j++){
-          const w=[17,31,40,47,50,51,51,51,51,52][j],yy=y-90+j*9;
-          g.fillStyle(dark,.58).fillRect(x-w,yy,w*2,9);
-          for(const d of [-1,1]){
-            const a=x+d*(w-5)-4;
-            g.fillStyle(stone,.94).fillRect(a,yy+1,9,8)
-              .fillStyle(stoneMix(stone,brass,.50),.45).fillRect(a+1,yy+1,6,1);
-          }
-        }
-        g.fillStyle(stone,.9).fillRect(x-57,y-4,17,4).fillRect(x+40,y-4,17,4);
-        g.fillStyle(dark,1).fillRoundedRect(x-16,y-34,32,34,4)
-          .lineStyle(1,c,.85).strokeRoundedRect(x-16,y-34,32,34,4);
-        path(g,x,y,[-10,-26,0,-23,10,-26]);path(g,x,y,[-9,-21,0,-18,9,-21]);
+        facade(g,r,x,y,stone,c);
+        const foot=secretFooting(r,x,y);
+        if(foot)plinth(g,foot,stone,brass,24);
+        g.fillStyle(dark,1).fillRoundedRect(x-17,y-35,34,20,4)
+          .fillStyle(stoneMix(stone,brass,.25),1).fillRoundedRect(x-15,y-34,30,17,3)
+          .lineStyle(1,c,.9).strokeRoundedRect(x-17,y-35,34,20,4)
+          .fillStyle(0xdbbf8a,.95).fillRect(x-10,y-32,20,10)
+          .fillStyle(0x443020,.93).fillRect(x,y-32,1,10);
+        g.lineStyle(1,0x443020,.85);
+        path(g,x,y,[-8,-29,-3,-28]);path(g,x,y,[3,-28,8,-29]);
+        path(g,x,y,[-8,-26,-3,-25]);path(g,x,y,[3,-25,8,-26]);
         const n=r.mystery!.rule==='switch'?3:r.mystery!.answer.length;
         const wrong=age<.8&&run.secretPulse?.kind==='wrong';
         for(let i=0;i<n;i++){
           const k=x+(i-(n-1)/2)*17,z=y-62;
           const filled=r.mystery!.rule==='switch'?(run.solved?r.mystery!.answer:run.steps).includes(i):run.solved||i<run.steps.length;
-          g.fillStyle(dark,1).fillCircle(k,z,6).lineStyle(1.5,wrong?0xff8a91:c,filled?1:.62).strokeCircle(k,z,6);
-          if(filled)g.fillStyle(0xffe6aa).fillCircle(k,z,3);
+          g.fillStyle(stoneMix(stone,brass,.42),.94).fillRoundedRect(k-7,z-7,14,14,3)
+            .fillStyle(dark,.95).fillCircle(k,z,5)
+            .lineStyle(1.4,wrong?0xff8a91:c,filled?1:.69).strokeCircle(k,z,5);
+          if(filled){
+            g.fillStyle(0xffe6aa).fillTriangle(k,z-4,k-3,z,k+3,z).fillTriangle(k,z+4,k-3,z,k+3,z);
+            g.fillRect(k-2,z+5,4,1);
+          }
           if(wrong){path(g,k,z,[-3,-3,3,3]);path(g,k,z,[3,-3,-3,3]);}
         }
         if(!this.light.visible)this.light.setTint(c).setAlpha(.13).setDisplaySize(116,116).setPosition(x,y-54).setVisible(true);
@@ -106,10 +179,15 @@ export class SecretView{
       }
       if(o.id==='vault'){
         const glow=run.solved&&!run.secretReward&&!run.secretOffering;
-        g.fillStyle(dark,.99).fillRoundedRect(x-23,y-21,46,21,4).fillRoundedRect(x-14,y-34,28,20,5)
-          .lineStyle(1.5,c,glow?1:.37).strokeRoundedRect(x-23,y-21,46,21,4);
-        g.fillStyle(c,glow?.78*pulse:.32).fillTriangle(x,y-46,x-7,y-32,x+7,y-32)
-          .fillTriangle(x,y-24,x-7,y-32,x+7,y-32);
+        const foot=secretFooting(r,x,y);
+        if(foot)plinth(g,foot,stone,brass,19);
+        g.fillStyle(dark,.98).fillRoundedRect(x-21,y-20,42,8,3).fillRoundedRect(x-13,y-42,26,28,4)
+          .fillStyle(stone,.90).fillRoundedRect(x-11,y-41,22,25,4)
+          .lineStyle(1.5,c,glow?1:.48).strokeRoundedRect(x-21,y-20,42,8,3)
+          .strokeRoundedRect(x-12,y-42,24,26,4)
+          .fillStyle(dark,.94).fillCircle(x,y-31,8);
+        g.fillStyle(c,glow?.83*pulse:.36).fillTriangle(x,y-40,x-7,y-31,x+7,y-31)
+          .fillTriangle(x,y-22,x-7,y-31,x+7,y-31);
         if(run.secretReward)g.lineStyle(1.6,c,.68).lineBetween(x-5,y-33,x-1,y-29).lineBetween(x-1,y-29,x+6,y-38);
         if(glow)this.light.setTint(c).setAlpha(.17).setDisplaySize(100,100).setPosition(x,y-37).setVisible(true);
       }
@@ -117,10 +195,11 @@ export class SecretView{
     if(run.secretOffering)run.secretPads.forEach(({x,y,gear},i)=>{
       if(!onscreen(x,y))return;
       const style=finishOf(gear),color=style.color,active=run.secretPad===i;
-      g.fillStyle(ink,1).fillRoundedRect(x-18,y-6,36,6,2)
-        .fillStyle(stone).fillRect(x-10,y-18,20,12)
-        .lineStyle(1.4,color,active?1:.75).strokeEllipse(x,y-7,37,11)
-        .lineBetween(x-10,y-18,x+10,y-18);
+      const foot=secretFooting(r,x,y);
+      if(foot)plinth(g,foot,stone,color);
+      g.fillStyle(ink,.95).fillRoundedRect(x-17,y-22,34,7,2)
+        .lineStyle(1.4,color,active?1:.79).strokeEllipse(x,y-18,34,9)
+        .lineBetween(x-8,y-13,x+8,y-13);
       const h=y-36-(prefs.reduceMotion?0:Math.sin(time*3+i*Math.PI)*1.6);
       g.fillStyle(0x131a26,.95).fillRoundedRect(x-18,h-16,36,33,7)
         .lineStyle(1.2,color,.74).strokeRoundedRect(x-18,h-16,36,33,7);

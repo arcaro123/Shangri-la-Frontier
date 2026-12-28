@@ -2,7 +2,7 @@ import type {Gear} from '../weapons/gear';
 
 export type Action='left'|'right'|'jump'|'dash'|'attack'|'attack2'|'down'|'skill1'|'skill2'|'heal'|'spring'|'brace';
 export type Box={x:number;y:number;w:number;h:number};
-export interface Weapon{ id:string;name:string;kind:string;style:string;
+export interface Weapon{ guardianGift?:boolean;id:string;name:string;kind:string;style:string;
   proj?:string;color?:number[];range?:number;chain?:number;arts?:string[];signature?:string;legend?:string;desc?:string;
   dmg:number;reach:[number,number];startup:number;active:number;recovery:number;kb:number;move:number;combo:number;speed?:number;ammo?:[number,number];tags:string[];lunge?:number;clip?:string|null; }
 export type EnemySize='petit'|'mitja'|'gran';

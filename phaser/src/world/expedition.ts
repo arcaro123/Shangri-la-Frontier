@@ -1,7 +1,9 @@
+import {guardianReward} from '../weapons/guardian-arms';
 import {bossPace,campaignBoss} from '../bosses/progression';
 import {Rewards} from '../progression/rewards';
 import {chestWeapon,lootPool} from '../progression/armory';
 import {applyLegacy} from '../progression/guild';
+import type {Refuge} from '../campaign/refuge';
 import type {Journey} from '../campaign/journey';
 import {clamp,type Action,type ActorSpec,type Fixture,type Input} from '../core/types';
 import {Enemy,type EnemyBounds} from '../enemies/enemy';
@@ -132,7 +134,7 @@ export class Expedition{
     this.arena.cues.push('chest');
     this.secretFeedback('reward');
   }
-  encounter=-1;departure=false;
+  encounter=-1;departure=false;refuge?:Refuge;
   private serial=0;
   private vault?:Enemy;
   private hearts=0;
@@ -156,7 +158,7 @@ export class Expedition{
     this.features=new Features(this);
     this.rewards=new Rewards(this);
     this.checkpoint=r.start;
-    if(r.exitKey)this.say('Troba la clau del bioma i derrota els guardians',4);
+    if(r.exitKey)this.say(r.id===0?'Agafa la clau daurada amb '+keyName('KeyG')+' · Derrota el guardià':'Troba la clau del bioma i derrota els guardians',4);
     else this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
   }
   get active(){return this.r.objects[this.encounter]}
@@ -164,8 +166,8 @@ export class Expedition{
   get bossesCleared(){return this.r.objects.every((o,i)=>o.kind!=='boss'||this.cleared.has(i))}
   get unlocked(){return this.bossesCleared&&(!this.r.exitKey||this.hasExitKey)}
   private get gateHint(){
-    if(!this.bossesCleared&&this.r.exitKey&&!this.hasExitKey)return 'Cal la clau del bioma i derrotar els guardians';
-    return this.bossesCleared?'Falta la clau del bioma':'Encara hi ha un guardià en peu';
+    if(this.r.exitKey&&!this.hasExitKey)return 'Falta la clau del bioma per obrir la porta'+(this.bossesCleared?'':' · També cal derrotar els guardians');
+    return 'Derrota tots els guardians per accedir a la porta';
   }
   private nearExitKey(){
     const {exitKey:k}=this.r,{p,tiles}=this.arena;
@@ -248,7 +250,8 @@ export class Expedition{
     const o=this.active;
     const boss=(a.director??a.guardian)?.e;
     if(o.kind==='boss'?boss?.dead:!a.enemies.some(e=>!e.dead&&e.spec.id.startsWith(this.wave))){
-      this.cleared.add(this.encounter);this.encounter=-1;this.transit.lock();
+      const index=this.encounter;
+      this.cleared.add(index);this.encounter=-1;this.transit.lock();
       if(o.kind==='boss'&&this.journey){
         const j=this.journey;
         j.owned.add(['memory','heart','compass','clock','seed','clock','memory','heart'][this.r.id]);
@@ -258,7 +261,18 @@ export class Expedition{
         this.addAmbushChest(this.r.objects.indexOf(o));
         p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
         this.say('Emboscada superada · Obre el cofre de recompensa');
-      }else this.say(this.unlocked?'Guardià derrotat · Portal obert':this.bossesCleared&&this.r.exitKey?'Guardià derrotat · Busca la clau del bioma':'Guardià derrotat');
+      }else if(o.kind==='boss'){
+        const ordinal=this.r.objects.slice(0,index).filter(o=>o.kind==='boss').length;
+        const relic=guardianReward(this.r.id,ordinal,o.id??'');
+        const found=relic&&Object.hasOwn(this.f.weapons,relic.id)?relic:undefined;
+        if(found){
+          this.weaponLoot.spawn({kind:'chest',x:o.x,y:o.y},found.id);
+          const h=this.journey?.home;
+          if(h&&!h.unlocked.includes(found.id))h.unlocked.push(found.id);
+        }
+        const gate=this.unlocked?'Portal obert':this.bossesCleared&&this.r.exitKey?'Busca la clau del bioma':'';
+        this.say([found?'Arma del guardià · '+found.name:'Guardià derrotat',gate].filter(Boolean).join(' · '),4);
+      }
     }else{
       p.x=clamp(p.x,o.left!,o.right!-p.w);
       if(p.y+p.h>o.y+3)this.setPosition([p.cx,o.y]);

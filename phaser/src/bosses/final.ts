@@ -17,9 +17,11 @@ function land(b:Director,offset:number,speed:number,life:number,color:number[]){
 }
 
 const dragon:BossKit={
-  // The installed picker starts in the air and alternates families. Director
-  // toggles the animation variant at the same time as the native picker.
-  options:b=>b.variant?['combo','breath']:b.phase()===1?['leap']:['leap','crystal_rain'],
+  // Campaign chooses across both families; crystal rain still unlocks
+  // in phase two. Keep the legacy native comparison selector unchanged.
+  options:b=>b.pace
+    ? b.phase()===1?['combo','breath','leap']:['combo','breath','leap','crystal_rain']
+    : b.variant?['combo','breath']:b.phase()===1?['leap']:['leap','crystal_rain'],
   rest:b=>b.phase()===1?1.1:.8,
   idle(b,dt){
     b.face();

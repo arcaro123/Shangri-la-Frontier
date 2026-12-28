@@ -5,6 +5,7 @@ import type {Fixture} from '../core/types';
 import type {Expedition} from '../world/expedition';
 import type {Region} from '../world/region';
 import type {Chart} from '../ui/chart';
+import {Refuge} from '../campaign/refuge';
 import {finishes} from '../weapons/gear';
 
 const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
@@ -31,6 +32,8 @@ const checkpoint=z.object({
   fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
   sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000),
   neutralRage:dict(num).optional(),
+  refuge:z.object({destination:level,reward:count,offers:z.array(z.object({item:gear,price:count,sold:z.boolean()})).max(3),
+    left:z.array(gear).max(6),serial:count.max(6),renewed:z.boolean(),confirmed:z.boolean()}).optional(),
   weaponsOnGround:z.array(z.object({x:num,y:num,gear})).max(512).optional()
 });
 const schema=z.object({
@@ -71,6 +74,7 @@ export function check(value:unknown,{f,book,data}:Catalog){
     require(!r.events||r.events.every(e=>Object.hasOwn(data.scenes,e.kind)));
     const validGear=(item:z.infer<typeof gear>)=>Object.hasOwn(f.weapons,item.id)&&item.mods.every(k=>data.compatible[item.id]?.includes(k));
     require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&validGear(item)));
+    require(!r.refuge||(r.exitKey&&r.refuge.destination!==r.level&&s.gear&&r.refuge.offers.every(o=>validGear(o.item))&&r.refuge.left.every(validGear)));
     require(!r.weaponsOnGround||r.weaponsOnGround.every(o=>validGear(o.gear)));
   }
   return s;
@@ -88,13 +92,14 @@ export function revive(s:Snapshot,c:Catalog){
 export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
   const {data,home,...state}=j;
   const active=g&&g.r.id!==-1?g:undefined,p=active?.arena.p;
+  const refuge=active?.refuge;
   const saved={...state,format:'vortex.phaser',version:1,home,
-    cells:active?.cells??j.cells,fragments:active?.features.fragments??j.fragments,
+    cells:refuge?j.cells:active?.cells??j.cells,fragments:refuge?j.fragments:active?.features.fragments??j.fragments,
     maxHp:p?.maxHp??j.maxHp,ranks:active?.f.modifiers?.ranks??j.ranks,
-    gear:p?.kit.map((id,i)=>{
+    gear:refuge?j.gear:p?.kit.map((id,i)=>{
       const item=active?.f.modifiers?.gear?.[i];return item?.id===id?item:{id,q:0,mods:[]};
     }),run:active&&p?{
-      exitKey:active.hasExitKey?true:undefined,level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
+      refuge:refuge?.state(),exitKey:active.hasExitKey?true:undefined,level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:refuge?refuge.gear.map(item=>item.id):p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
       hp:p.hp>0?p.hp:p.maxHp,flasks:p.hp>0?p.flasks:p.maxFlasks,maxFlasks:p.maxFlasks,slot:p.lastSlot,
       ammo:p.ammo,cooldowns:active.arena.skills.cooldowns,cleared:[...active.cleared],dead:[...active.rewards.defeated],
       used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
@@ -145,5 +150,9 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   for(const i of s.sites)if(g.sites.states[i])g.sites.states[i].claimed=true;
   g.rewards.drops.push(...s.drops);
   g.weaponLoot.drops.push(...(s.weaponsOnGround??[]));
+  if(s.refuge&&g.unlocked&&g.routes.includes(s.refuge.destination)&&g.journey?.gear){
+    g.setPosition(r.portal);g.departure=true;
+    new Refuge(g,s.refuge.destination,s.refuge);
+  }
   map?.restore(s.fog);g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
 }

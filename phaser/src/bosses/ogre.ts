@@ -6,10 +6,12 @@ import type {bossPace} from './progression';
 import type {Enemy} from '../enemies/enemy';
 import type {Box,Fixture} from '../core/types';
 import {clamp,overlap} from '../core/types';
+import {adaptiveAttack} from './adaptive';
 import type {Player} from '../player/player';
 import type {Tiles} from '../physics/tiles';
 export type Pattern='charge'|'slam'|'swipe';
 type Yield=number|(()=>boolean);
+type Target={cx:number;y?:number;h?:number;ground?:boolean};
 export interface OgreEffects{
   cue?(name:'heavy'|'explode'|'trap_warning'):void;
   hazard(box:()=>Box,life:number,dmg:number):void;
@@ -59,24 +61,35 @@ export class OgreController{
       yield .6;e.enter('idle',0);
     }
   }
-  private pick(p:{cx:number}){
+  private pick(p:Target){
     const all:Pattern[]=['charge','slam','swipe'];
-    const options=all.filter(a=>!this.history.slice(-2).includes(a));
-    const pool=options.length?options:all.filter(a=>a!==this.history.at(-1));
-    const weights=pool.map(a=>a!=='charge'&&Math.abs(p.cx-this.e.cx)<155?2:1);
+    const distance=Math.abs(p.cx-this.e.cx);
     // Reproducible selector, not shared with cosmetic random numbers.
     this.seed=(Math.imul(this.seed,1664525)+1013904223)>>>0;
-    let r=this.seed/4294967296*weights.reduce((a,b)=>a+b,0),i=0;
+    const draw=this.seed/4294967296;
+    if(this.pace){
+      const [left,right]=this.arena;
+      this.begin(adaptiveAttack('CapitaBoss',all,this.history,{
+        distance,
+        playerAirborne:p.ground===false&&(p.y??this.f.floor)+(p.h??0)<this.f.floor-54,
+        nearWall:Math.min(this.e.x-left,right-this.e.x-this.e.w)<90,
+      },draw),p);
+      return;
+    }
+    const options=all.filter(a=>!this.history.slice(-2).includes(a));
+    const pool=options.length?options:all.filter(a=>a!==this.history.at(-1));
+    const weights=pool.map(a=>a!=='charge'&&distance<155?2:1);
+    let r=draw*weights.reduce((a,b)=>a+b,0),i=0;
     while(i<pool.length-1&&r>=weights[i])r-=weights[i++];
     this.begin(pool[i],p);
   }
   get busy(){const s=this.special;return s.phase===this.phase()&&(s.warning>0||s.rest>0||s.chain>0)}
-  tickScript(dt:number,p:{cx:number},choose=true){
+  tickScript(dt:number,p:Target,choose=true){
     const before=this.tele,oldSwing=this.swing,oldScript=this.script;
     this.advanceScript(dt,p,choose);
     if(this.tele<=0&&before>0&&oldScript&&this.script||this.swing>oldSwing+1e-5)this.actionAt=this.time;
   }
-  private advanceScript(dt:number,p:{cx:number},choose=true){
+  private advanceScript(dt:number,p:Target,choose=true){
     this.time+=dt;this.tele=Math.max(0,this.tele-dt);this.swing=Math.max(0,this.swing-dt);
     if(!this.script){
       if(!choose)return;

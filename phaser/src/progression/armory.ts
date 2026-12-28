@@ -1,6 +1,7 @@
 import type {Fixture} from '../core/types';
 import type {Legacy} from '../narrative/history';
 import {initialWeapons} from '../narrative/history';
+import {guardianRelic} from '../weapons/guardian-arms';
 import {WorldRandom} from '../world/generation/random';
 
 const prices:Record<string,number>={
@@ -13,6 +14,7 @@ export function unlockPrice(id:string){return prices[id]??120}
 export function blueprint(h:Legacy,f:Fixture,id:string,budget:number):{spent:number;error:string}{
   if(!Object.hasOwn(f.weapons,id))return {spent:0,error:'Arma desconeguda.'};
   if(h.unlocked.includes(id))return {spent:0,error:'Aquesta arma ja pot sortir als cofres.'};
+  if(guardianRelic(id))return {spent:0,error:'Has de derrotar el guardià per desbloquejar aquesta arma.'};
   const spent=unlockPrice(id);
   if(budget<spent)return {spent:0,error:'No tens prou brases.'};
   h.unlocked.push(id);
@@ -20,7 +22,7 @@ export function blueprint(h:Legacy,f:Fixture,id:string,budget:number):{spent:num
 }
 
 export function lootPool(f:Fixture,h?:Legacy){
-  return (h?h.unlocked:Object.keys(f.weapons)).filter(id=>Object.hasOwn(f.weapons,id));
+  return (h?h.unlocked:Object.keys(f.weapons)).filter(id=>Object.hasOwn(f.weapons,id)&&(h||!guardianRelic(id)));
 }
 
 export function chestWeapon(f:Fixture,h:Legacy|undefined,wanted:string,seed:number,biome:number,x:number,y:number){

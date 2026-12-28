@@ -2,7 +2,9 @@ import {BiomeHazardView} from './biome-hazard-view';
 import {aerialHeadroom} from '../animations/boss-body';
 import {SecretView} from './secret-view';
 import {MiniMap} from '../ui/minimap';
-import {openRefuge} from '../ui/refuge';
+import {Refuge} from '../campaign/refuge';
+import {openRefugeRoom} from '../ui/refuge-room';
+import refugeStyles from '../ui/refuge-room.css?inline';
 import type Phaser from 'phaser';
 import {clamp} from '../core/types';
 import type {Expedition} from '../world/expedition';
@@ -123,50 +125,54 @@ export class FieldView{
       arena:()=>location.replace(travelURL(location.href))
     });
   }
-  exit(close:()=>void){
+  exit(close:()=>void,save:()=>void){
     const {run}=this,r=run.r;
-    const dialog=document.createElement('dialog');
-    dialog.className='vx-routes';
-    dialog.style.cssText='max-width:min(500px,90vw);padding:30px;background:#141d2a;color:#efe9dd;border:1px solid #d5b170;box-shadow:0 10px 150px #000;font:16px system-ui;text-align:center';
-    dialog.innerHTML='<style>.vx-routes::backdrop{background:#04080ed6}.vx-routes button{padding:10px 16px;background:#25334a;color:#fff4d5;border:1px solid #967b56;cursor:pointer;margin:6px}.vx-routes button:hover{background:#665437}</style>';
-    const heading=document.createElement('h2');
-    heading.style.cssText='font:600 26px Georgia;color:#ffdd99;margin:0 0 12px';
-    heading.textContent=run.routes.length?'Portal del refugi':'Has arribat al final del camí';
-    dialog.append(heading);
-    const summary=document.createElement('p');
-    summary.textContent=r.name+' · '+this.map.percent+' % explorat · '+run.cells+' brases';
-    dialog.append(summary);
-    const button=(name:string,action:()=>void)=>{
-      const el=document.createElement('button');el.textContent=name;el.onclick=action;dialog.append(el);
+    const enter=(home:Refuge)=>{
+      save();openRefugeRoom(home,save,()=>{
+        const next=new URL(travelURL(location.href,home.destination,r.seed,run.visited));
+        const q=next.searchParams,gear=home.gear;
+        q.set('classe',run.f.classInfo.id??'espadatxi');q.set('j',gear[0].id);q.set('k',gear[1].id);
+        if(run.f.classInfo.skills){q.set('e',run.f.classInfo.skills[0]);q.set('r',run.f.classInfo.skills[1])}
+        this.travel(next.href);
+      });
     };
-    let enter=false;
-    if(run.routes.length)button('Entra al refugi',()=>{enter=true;dialog.close()});
-    else if(run.journey?.home){
+    if(run.refuge){enter(run.refuge);return}
+    const dialog=document.createElement('dialog');
+    dialog.className='vx-routes vx-route-choice';
+    dialog.innerHTML='<style>'+refugeStyles+'</style>';
+    dialog.setAttribute('aria-label','Sortida del bioma');
+    const heading=document.createElement('h2');
+    heading.textContent=run.routes.length?'Tria el següent nivell':'Has arribat al final del camí';
+    dialog.append(heading);
+    const button=(name:string,action:()=>void)=>{
+      const el=document.createElement('button');el.type='button';el.textContent=name;el.onclick=action;dialog.append(el);
+    };
+    let next:number|undefined;
+    if(run.routes.length){
+      for(const id of run.routes)button(run.f.difficultyRules!.names[id],()=>{next=id;dialog.close()});
+    }else if(run.journey?.home){
       const j=run.journey,h=j.home!;
       button('Travessa el portal de la llum',()=>{
         j.fragments=run.features.fragments;
         const [title,lines]=h.book.endings[h.win(j)];
-        dialog.replaceChildren(heading);heading.textContent=title;
+        const style=dialog.querySelector('style')!;
+        dialog.replaceChildren(style,heading);heading.textContent=title;
         for(const text of lines){const p=document.createElement('p');p.textContent=text;dialog.append(p)}
         dialog.oncancel=e=>e.preventDefault();
         button('Torna al santuari',()=>{
           dialog.onclose=null;dialog.remove();j.reset();this.travel(travelURL(location.href));
         });
       });
+      button('Continua explorant',()=>dialog.close());
+    }else{
+      button('Sala de combat',()=>location.replace(travelURL(location.href)));
+      button('Continua explorant',()=>dialog.close());
     }
-    else button('Sala de combat',()=>location.replace(travelURL(location.href)));
-    button('Continua explorant',()=>dialog.close());
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.onclose=()=>{
       dialog.remove();
-      if(!enter){run.departure=false;close();return}
-      openRefuge(run,id=>{
-        const next=new URL(travelURL(location.href,id,r.seed,run.visited));
-        const q=next.searchParams,gear=run.journey!.gear!;
-        q.set('classe',run.f.classInfo.id??'espadatxi');q.set('j',gear[0].id);q.set('k',gear[1].id);
-        if(run.f.classInfo.skills){q.set('e',run.f.classInfo.skills[0]);q.set('r',run.f.classInfo.skills[1])}
-        this.travel(next.href);
-      });
+      if(next!==undefined){enter(new Refuge(run,next));return}
+      run.departure=false;close();
     };
     document.body.append(dialog);dialog.showModal();
   }

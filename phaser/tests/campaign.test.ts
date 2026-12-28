@@ -57,7 +57,9 @@ describe('Native encounter choices and refuge stock',()=>{
   });
   const samples=load('market') as {seed:number;level:number;cycle:number;offers:unknown}[];
   for(const {seed,level,cycle,offers} of samples)it('market '+seed+' / '+level+' / '+cycle,()=>{
-    expect(stock(base,fresh(),seed,level,cycle)).toStrictEqual(offers);
+    const actual=stock(base,fresh(),seed,level,cycle);
+    expect(actual.every(o=>Number.isInteger(o.item.finish))).toBe(true);
+    expect(actual.map(({item:{finish,...item},...offer})=>({...offer,item}))).toStrictEqual(offers);
   });
 });
 

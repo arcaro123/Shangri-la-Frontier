@@ -178,7 +178,7 @@ export class Landmarks{
       const cy=Math.round(y-40+(prefs.reduceMotion?0:Math.sin(time*3)*2));
       // Brass pedestal and key silhouette; do not advertise its position
       // on the map or add a physics object to the corridor.
-      this.glow(x,cy,0xffd18a,64,.78);
+      this.glow(x,cy,0xffd18a,r.id===0?90:64,r.id===0?.97:.78);
       this.rails.fillStyle(ink,.7).fillEllipse(x,y,36,6)
         .fillStyle(0x302a31).fillRect(x-9,y-22,18,22)
         .fillStyle(0x715946).fillRect(x-14,y-25,28,5)

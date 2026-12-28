@@ -1,3 +1,4 @@
+import {guardianMeleeTarget,guardianMeleeGroup,guardianReflect,guardianProjectile} from './guardian-perks';
 import type {Attack} from './attack';
 import type {Shot} from './projectiles';
 import type {Enemy} from '../enemies/enemy';
@@ -31,6 +32,7 @@ function ammo(a:Arena,id:string,amount:number){
 /** Per-target effects run on accepted hits, before the group of contacts closes. */
 export function meleeTarget(a:Arena,attack:Attack,e:Enemy){
   const w=attack.weapon,dx=Math.abs(e.cx-a.p.cx);
+  guardianMeleeTarget(a,attack,e);
   switch(w.legend){
     case 'llanca':
       if(dx>w.reach[0]*.78&&once(attack,'legend_tip'))a.skills.refund(.35);
@@ -93,6 +95,7 @@ export function afterMelee(a:Arena,attack:Attack,hits:number){
   if(!hits)return;
   const p=a.p,w=attack.weapon,mods=a.f.modifiers;
   const count=attack.hits=(attack.hits??0)+hits;
+  guardianMeleeGroup(a,attack,count);
   // Native order matters because all guard effects share a single cooldown.
   if(w.signature==='espasa'&&attack.last)quicken(a,attack,.88);
   if(w.signature==='destral'&&count>=2)quicken(a,attack,.85);
@@ -122,6 +125,7 @@ export function afterMelee(a:Arena,attack:Attack,hits:number){
 }
 
 export function reflect(a:Arena,attack:Attack){
+  guardianReflect(a,attack);
   if(attack.weapon.signature==='escut')a.p.guard(6);
   if(attack.weapon.legend==='escut'&&once(attack,'legend_reflect'))a.skills.refund(1);
 }
@@ -129,6 +133,7 @@ export function reflect(a:Arena,attack:Attack){
 /** The native projectile registers a target only after contact effects run. */
 export function primaryContact(a:Arena,attack:Attack,s:Shot,e:Enemy){
   if(s.hostile)return;
+  guardianProjectile(a,attack,s);
   const distance=Math.hypot(s.x-s.originX,s.y-s.originY);
   switch(attack.weapon.legend){
     case 'arc':

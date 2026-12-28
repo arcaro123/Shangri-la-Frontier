@@ -3,10 +3,12 @@ import type {Expedition} from '../world/expedition';
 import {WorldRandom} from '../world/generation/random';
 import type {Campaign,Journey} from './journey';
 import {blueprint,lootPool} from '../progression/armory';
-import {common,copyGear,type Gear} from '../weapons/gear';
+import {common,copyGear,fromChest,type Gear} from '../weapons/gear';
+import {guardianRelic} from '../weapons/guardian-arms';
 export type {Gear} from '../weapons/gear';
 
-type Offer={item:Gear;price:number;sold:boolean};
+export type Offer={item:Gear;price:number;sold:boolean};
+export type RefugeState={destination:number;reward:number;offers:Offer[];left:Gear[];serial:number;renewed:boolean;confirmed:boolean};
 const need='No tens prou brases.';
 const {max,min}=Math;
 
@@ -42,7 +44,8 @@ export function stock(f:Fixture,j:Journey,seed:number,id:number,cycle:number){
     const matching=remaining.filter(k=>f.weapons[k].kind===category);
     const key=rng.choice(matching.length?matching:remaining);
     used.add(key);
-    const item=roll(f,j.data,key,tier,rng);
+    const item=guardianRelic(key)?common(key):roll(f,j.data,key,tier,rng);
+    item.finish=fromChest(key,seed,id,cycle,offers.length).finish;
     offers.push({item,price:65+15*tier+30*item.q,sold:false});
   }
   return offers;
@@ -60,11 +63,21 @@ export class Refuge{
   renewed=false;
   confirmed=false;
   private departed=false;
-  constructor(readonly g:Expedition){
+  readonly destination:number;
+  constructor(readonly g:Expedition,private readonly selected?:number,stored?:RefugeState){
+    const destination=this.destination=selected??g.routes[0];
     const j=g.journey;
-    if(!j||!g.unlocked||!g.departure||!g.routes.length||j.completed.has(g.r.id))throw Error('Refugi no disponible');
+    if(!j||!g.unlocked||!g.departure||!g.routes.includes(destination)||g.refuge||j.completed.has(g.r.id))throw Error('Refugi no disponible');
     this.j=j;
-    j.completed.add(g.r.id);
+    g.refuge=this;
+    if(stored&&j.gear){
+      this.gear=j.gear;
+      this.reward=stored.reward;
+      this.offers=stored.offers.map(o=>({...o,item:copyGear(o.item)}));
+      this.left=stored.left.map(copyGear);
+      this.serial=stored.serial;this.renewed=stored.renewed;this.confirmed=stored.confirmed;
+      return;
+    }
     j.cells=g.cells;j.maxHp=g.arena.p.maxHp;j.fragments=g.features.fragments;
     j.ranks={...g.f.modifiers?.ranks};
     this.gear=j.gear=g.arena.p.kit.map((id,i)=>{
@@ -77,6 +90,10 @@ export class Refuge{
     }
     j.cells+=reward;this.reward=reward;
     this.offers=stock(g.f,j,g.r.seed,g.r.id,0);
+  }
+  state():RefugeState{
+    return {destination:this.destination,reward:this.reward,offers:this.offers,left:this.left,
+      serial:this.serial,renewed:this.renewed,confirmed:this.confirmed};
   }
   unlockWeapon(id:string){
     const h=this.j.home;
@@ -130,7 +147,7 @@ export class Refuge{
   }
   unlocked(key:string){
     const spec=this.j.data.mutations[key];
-    return !!spec&&(this.j.completed.size>=spec[2]||this.j.mutations.includes(key));
+    return !!spec&&(this.j.completed.size+1>=spec[2]||this.j.mutations.includes(key));
   }
   confirm(keys:string[]){
     if(this.departed||keys.length>3||new Set(keys).size!==keys.length||keys.some(k=>!this.unlocked(k)))return 'Tria fins a tres mutacions disponibles.';
@@ -140,8 +157,8 @@ export class Refuge{
     this.j.cells-=cost;this.confirmed=true;this.j.mutations=keys.slice();return '';
   }
   leave(id:number){
-    if(this.departed||!this.g.routes.includes(id)||this.j.completed.has(id))return false;
-    this.departed=true;
+    if(this.departed||(this.selected!==undefined&&this.selected!==id)||!this.g.routes.includes(id)||this.j.completed.has(id))return false;
+    this.departed=true;this.j.completed.add(this.g.r.id);
     const [kind,n]=this.j.data.bonuses[id];
     if(kind==='health')this.j.maxHp+=n;else this.j.cells+=n;
     this.j.cells+=this.j.take('route');

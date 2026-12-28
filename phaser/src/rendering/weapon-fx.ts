@@ -10,6 +10,7 @@ const mix=(a:number,b:number,q:number)=>a+(b-a)*q;
 
 function attackColor(a:Attack){
   const w=a.weapon;
+  if(w.guardianGift&&w.color)return (w.color[0]<<16)|(w.color[1]<<8)|w.color[2];
   if(w.kind==='magic'){
     if(w.proj==='ice'||w.id==='bacul_gel')return 0x78e5ff;
     if(w.proj==='storm_needle')return 0x9fbfff;

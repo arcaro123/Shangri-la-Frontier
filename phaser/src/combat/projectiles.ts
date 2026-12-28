@@ -85,6 +85,9 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
     case 'lightning':
       lightning(a,w,face,damage);
       return;
+    case 'guardian_ember':
+      s=shoot(a,x,y,vx,0,damage,w.kb,false,24,19,.78,'giant_fire');
+      break;
     case 'fire':
       s=shoot(a,p.cx+face*42,p.cy-14,vx,0,damage,w.kb,false,76,76,2.8,'giant_fire');
       break;
@@ -107,6 +110,7 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
   s.tags=w.proj==='poison'?[...w.tags,'poison']:w.proj==='ice'?[...w.tags,'slow']:w.tags;
   s.pierce=w.proj==='bolt'||w.tags.includes('pierce')||!!w.arts?.includes('pierce');
   if(w.proj==='fire')s.explode=210;
+  if(w.proj==='guardian_ember')s.explode=75;
   if(w.arts?.includes('flare'))s.explode=w.proj==='fire'?245:106;
   if(w.arts?.includes('fan')){
     if(w.proj==='fire')s.dmg*=1.12;
