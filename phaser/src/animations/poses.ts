@@ -2,6 +2,7 @@ import {creaturePose,creatureFacing,creatureAlpha} from './creature';
 import {guardianPose} from './guardian';
 import {Fixture,clamp} from '../core/types';
 import {Player} from '../player/player';
+import {starterHeldArt} from '../weapons/starter-held-art';
 import {Enemy} from '../enemies/enemy';
 import type {OgreController} from '../bosses/ogre';
 export type Pose={sheet:string;index:number;anchor:[number,number];scale:number;scaleY?:number};
@@ -13,7 +14,7 @@ function pose(f:Fixture,name:string,role:string,index:number,height:number,prefi
   return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*height/geo.height))/128}
 }
 /** Pass elapsed dialogue time only during an authored social gesture. */
-export function playerPose(f:Fixture,p:Player,socialAge?:number):Pose{
+export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=false):Pose{
   const a=p.attack,h=f.player.artHeight;
   if(p.hp<=0)return pose(f,'player','death',Math.floor(p.deathAge/.78*f.clips.player.death),h);
   if(socialAge!==undefined&&p.ground&&socialAge>=0&&socialAge<1)
@@ -22,11 +23,16 @@ export function playerPose(f:Fixture,p:Player,socialAge?:number):Pose{
   if(p.stun>0||p.visual.hurt>0)return pose(f,'player','hurt',Math.floor((1-Math.max(p.stun,p.visual.hurt)/.28)*f.clips.player.hurt),h);
   if(p.healT>0)return pose(f,'player','heal',Math.floor(p.healT/.6*f.clips.player.heal),h);
   if(a){
-    const w=a.weapon,clip=w.clip?'player_atac_'+w.clip:'',t=a.t,stage=t<w.startup?0:t<w.startup+w.active?1:2;
+    const w=a.weapon;
+    // The boss gift's own art must stay visible during the attack instead
+    // of borrowing the base weapon baked into the ordinary attack sprite.
+    // Shield cels are already separable, so keep their existing posture.
+    const distinct=separateWeapons&&(w.guardianGift&&w.style!=='shield'||w.id==='agulla_tempesta'||!!starterHeldArt(w.id));
+    const clip=w.clip&&!distinct?'player_atac_'+w.clip:'',t=a.t,stage=t<w.startup?0:t<w.startup+w.active?1:2;
     const q=stage===0?t/w.startup:stage===1?(t-w.startup)/w.active:(t-w.startup-w.active)/(w.recovery*(a.last?1.4:1));
     if(clip&&f.art[clip]){
       let first=0,contact=7,recovery=9,last=f.art[clip]-1;
-      if(w.id==='escut'){contact=2;recovery=7}
+      if(w.style==='shield'){contact=2;recovery=7}
       if(w.clip?.startsWith('magia')){contact=4;recovery=6}
       if(w.id==='espasa'||w.id==='daga'||w.id==='katana'){[first,contact,recovery,last]=[[0,1,3,3],[4,5,7,7],[8,9,11,12]][a.combo%3]}
       const idx=stage===0?first+Math.floor(clamp(q,0,.9999)*(contact-first)):stage===1?contact+Math.floor(clamp(q,0,.9999)*(recovery-contact)):recovery+Math.floor(clamp(q,0,.9999)*(last-recovery+1));

@@ -50,7 +50,8 @@ export function drawFireball(g:Graphics,s:Shot,t:number,reduced:boolean){
   const sprite=moltenSprite(g);
   // Same in-flight radius as before. Center the textured round body, not
   // its long tail, on the real projectile; mirror both on a leftward shot.
-  disc(g,x,y,r*1.25,0xe6421b,.097);
+  disc(g,x,y,r*1.35,0xd6311b,.115);
+  disc(g,snap(x+d*r*.17),y,r*.97,0xffaa40,.17);
   if(sprite){
     const frame=reduced?0:Math.floor(t*22)%orb.frames,scale=r/orb.radius;
     sprite.setFrame('flame-'+frame).setOrigin(.5,orb.cy/orb.height)
@@ -61,7 +62,7 @@ export function drawFireball(g:Graphics,s:Shot,t:number,reduced:boolean){
   }
   if(!reduced)for(let i=0;i<9;i++){
     const age=(t*4+i/9)%1,dx=snap(r*(1.02+age*1.50));
-    const dy=snap(Math.sin(i*2.39+phase*.6)*r*(.58+age*.40));
+    const dy=snap(Math.sin(i*2.39+phase*.6)*r*(.43+age*.31)-age*3);
     g.fillStyle(i%2?0xffa442:0xf05e29,(1-age)*.72).fillRect(x-d*dx,y+dy,i%3?2:3,i%3?2:3);
   }
 }
@@ -72,6 +73,11 @@ export function drawFireburst(g:Graphics,b:Blast,reduced:boolean){
   const c=Math.min(46,b.radius*.27)*(1+p*.27);
   // Never wash out the screen: bright pixels stay close to the impact,
   // while a broken, quickly fading rim indicates the real area.
+  if(p<.43){
+    const glow=Math.min(r,b.radius*.48);
+    disc(g,x,y,glow,0x9b391f,left*.17);
+    g.lineStyle(2,0xffa646,left*.48).strokeCircle(x,y,glow);
+  }
   if(p<.56){
     disc(g,x,y,c*1.16,0x792722,left*.64);
     disc(g,x,y,c,0xff7b2c,left*.84);
@@ -90,5 +96,20 @@ export function drawFireburst(g:Graphics,b:Blast,reduced:boolean){
     const a=i*2.399963,reach=r*(.32+.44*(i%5)/4);
     const sx=snap(x+Math.cos(a)*reach),sy=snap(y+Math.sin(a)*reach-p*p*12);
     g.fillStyle(i%3===0?0xffcf70:0xf06635,left*.92).fillRect(sx,sy,i%3===0?6:4,4);
+  }
+}
+
+export function drawFireCharge(g:Graphics,p:Pick<import('../player/player').Player,'attack'|'cx'|'cy'>,t:number,reduced:boolean){
+  const attack=p.attack;
+  if(!attack||attack.weapon.proj!=='fire'||attack.fired)return;
+  const progress=Math.max(0,Math.min(1,attack.t/Math.max(.05,attack.weapon.startup)));
+  const x=snap(p.cx+attack.face*(26+progress*12)),y=snap(p.cy-14),r=4+progress*10;
+  disc(g,x,y,r*1.65,0xee4821,.20);
+  disc(g,x,y,r,0xe65a23,.68);
+  disc(g,x+attack.face*2,y-1,r*.48,0xffcf78,.84);
+  for(let i=0;i<5;i++){
+    const a=i*Math.PI*.4+(reduced?0:t*8),radius=r*(1.9-progress*.65);
+    const px=snap(x+Math.cos(a)*radius),py=snap(y+Math.sin(a)*radius*.76);
+    g.fillStyle(i%2?0xffac4d:0xf86425,.24+progress*.55).fillRect(px,py,2,2);
   }
 }

@@ -67,6 +67,7 @@ describe('Weapon projectiles and contacts',()=>{
       const a=field(),seed=a.ogre.seed;
       for(let i=0;i<5;i++)fire(a,'daga_llancadissa');
       expect(a.ogre.seed).toBe(seed);
+      expect(a.shots.filter(s=>s.active).every(s=>s.kind==='dagger'&&s.w===12&&s.h===6)).toBe(true);
       return a.shots.filter(s=>s.active).map(s=>[s.y-a.p.cy+6,s.vy]);
     };
     const spread=trial();

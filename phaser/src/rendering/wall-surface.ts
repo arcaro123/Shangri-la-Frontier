@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import {terrainColors,type Palette} from './terrain-colors';
+import {paintSupplyRecess,supplyRecess} from './supply-recess';
 
 export const COURSE=12;
 export const BED=7;
@@ -118,6 +119,7 @@ export function mountedRelic(scene:Phaser.Scene,theme:string,frame:string,x:numb
   const ctx=tex.getContext();
   ctx.drawImage(source.source.image as CanvasImageSource,cutX,cutY,w,h,0,0,w,h);
   const pixels=ctx.getImageData(0,0,w,h);
+  if(supplyRecess(theme,frame))paintSupplyRecess(pixels.data,w,h,theme);
   mountRelic(pixels.data,w,h,theme,x,y);
   ctx.putImageData(pixels,0,0);
   tex.refresh();

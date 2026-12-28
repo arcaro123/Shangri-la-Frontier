@@ -1,3 +1,67 @@
-<!doctype html><html lang="ca"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VORTEX · El llegat dels caminants</title><style>
-html,body{margin:0;background:#101620;color:#e8d8ae;font:16px system-ui;height:100%;}#app{height:100%;display:flex;align-items:center;justify-content:center;}canvas{image-rendering:pixelated;max-width:100%;max-height:100%}#message{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:2rem;pointer-events:none}#message:empty{display:none}
-</style></head><body><main id="app"></main><div id="message">VORTEX · Carregant…</div><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="ca">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VORTEX · El llegat dels caminants</title>
+<style>
+html,body{margin:0;background:#101620;color:#e8d8ae;font:16px system-ui;height:100%}
+#app{height:100%;display:flex;align-items:center;justify-content:center}
+canvas{image-rendering:pixelated;max-width:100%;max-height:100%}
+#message{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:2rem;pointer-events:none}
+#message button{pointer-events:auto}
+#message:empty,#vortex-loading[hidden]{display:none}
+#vortex-loading{position:fixed;inset:0;z-index:20;overflow:auto;box-sizing:border-box;display:grid;place-items:center;padding:clamp(12px,4vw,36px);background:radial-gradient(ellipse at 50% 68%,#242128 0,#121923 48%,#0a0e17 86%);text-align:center}
+.vx-loading-card{position:relative;width:min(100%,520px);border:1px solid #6c5744;background:#111720;box-shadow:0 12px 48px #06090fb9,inset 0 0 0 4px #191e27}
+.vx-loading-heading{position:absolute;z-index:1;inset:6% 0 auto;color:#f8dfae;text-shadow:0 3px #20150f,0 8px 20px #090a10;pointer-events:none}
+.vx-loading-title{display:block;font:800 clamp(28px,9vw,60px)/1 Georgia,serif;letter-spacing:.11em;padding-left:.11em}
+.vx-loading-subtitle{display:block;margin:.5rem .35rem 0;color:#e0be8d;font-size:clamp(8px,2.4vw,11px);font-weight:700;letter-spacing:.21em;text-transform:uppercase}
+.vx-loading-art{display:block;width:100%;height:auto;border-bottom:1px solid #413646}
+.vx-loading-footer{padding:clamp(11px,3vw,20px) clamp(18px,8vw,60px) clamp(12px,4vw,24px)}
+.vx-loading-track{height:3px;overflow:hidden;background:#382f36}
+.vx-loading-track span{display:block;height:100%;width:36%;background:#dfa273;box-shadow:0 0 8px #f18650;animation:vx-load-slide 1.8s ease-in-out infinite alternate}
+.vx-loading-stage{display:block;margin-top:12px;color:#eddfca;font-size:clamp(12px,3vw,15px)}
+.vx-loading-embers{animation:vx-embers 2.4s ease-in-out infinite alternate;transform-box:fill-box}
+@keyframes vx-load-slide{to{transform:translateX(178%)}}
+@keyframes vx-embers{from{transform:translateY(3px);opacity:.5}to{transform:translateY(-5px);opacity:1}}
+@media(max-height:460px){.vx-loading-card{width:min(100%,435px,150dvh)}.vx-loading-heading{top:5%}.vx-loading-title{font-size:clamp(20px,12dvh,48px)}.vx-loading-subtitle{margin-top:.4rem}}
+@media(prefers-reduced-motion:reduce){.vx-loading-track span,.vx-loading-embers{animation:none}.vx-loading-track span{margin:auto}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="message" role="status"></div>
+<div id="vortex-loading" aria-label="Càrrega de VORTEX">
+  <div class="vx-loading-card">
+    <div class="vx-loading-heading"><strong class="vx-loading-title">VORTEX</strong><span class="vx-loading-subtitle">El llegat dels caminants</span></div>
+    <svg class="vx-loading-art" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" width="520" height="310" viewBox="0 0 360 214">
+      <defs>
+        <linearGradient id="vx-wall" x2="0" y2="1"><stop stop-color="#161a27"/><stop offset="1" stop-color="#26232d"/></linearGradient>
+        <linearGradient id="vx-gate-light" x2="0" y2="1"><stop stop-color="#191825"/><stop offset=".62" stop-color="#734238"/><stop offset="1" stop-color="#f8a35a"/></linearGradient>
+        <radialGradient id="vx-halo"><stop stop-color="#e58952" stop-opacity=".42"/><stop offset="1" stop-color="#e58952" stop-opacity="0"/></radialGradient>
+      </defs>
+      <path fill="url(#vx-wall)" d="M0 0h360v214H0z"/>
+      <path fill="#101620" d="M0 0h71v13H49v18H34v18H23v55H0zm360 0h-71v13h22v18h15v18h11v55h23zM0 113h28v26h-8v39H0zm360 0h-28v26h8v39h20z"/>
+      <path fill="none" stroke="#42404b" stroke-width="1" opacity=".8" d="M33 95h64m-63 13h48m-48 18h42m-40 22h52m-49 14h41m211-67h34m-67 13h69m-47 18h51m-59 22h55m-46 14h53m-309 28h299M51 94v13m12 20v20m236-39v18m18 23v12M42 169h28m219 0h23"/>
+      <path fill="#151922" d="M0 175h63v-5h34v9h34v5h99v-5h35v-9h32v5h63v39H0z"/>
+      <ellipse cx="180" cy="147" rx="151" ry="78" fill="url(#vx-halo)"/>
+      <path fill="#151621" stroke="#59494b" stroke-width="2" d="M111 182v-53h9v-16h12v-13h13V89h14V78h15v-7h12v7h15v11h14v11h13v13h12v16h9v53z"/>
+      <path fill="#4a3b46" d="M121 177v-45h9v-17h11v-13h15V91h14V79h20v12h14v11h15v13h11v17h9v45z"/>
+      <path fill="url(#vx-gate-light)" d="M139 178v-42h7v-15h11v-11h12V98h11v-6h5v6h11v12h12v11h11v15h7v42z"/>
+      <path stroke="#b48167" fill="none" opacity=".64" d="M119 177v-44h10m-1-18h12m0-14h14m0-12h14m5-12h15m47 56h-8m-11-18h13m-29-14h14m21 49v24m-110-24v24"/>
+      <path fill="#252436" opacity=".76" d="M146 157h18v-8h8v-11h7v-5h10v5h6v12h8v7h16v6h-73zm-4 9h75v3h-75z"/>
+      <path fill="#f3b37a" d="M177 128h5v4h-5zm-36 44h20v2h-20zm52 2h26v2h-26z"/>
+      <path fill="#302832" d="M0 193h78v-4h52v-6h100v6h52v4h78v21H0z"/>
+      <path fill="#49333a" d="M90 204h180v2H90zm22-9h137v2H112zm17-9h99v2h-99z"/>
+      <path fill="#131621" d="M0 205h48v-5h27v6h-8v8H0zm360 0h-49v-5h-27v6h8v8h68z"/>
+      <g class="vx-loading-embers" fill="#ffb466">
+        <path d="M101 150h2v3h-2zm38-17h2v2h-2zm26-14h2v3h-2zm38 22h2v2h-2zm46 15h2v2h-2zm-11-46h2v2h-2zm-113 55h2v2h-2zm73 14h3v2h-3zm-135 4h3v2h-3zm207 4h3v2h-3z"/>
+      </g>
+    </svg>
+    <div class="vx-loading-footer"><div class="vx-loading-track" aria-hidden="true"><span></span></div><span class="vx-loading-stage" id="vortex-loading-stage" role="status">Preparant Vortex…</span></div>
+  </div>
+</div>
+<noscript><style>#vortex-loading{display:none}</style><p style="position:fixed;inset:40% 1rem auto;text-align:center">Activa JavaScript al navegador per jugar a VORTEX.</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

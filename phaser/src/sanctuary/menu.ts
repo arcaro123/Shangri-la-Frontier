@@ -8,6 +8,7 @@ import {armory} from '../ui/armory';
 import {blueprint} from '../progression/armory';
 import {outfits,residentCrest} from './resident-art';
 import {residentJobs,residentSpeech} from './conversation';
+import {isStation,stationLinks,stations} from './stations';
 
 export function panel(){
   const dialog=document.createElement('dialog');
@@ -37,6 +38,21 @@ export function panel(){
   .vx-guild blockquote{margin:8px 0 15px;line-height:1.55;font:20px/1.45 Georgia;color:#e8dfcb}
   .vx-guild .start{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
   .vx-guild button:disabled{opacity:.68}
+  .vx-guild[data-station]{border-color:var(--station,#c59f61)}
+  .vx-guild[data-station] h2{color:var(--station,#ffe3b1)}
+  .vx-guild .station-banner{display:grid;grid-template-columns:48px minmax(0,1fr);gap:13px;
+    align-items:center;padding:12px 14px;margin:0 0 15px;border-block:1px solid color-mix(in srgb,var(--station) 55%,#283443);
+    background:linear-gradient(90deg,color-mix(in srgb,var(--station) 16%,#161e2a),#151d28 78%)}
+  .vx-guild .station-banner b{font:30px Georgia;color:var(--station);text-align:center}
+  .vx-guild .station-banner p{color:#e4e6e9;margin:0;font:15px/1.45 Georgia}
+  .vx-guild .travel-kit{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px;margin:14px 0}
+  .vx-guild .travel-kit button{text-align:left;padding:12px}
+  .vx-guild .travel-kit b{display:block;color:var(--station);margin-top:5px}
+  .vx-guild .class-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:8px}
+  .vx-guild .class-card img{width:50px;height:40px;object-fit:contain;image-rendering:pixelated}
+  .vx-guild .class-card.selected h3,.vx-guild .class-card.selected small{color:#222634}
+  .vx-guild [data-action=depart]{background:#e2af6c;color:#151c27;border-color:#ffe0a6}
+
   .vx-guild .cover{float:right;width:38%;margin-left:20px;image-rendering:pixelated;mask-image:linear-gradient(to right,transparent,#000 20%)}
   </style><header><div><small>VORTEX</small><h2></h2></div><div class="purse"><strong></strong><span></span></div></header>
   <nav></nav><main></main><footer><span role="status"></span><button>Continua</button></footer>`;
@@ -76,18 +92,23 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
     if(outfit)add(figure,'figcaption',outfit.kind);
     return figure;
   }
-  const tabs:Record<string,string>={play:'Expedició',archive:'Missions',hall:'Restauració',forge:'Forja',tutorial:'Guia'};
   function open(id:string,notice=''){
-    const npc=id===nearResident?d.people[id]:undefined,tab=id;
-    if(!npc&&!Object.hasOwn(tabs,id)){open('play');return}
-    const scroll=main.scrollTop;
-    title(npc?.name??tabs[tab],npc?'Santuari':j.fragments+' fragments',npc?(outfits[id]?.kind??'Habitant'):'Santuari '+h.restoration+'/3  ·  Victòries '+h.wins);
+    const npc=id===nearResident?d.people[id]:undefined,tab=isStation(id)?id:undefined;
+    if(!npc&&!tab){open('play');return}
+    const descriptor=tab?stations[tab]:undefined,scroll=main.scrollTop;
+    const name=npc?.name??descriptor!.title;
+    title(name,npc?'Santuari':j.fragments+' fragments',npc?(outfits[id]?.kind??'Habitant'):'Santuari '+h.restoration+'/3  ·  Victòries '+h.wins);
+    dialog.setAttribute('aria-label',name);
+    dialog.dataset.station=tab??'resident';dialog.style.setProperty('--station',descriptor?.tone??'#d9b685');
     main.replaceChildren();nav.replaceChildren();status.textContent=notice||'Esc   ·   Torna al santuari';
     cancel.textContent='Torna';
     nav.style.display=npc?'none':'';
-    if(!npc){
-      for(const [key,name] of Object.entries(tabs))button(nav,name,()=>open(key),key===tab);
-      button(nav,'Opcions',()=>{after=options;dialog.close()});
+    if(tab&&descriptor){
+      for(const key of stationLinks(tab))button(nav,stations[key].title,()=>open(key),key===tab);
+      if(tab==='play')button(nav,'Opcions',()=>{after=options;dialog.close()});
+      const banner=add(main,'div');banner.className='station-banner';
+      const crest=add(banner,'b',descriptor.crest);crest.setAttribute('aria-hidden','true');
+      add(banner,'p',descriptor.brief);
     }
     const section=()=>add(main,'section'),card=(s:HTMLElement,name:string,text:string)=>{
       const a=add(s,'article');add(a,'h3',name);add(a,'p',text);return a;
@@ -111,15 +132,25 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         const url=new URL(travelURL(location.href,0,h.seed));
         url.search=new URLSearchParams({campanya:'1',mon:'0',llavor:String(h.seed),classe:h.role,prova:String(h.trial),fractura:String(h.fracture),retorn:h.wins?'1':'0'}).toString();
         after=()=>travel(url.href);dialog.close();
-      },true);
+      },true).dataset.action='depart';
       add(main,'p',h.fracture?'Les fractures són acumulatives.':d.trials[h.trial][3]);
+      const loadout=add(main,'div');loadout.className='travel-kit';
+      add(button(loadout,'Classe',()=>open('classes')),'b',f.classes![h.role].name);
+      const chosen=d.paths[h.role].find(p=>p[1]===h.paths[h.role]);
+      add(button(loadout,'Camí del gremi',()=>open('paths')),'b',chosen?.[0]??'Sense camí triat');
+      button(loadout,'Consulta els plànols de l’armeria',()=>open('armory'));
+    }else if(id==='classes'){
       add(main,'h3','Totes les classes estan disponibles des del principi');
-      const classes=section();classes.style.gridTemplateColumns='repeat(auto-fit,minmax(170px,1fr))';
+      const classes=section();
       for(const [key,c] of Object.entries(f.classes!)){
-        const b=button(classes,(key==='espadatxi'?'Espadatxí':key==='assassi'?'Assassí':c.name)+'  ·  '+c.hp+' PV',()=>{h.role=key;open(id)},h.role===key);
-        add(b,'div',c.weapons!.map(w=>f.weapons[w].name).join(' · ')).style.cssText='font-size:12px;margin-top:6px';
+        const b=button(classes,'',()=>{h.role=key;open(id)},h.role===key);
+        b.classList.add('class-card');b.setAttribute('aria-pressed',String(h.role===key));
+        const icon=add(b,'img');icon.alt='';icon.src=imageURL('hud-weapon_'+c.weapons![0]);
+        add(b,'h3',key==='espadatxi'?'Espadatxí':key==='assassi'?'Assassí':c.name);
+        add(b,'small',c.hp+' PV');add(b,'div',c.weapons!.map(w=>f.weapons[w].name).join(' · '));
       }
-      add(main,'h3','Camí del gremi   ·   Grau '+h.rank);
+    }else if(id==='paths'){
+      add(main,'h3',f.classes![h.role].name+'   ·   Grau '+h.rank);
       const paths=section();
       for(const [name,effect,info] of d.paths[h.role]){
         const a=card(paths,name,info);
@@ -201,13 +232,15 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         const done=h.projects.includes(key);
         button(a,done?'Construït':h.restoration<stage?'Cal nivell '+stage:'Construeix · 2 fragments',()=>{build(j,key);open(id,'Projecte completat')}).disabled=done||j.fragments<2||!j.aid.has(aid)||h.restoration<stage;
       }
-    }else if(id==='forge'){
-      add(main,'p','La reserva es carrega al Refugi de cada bioma: obre Plànols per traspassar-hi brases de l’expedició.');
+    }else if(id==='armory'){
+      add(main,'p','Afegeix brases a la reserva des de la pestanya Plànols del refugi de cada bioma.');
       armory(main,f,h,h.emberReserve,key=>{
         const result=blueprint(h,f,key,h.emberReserve);
         h.emberReserve-=result.spent;
         open(id,result.error||'Plànol après. Ara aquesta arma pot sortir als cofres nous.');
       });
+    }else if(id==='forge'){
+      button(main,'Obre l’armeria',()=>open('armory'));
       const label=add(main,'label','Gravats'),book=add(label,'select');
       for(const key of Object.keys(d.books)){
         const opt=add(book,'option',key==='paths'?'Camins':f.weapons[key].name);
@@ -228,6 +261,13 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
           (h.branches[selected]??=[]).push(key);open(id,'Arma evolucionada');
         }).disabled=(h.mastery[selected]??0)<goal;
       }
+    }else if(id==='quit'){
+      add(main,'h3','Sortir del santuari?');
+      add(main,'p','En una campanya, es manté el progrés desat al navegador.');
+      button(main,'Torna al menú principal',()=>{
+        after=()=>{close();location.assign(location.pathname)};
+        dialog.close();
+      });
     }else{
       add(main,'h3','El primer viatge');
       add(main,'blockquote','Tria una classe i un camí a Expedició. Busca la sortida de cada bioma i derrota els guardians per obrir el portal. Les fogueres recuperen la vida i els flascons.');

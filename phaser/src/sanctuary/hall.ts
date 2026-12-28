@@ -11,6 +11,8 @@ import {guildMenu} from './menu';
 import {outfits,residentSilhouette,residentWork} from './resident-art';
 import {residentJobs,residentProvocation} from './conversation';
 import {ResidentTemper,type Move} from './temper';
+import {paintSanctuaryWear,sanctuaryWear} from './condition';
+import {isStation,stations} from './stations';
 
 export function loadHall(scene:Phaser.Scene,h:Legacy){
   for(const [id] of h.book.bays){
@@ -22,7 +24,7 @@ export function loadHall(scene:Phaser.Scene,h:Legacy){
     scene.load.spritesheet(key,imageURL('home/'+key),{frameWidth:84,frameHeight:88});
 }
 
-const services:Record<string,string>={tutorial:'Guia',play:'Comença una expedició',options:'Opcions',quit:'Menú',forge:'Forja',armory:'Armeria',classes:'Classes',paths:'Camins'};
+const service=(id:string)=>isStation(id)?stations[id].sign:id;
 export class Hall{
   left=0;top=784;
   readonly h:Legacy;
@@ -36,6 +38,7 @@ export class Hall{
   private warning:Phaser.GameObjects.Graphics;
   private readonly temp:Record<string,{temper:ResidentTemper;x:number;y:number;move:Move;face:number}>={};
   private lastTick=-1;
+  private readonly wear=new Map<string,ReturnType<typeof sanctuaryWear>>();
   private reminder?:{id:string;until:number;text:string};
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,readonly travel:(url:string)=>void,readonly options:()=>void){
     const h=this.h=run.journey!.home!;
@@ -51,7 +54,7 @@ export class Hall{
       this.actors[id]=scene.add.sprite(...p.position,id,0).setOrigin(.5,1).setDepth(1).setScale(1.1);
       this.temp[id]={temper:new ResidentTemper(),x:p.position[0],y:p.position[1]+4,move:'rest',face:1};
     }
-    for(const [id,x,y] of h.book.fixtures)this.marks.push(label(x,y-98,services[id],13));
+    for(const [id,x,y] of h.book.fixtures)this.marks.push(label(x,y-98,service(id),13));
     this.labels=[label(0,0,'',16),label(0,0,'',15),label(0,0,'',13)];
     const previous=run.arena.hitFeature;
     run.arena.hitFeature=(box,attack)=>{
@@ -134,6 +137,11 @@ export class Hall{
       if(this.rooms[i].texture.key!==key&&scene.textures.exists(key))this.rooms[i].setTexture(key);
       const center=col*32+16,y=floor*32;
       if(Math.abs(center-px)<=240)place=h.book.titles[id];
+      if(center>left-210&&center<left+850){
+        const stamp=id+'-'+h.restoration;
+        if(!this.wear.has(stamp))this.wear.set(stamp,sanctuaryWear(h.book.grid,id,col,floor,h.restoration));
+        paintSanctuaryWear(wall,this.wear.get(stamp)!,h.restoration);
+      }
       // The room joins rest on their own floor heights rather than on a
       // flat UI strip. Keep the original painted scene visible between them.
       for(const side of [-1,1]){
@@ -142,9 +150,11 @@ export class Hall{
         wall.fillStyle(ink,.55).fillRect(x-13,y-12,26,12);
         for(let j=0;j<5;j++){
           const by=y-19-j*11,bw=j===4?15:11;
-          wall.fillStyle(ink,.52).fillRect(x-8,by,bw+4,10)
-            .fillStyle(0x465052,.46).fillRect(x-7,by,bw+2,1)
-            .fillStyle(brass,.18).fillRect(x-5,by+1,2,7);
+          if(h.restoration<2&&(j+floor+side)%5===0)continue;
+          const repaired=h.restoration>=2;
+          wall.fillStyle(ink,repaired?.7:.52).fillRect(x-8,by,bw+4,10)
+            .fillStyle(repaired?0x75796a:0x465052,repaired?.72:.46).fillRect(x-7,by,bw+2,1)
+            .fillStyle(brass,repaired?.44:.18).fillRect(x-5,by+1,2,7);
         }
       }
     });
@@ -180,13 +190,13 @@ export class Hall{
     const line=this.reminder&&this.reminder.until>run.arena.ticks&&Math.abs(this.temp[this.reminder.id].x-px)<155?
       this.reminder.text:'';
     const hints=['Santuari   ·   '+(place||'Galeria')+'   ·   '+run.journey!.fragments+' fragments',
-      line||(key?'G    '+(person?'Parla amb '+person.name:services[key]):task||keyName('KeyQ')+'   Serveis del santuari'),
+      line||(key?'G    '+(person?'Parla amb '+person.name:service(key)):task||keyName('KeyQ')+'   Serveis del santuari'),
       keyName('KeyP')+'   Expedició     ·     '+keyName('KeyQ')+'   Serveis     ·     Esc   Opcions'];
     this.labels.forEach((v,i)=>{if(v.text!==hints[i])v.setText(hints[i]);v.setPosition(left+320,this.top+[53,284,78][i])});
   }
   openMap(close:()=>void,id='play'){
-    const action=({classes:'play',paths:'forge',armory:'forge'} as Record<string,string>)[id]??id;
-    if(action==='options'||action==='quit'){this.options();return}
+    const action=id;
+    if(action==='options'){this.options();return}
     if(this.h.book.people[action]&&!this.residentNearby(action)){close();return}
     guildMenu(this.run,action,this.travel,close,this.options,this.h.book.people[action]?action:undefined);
   }

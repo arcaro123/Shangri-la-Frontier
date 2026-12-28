@@ -2,15 +2,24 @@ import type Phaser from 'phaser';
 import type {Arena} from './arena';
 import type {Region} from './region';
 
+export type SceneKind='fumes'|'vent'|'spores'|'frost'|'shatter'|'hex'|'bolt'|'tide'|'restorative'|'focus'|'supply';
 export interface Site{
+  mechanic?:SceneKind;
   key:string;theme:string;x:number;y:number;delay:number;
   name:string;warning:number;active:number;open:number;
   color:[number,number,number];slow:number;reward:number;
 }
 type Phase='dormant'|'warning'|'active'|'open'|'rest';
-type State=Site & {phase:Phase;t:number;claimed:boolean};
+type State=Site & {phase:Phase;t:number;claimed:boolean;hit:boolean};
 type Result={speed:number;message?:string;reward?:number;duration?:number};
 const radius=68;
+const sceneInfo={
+  fumes:[57,44,.68,0xacc367],vent:[42,96,.86,0xe9a565],spores:[69,54,.59,0xb8a76a],
+  frost:[69,19,.49,0x99deff],shatter:[47,92,.94,0xcca6f3],hex:[56,59,.85,0xd37fbb],
+  bolt:[70,43,.83,0xea956d],tide:[71,26,.59,0x85ced8]
+} as const;
+const risky=(kind:SceneKind):kind is keyof typeof sceneInfo=>Object.hasOwn(sceneInfo,kind);
+
 const next={warning:'active',active:'open',open:'rest',rest:'warning'} as const;
 
 /** biome_dynamic.tick runs before player movement. Only the first activation
@@ -18,13 +27,16 @@ const next={warning:'active',active:'open',open:'rest',rest:'warning'} as const;
 export class Sites{
   readonly states:State[];
   constructor(r:Region,private readonly fracture:number){
-    this.states=(r.sites??[]).slice(0,fracture>=4?3:2).map(s=>({...s,phase:'dormant',t:0,claimed:false}));
+    const all=r.sites??[];
+    // Keep indexes of existing snapshots (new sites were appended).
+    this.states=(all.some(s=>s.mechanic)?all:all.slice(0,fracture>=4?3:2)).map(s=>({...s,phase:'dormant',t:0,claimed:false,hit:false}));
   }
 
   step(a:Arena,dt:number,locked:boolean):Result{
     const p=a.p,result:Result={speed:1};
     if(locked||p.hp<=0)return result;
     for(const s of this.states){
+      if(s.mechanic){this.scene(s,s.mechanic,a,dt,result);continue}
       const dx=Math.abs(p.cx-s.x);
       const level=Math.abs(p.cy-s.y+32)<84;
       if(s.phase==='dormant'){
@@ -51,10 +63,100 @@ export class Sites{
     return result;
   }
 
+  private scene(s:State,kind:SceneKind,a:Arena,dt:number,result:Result){
+    const p=a.p,dx=Math.abs(p.cx-s.x),feet=p.y+p.h,dy=s.y-feet;
+    if(dx>290||Math.abs(dy)>130)return;
+    const visible=a.tiles.clear(s.x,s.y-22,p.cx,p.cy);
+    if(!risky(kind)){
+      if(s.claimed||!visible||dx>36||Math.abs(dy)>42)return;
+      // Leave useful supplies in place until the player actually needs them.
+      if(kind==='restorative'&&p.hp>=p.maxHp||kind==='focus'&&!a.skills.cooldowns.some(cd=>cd>.25)||
+         kind==='supply'&&p.flasks>=p.maxFlasks)return;
+      s.claimed=true;
+      result.reward=(result.reward??0)+s.reward;
+      if(kind==='restorative')p.hp=Math.min(p.maxHp,p.hp+Math.round(p.maxHp*.14));
+      else if(kind==='focus')a.skills.refund(2.4,true);
+      else p.flasks=Math.min(p.maxFlasks,p.flasks+1);
+      const detail=kind==='restorative'?'Vida recuperada':kind==='focus'?'Habilitats recarregades':'Flascó reposat';
+      result.message=s.name+' · '+detail+' · +'+s.reward+' brases';result.duration=2.4;
+      return;
+    }
+    const [range,height,damage]=sceneInfo[kind];
+    const start=()=>{
+      s.phase='warning';s.t=s.warning;s.hit=false;a.cues.push('trap_warning');
+      if(!result.message){result.message='Perill · '+s.name+' · Salta o esquiva';result.duration=2}
+    };
+    if(s.phase==='dormant'){
+      if(visible&&dx<206&&Math.abs(dy)<80){s.delay-=dt;if(s.delay<=0)start()}
+      return;
+    }
+    s.t-=dt;
+    if(s.t<=0){
+      if(s.phase==='warning'){s.phase='active';s.t=s.active*(this.fracture>=4?1.18:1)}
+      else if(s.phase==='active'){s.phase='open';s.t=s.open}
+      else if(s.phase==='open'){s.phase='rest';s.t=12}
+      else if(visible&&dx<170){start()}
+      else {s.phase='dormant';s.delay=.12}
+    }
+    if(!visible)return;
+    if(s.phase==='open'&&dx<34&&Math.abs(dy)<36&&!s.claimed){
+      s.claimed=true;result.reward=(result.reward??0)+s.reward;return;
+    }
+    if(s.phase!=='active'||dx>=range||dy< -9||dy>=height||p.roll>0)return;
+    result.speed=Math.min(result.speed,s.slow);
+    if(!s.hit&&p.damage(damage,s.x)){
+      s.hit=true;a.cues.push(p.hp<=0?'die':'hurt');
+      if(kind==='hex')for(let i=0;i<2;i++)a.skills.cooldowns[i]+=.65;
+    }
+  }
+
+  private drawScene(g:Phaser.GameObjects.Graphics,s:State,kind:SceneKind,time:number){
+    const {x,y,phase,t}=s;
+    const diamond=(h:number,color:number,alpha:number)=>
+      g.lineStyle(2,color,alpha).beginPath().moveTo(x,y-h-11).lineTo(x+8,y-h)
+        .lineTo(x,y-h+11).lineTo(x-8,y-h).closePath().strokePath();
+    if(!risky(kind)){
+      const color=kind==='restorative'?0x92eab7:kind==='focus'?0x9de8ef:0xffdc9e;
+      g.fillStyle(0x242631).fillRect(x-13,y-8,26,8).lineStyle(2,color,s.claimed?.32:.8).lineBetween(x-14,y-7,x+14,y-7);
+      if(!s.claimed){g.fillStyle(color,.17).fillCircle(x,y-24,20);diamond(24,color,1)}
+      return;
+    }
+    const [span,height,,color]=sceneInfo[kind];
+    const active=phase==='active',warning=phase==='warning';
+    const cue=active?0xff7965:warning?0xffcb76:color;
+    // Keep the threat footprint visible ahead of the attack without masking the actor.
+    g.fillStyle(0x302929,.95).fillRect(x-12,y-7,24,7);
+    g.lineStyle(2,cue,active||warning?.92:.55)
+      .beginPath().moveTo(x-span,y-3).lineTo(x-span,y-11).lineTo(x+span,y-11).lineTo(x+span,y-3).strokePath();
+    if(warning){
+      g.fillStyle(cue,.1).fillRect(x-span,y-height,span*2,height);
+      g.fillStyle(0x26202a,.95).fillRect(x-21,y-30,42,5).fillStyle(cue).fillRect(x-20,y-29,40*Math.max(0,1-t/s.warning),3);
+    }
+    if(active){
+      g.fillStyle(color,.26).fillRect(x-span,y-height,span*2,height);
+      for(let j=0;j<7;j++){
+        const xx=x-span+9+j*(span*2-18)/6;
+        if(kind==='bolt'){
+          const yy=y-20+j%2*8,len=12;
+          g.lineStyle(2,cue,.82).lineBetween(xx-len,yy,xx+len,yy);
+          g.fillStyle(cue,.89).fillTriangle(xx+len,yy-3,xx+len+4,yy,xx+len,yy+3);
+        }else if(kind==='tide'||kind==='frost'){
+          const yy=y-height+4+Math.sin(j*.9+time*3)*3;
+          g.lineStyle(2,cue,.72).lineBetween(xx-11,yy,xx+11,yy);
+        }else{
+          const h=height*(.45+.50*Math.sin(j+time*5)**2);
+          g.fillStyle(color,.73).fillTriangle(xx-3,y-10,xx+4,y-10,xx+2,y-h);
+        }
+      }
+    }
+    if(phase==='open'&&!s.claimed)diamond(24,0xa6ffdb,1);
+  }
+
   draw(g:Phaser.GameObjects.Graphics,left:number,top:number,time:number){
     for(const s of this.states){
       const {x,y,theme,phase,t,color:[r,green,b]}=s;
       if(x<=left-100||x>=left+740||y<=top-80||y>=top+480)continue;
+      if(s.mechanic){this.drawScene(g,s,s.mechanic,time);continue}
       const tint=(k:number)=>(Math.round(r*k)<<16)|(Math.round(green*k)<<8)|Math.round(b*k);
       const q=phase==='active'?1:phase==='warning'?Math.max(.15,1-t/s.warning):.1;
       g.lineStyle(2,tint(.48));

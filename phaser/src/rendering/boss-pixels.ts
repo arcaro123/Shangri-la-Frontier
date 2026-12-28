@@ -4,8 +4,8 @@ import type {BossMesh} from '../animations/boss-rig';
  * The two triangles of each square share the same vertices and edge rule:
  * no anti-aliased clip masks, overdraw fringes, nor omitted triangles. */
 export function paintBossPixels(source:Uint8ClampedArray,sw:number,sh:number,
-  target:Uint8ClampedArray,tw:number,pad:number,{grid,posed}:BossMesh){
-  target.fill(0);
+  target:Uint8ClampedArray,tw:number,pad:number,{grid,posed}:BossMesh,footprint?:Int16Array){
+  target.fill(0);footprint?.fill(-1);
   const th=target.length/(tw*4);
   let edge=-1;
   for(const [ia,ib,ic] of grid.faces){
@@ -29,7 +29,10 @@ export function paintBossPixels(source:Uint8ClampedArray,sw:number,sh:number,
         const from=(sy*sw+sx)*4,to=(i*tw+j)*4,a=source[from+3];
         if(a===0)continue;
         target[to]=source[from];target[to+1]=source[from+1];target[to+2]=source[from+2];target[to+3]=a;
-        if(a>16&&i>edge)edge=i;
+        if(a>16){
+          if(i>edge)edge=i;
+          if(footprint&&i>footprint[j])footprint[j]=i;
+        }
       }
     }
   }

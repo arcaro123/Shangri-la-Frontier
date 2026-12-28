@@ -49,14 +49,25 @@ export function vistaPiers(v:Vista):SceneryFootprint[]{
   });
 }
 
-function detailSlots(v:Vista):{key:string;box:SceneryFootprint}[]{
+type MinePost={key:string;left:number;right:number;top:number};
+const minePosts:readonly MinePost[]=[
+  {key:'timber-west',left:35,right:105,top:25},
+  {key:'timber-core',left:158,right:242,top:18},
+  {key:'timber-east',left:294,right:363,top:34},
+];
+const throneBays=[0,1,2,3].map(i=>({x:13+100*i,top:31+(i%2)*10,key:'throne-'+i}));
+const cryptBays=[0,1,2].map(n=>({x:19+n*123,top:54+(n%2)*14,key:'crypt-'+n}));
+export type VistaSlot={key:string;box:SceneryFootprint;grounded?:boolean};
+
+export function vistaDetailSlots(v:Vista):VistaSlot[]{
   const x=(u:number)=>v.x+v.w*(u/400-.5),y=(u:number)=>v.y-v.h+v.h*u/200;
-  const slot=(key:string,l:number,u:number,t:number,b:number)=>({
-    key,box:{left:x(l)-3,right:x(u)+3,top:y(t)-3,bottom:y(b)+3}
+  const slot=(key:string,l:number,u:number,t:number,b:number,grounded=false):VistaSlot=>({
+    key,box:{left:x(l)-3,right:x(u)+3,top:y(t)-3,bottom:grounded?v.y:y(b)+3},grounded
   });
-  const result=[];
-  // The actual wall remains behind the props. Its individually readable
-  // windows and banners must not sit behind a relic or a trap mouth.
+  const result:VistaSlot[]=[];
+  if(v.kind===1)for(const m of minePosts)result.push(slot(m.key,m.left-5,m.right+5,m.top,200,true));
+  if(v.kind===5)for(const m of throneBays)result.push(slot(m.key,m.x-2,m.x+85,m.top,200,true));
+  if(v.kind===7)for(const m of cryptBays)result.push(slot(m.key,m.x-2,m.x+106,m.top,200,true));
   if(v.kind===6){
     for(let i=0;i<3;i++){
       const c=(pierXs[i]+pierXs[i+1])/2,w=i===1?19:13,t=(i===1?20:32)+62;
@@ -66,15 +77,40 @@ function detailSlots(v:Vista):{key:string;box:SceneryFootprint}[]{
   }
   return result;
 }
-export function spaceVista(v:Vista,spacing:ScenerySpacing,reliefs:readonly SceneryFootprint[]=[]){
+
+/** The visual shoe lands on the exact rock row, not a platform, on every
+ * occupied column. Reserve the full lintel and the span between uprights. */
+export function vistaFoundation(grid:readonly string[],b:SceneryFootprint){
+  if(b.bottom%TILE!==0)return false;
+  const l=Math.floor(b.left/TILE),r=Math.ceil(b.right/TILE),f=b.bottom/TILE,roof=Math.floor(b.top/TILE);
+  if(!grid[f]||l<0||r>grid[f].length||!/^#+$/.test(grid[f].slice(l,r)))return false;
+  for(let y=roof;y<f;y++)if(!/^\.+$/.test(grid[y]?.slice(l,r)??''))return false;
+  return true;
+}
+
+/** Mine/throne/crypt supports get first refusal from real props already in
+ * the scene. The background around a rejected piece stays plain material. */
+export function spaceVista(v:Vista,spacing:ScenerySpacing,reliefs:readonly SceneryFootprint[]=[],grid?:readonly string[]){
   if(v.kind===6){
     const x=(u:number)=>v.x+v.w*(u/400-.5),y=(u:number)=>v.y-v.h+v.h*u/200;
     v.reliefBays=new Set([0,1,2].filter(j=>reliefs.some(r=>sceneryOverlaps(r,{
       left:x(pierXs[j]+10),right:x(pierXs[j+1]-10),top:y(23),bottom:y(198)
     },0))));
   }
-  v.visibleDetails=new Set(detailSlots(v).filter(d=>
-    ![...v.reliefBays??[]].some(i=>d.key==='window-'+i)&&spacing.addAccent(d.box,1.05)).map(d=>d.key));
+  const slots=vistaDetailSlots(v);
+  if(v.kind===1){
+    const side=v.motif%2===0?'timber-west':'timber-east';
+    slots.sort((a,b)=>Number(b.key==='timber-core')-Number(a.key==='timber-core')||
+      Number(b.key===side)-Number(a.key===side));
+  }
+  v.visibleDetails=new Set();
+  for(const d of slots){
+    if(v.kind===1&&v.visibleDetails.size===2)break;
+    if(v.reliefBays?.size&&[...v.reliefBays].some(i=>d.key==='window-'+i))continue;
+    if(d.grounded&&grid&&!vistaFoundation(grid,d.box))continue;
+    if(reliefs.some(o=>sceneryOverlaps(o,d.box,12)))continue;
+    if(spacing.addAccent(d.box,d.grounded?1.8:1.05))v.visibleDetails.add(d.key);
+  }
 }
 
 /** Large room-bound silhouettes sit between world materials and props.
@@ -124,19 +160,28 @@ export function paintVista(g:Graphics,v:Vista){
       shape(0x48979a,[143,182,183,178,194,182,220,180,254,183,270,190,126,191],.55);
       tide(142);break;
     case 1:
-      for(let i=0;i<5;i++){
-        const d=23+67*i,y=33+10*i;
-        shape(near,[d,y+104,d,y+25,d+19,y,d+49,y,d+62,y+26,d+62,y+104]);
-        shape(edge,[d+3,y+102,d+3,y+24,d+20,y+4,d+50,y+4,d+59,y+25,d+59,y+102,d+54,y+102,d+54,y+30,d+46,y+11,d+22,y+11,d+9,y+29,d+9,y+102],.85);
-        box(light,d+26,y+43,4,7,.8);
-        for(const brace of [d+7,d+48]){
-          shape(far,[brace,y+39,brace+4,y+37,brace+14,y+49,brace+14,y+54,brace+11,y+54],.94);
-          box(near,brace,y+37,3,3);box(edge,brace,y+68,1,18,.59);
+      for(const post of minePosts){
+        if(!v.visibleDetails?.has(post.key))continue;
+        const {left:l,right:r,top:t}=post,base=200;
+        // An actual mine support bent, not an outlined opening. Vary the
+        // width/top, keep the posts on the same real slab and let the warm
+        // edge break before it competes with the relic next to it.
+        shape(far,[l-2,base,l-2,t+22,l+11,t,l+22,t,r-18,t+2,r-9,t,r+2,t+25,r+2,base],.89);
+        shape(near,[l+5,t+22,l+15,t+4,r-13,t+5,r-3,t+23,r-3,t+30,l+5,t+29],.93);
+        box(edge,l+14,t+5,r-l-27,3,.54);
+        for(const [x,side] of [[l,1],[r,-1]]){
+          box(far,x-4,t+23,9,base-t-23,.94);
+          box(air,x-2,t+26,6,base-t-26,.96);
+          box(edge,x-1,t+31,1,base-t-44,.49);
+          shape(near,[x,t+54,x+side*15,t+26,x+side*21,t+26,x,t+64],.99);
+          box(far,x-6,base-10,13,10);box(edge,x-5,base-10,11,2,.56);
+          for(const y of [t+48,base-17])box(light,x+1,y,2,2,.49);
         }
+        // A sill touches both bases, so no freestanding frame hangs
+        // over a staircase or an unrelated foreground ramp.
+        box(near,l+3,base-4,r-l-6,4,.79);
       }
-      shape(far,[8,173,388,162,390,194,13,194]);
-      for(let j=0;j<12;j++){const x=9+32*j,y=174-j*.7;box(edge,x,y,26,2,.7);box(near,x+5,y-3,4,9)}
-      shape(edge,[22,185,253,165,381,172,379,174,254,168,23,190],.82);break;
+      break;
     case 2:
       shape(far,[10,157,49,139,92,148,151,158,213,147,250,138,304,139,345,121,390,145,390,194,11,194]);
       for(let i=0;i<7;i++){
@@ -170,14 +215,14 @@ export function paintVista(g:Graphics,v:Vista){
         shape(light,[x+7,top+4,x+13,top+11,x+10,top+34,x+7,top+44],.72);
       }break;
     case 5:
-      for(let i=0;i<4;i++){
-        const x=13+100*i,top=31+(i%2)*10;
-        shape(near,[x,194,x,top+25,x+10,top+10,x+38,top,x+69,top+9,x+83,top+23,x+83,194]);
+      for(const {x,top,key} of throneBays){
+        if(!v.visibleDetails?.has(key))continue;
+        shape(near,[x,200,x,top+25,x+10,top+10,x+38,top,x+69,top+9,x+83,top+23,x+83,200]);
         shape(0x9e6d54,[x+9,192,x+9,top+28,x+22,top+13,x+40,top+9,x+61,top+14,x+73,top+28,x+73,192],.86);
         shape(0x614753,[x+10,153,x+31,136,x+34,108,x+41,108,x+41,140,x+62,129,x+70,139,x+71,192,x+10,192]);
-        box(edge,x+2,166,79,5,.9);box(near,x+4,175,76,19);
+        box(edge,x+2,166,79,5,.9);box(near,x+4,175,76,25);
+        box(light,x+39,111,3,47,.64);
       }
-      box(light,52,111,3,47,.9);box(light,152,103,3,54,.85);box(light,252,116,3,42,.83);
       break;
     case 6: {
       // The room is already inside the fortress. Recesses belong to the
@@ -248,9 +293,9 @@ export function paintVista(g:Graphics,v:Vista){
       break;
     }
     case 7:
-      for(let n=0;n<3;n++){
-        const x=19+n*123,y=54+(n%2)*14;
-        shape(near,[x,191,x,y+27,x+12,y+9,x+37,y,x+72,y+3,x+103,y+28,x+103,191]);
+      for(const {x,top:y,key} of cryptBays){
+        if(!v.visibleDetails?.has(key))continue;
+        shape(near,[x,200,x,y+27,x+12,y+9,x+37,y,x+72,y+3,x+103,y+28,x+103,200]);
         shape(far,[x+11,187,x+11,y+28,x+26,y+14,x+48,y+9,x+73,y+14,x+93,y+29,x+93,187]);
         slit(x+43,y+30,19,45,0x95b6a8);
         box(edge,x-2,137,108,6,.83);box(near,x+3,166,98,19);
@@ -262,5 +307,5 @@ export function paintVista(g:Graphics,v:Vista){
     const n=hash(v.motif,i+99),x=14+n%370,y=36+(n>>>8)%149;
     box(i%4?far:edge,x,y,3+n%8,i%5?1:2,i%4?.45:.35);
   }
-  if(v.kind!==6)box(near,7,192,387,6,.66);
+  if(![1,5,6,7].includes(v.kind))box(near,7,192,387,6,.66);
 }

@@ -10,14 +10,16 @@ type Controls={
   travel:(id:number,seed:number,variant:MapVariant)=>void;
   arena:()=>void;
   cleared:Set<number>;
+  hasExitKey?:boolean;
 };
 const biomes=['Les Profunditats','Les Mines Oblidades','El Pantà Fosc','Les Coves de Gel',
   'Les Coves de Cristall','El Camí cap a la Llum','La Fortalesa Carmesina','La Ciutat Enfonsada'];
-type Symbol='player'|'entry'|'locked'|'chest'|'opened'|'bench';
+type Symbol='player'|'entry'|'locked'|'exit'|'chest'|'opened'|'bench';
 const symbols:Record<Symbol,[string,string,string]>={
   player:['Tu','#87f4b8','M0 -7L6 6L0 3L-6 6Z'],
   entry:['Porta d’entrada','#a2cbb1','M-6 -6V6H6M-3 0H6L2 -4M6 0L2 4'],
-  locked:['Porta tancada','#bfd0e2','M-5 6V-1L0 -6L5 -1V6ZM-2 0L2 4M2 0L-2 4'],
+  locked:['Porta del següent nivell · Tancada','#ffc574','M-5 6V-1L0 -6L5 -1V6ZM-2 0L2 4M2 0L-2 4'],
+  exit:['Porta del següent nivell · Oberta','#71e2c1','M-6 6V-1L0 -6L6 -1V6M-3 1H3L1 -1M3 1L1 3'],
   chest:['Cofre tancat','#f7cd6f','M-6 -4H6V5H-6ZM-6 0H6M0 -1V2'],
   opened:['Cofre obert','#b1a38f','M-6 0H6V5H-6ZM-6 0L-8 -5H4L6 0'],
   bench:['Foguera','#ffa25e','M-6 4L-4 -1L-2 1L1 -7L5 -2L6 4L0 6Z'],
@@ -90,13 +92,15 @@ export class Chart{
       }
     }
   }
-  markers(x:number,y:number,cleared:Set<number>){
+  markers(x:number,y:number,cleared:Set<number>,hasExitKey=false){
     const r=this.r,all:Marker[]=[{kind:'player',x:x/TILE,y:y/TILE}];
     const add=(kind:Symbol,px:number,py:number)=>{
       if(this.seen(Math.floor(px/TILE),Math.floor(py/TILE)))all.push({kind,x:px/TILE,y:py/TILE});
     };
     add('entry',r.start[0],r.start[1]-24);
-    if(r.objects.some((o,i)=>o.kind==='boss'&&!cleared.has(i)))add('locked',r.portal[0],r.portal[1]-24);
+    const locked=!!r.exitKey&&!hasExitKey||r.objects.some((o,i)=>o.kind==='boss'&&!cleared.has(i));
+    // A route marker doesn't uncover the corridors or reveal secret rooms.
+    if(r.id>=0)all.push({kind:locked?'locked':'exit',x:r.portal[0]/TILE,y:(r.portal[1]-24)/TILE});
     r.objects.forEach((o,i)=>{
       if(o.kind==='bench')add('bench',o.x,o.y-16);
       if(o.kind==='chest')add(cleared.has(i)?'opened':'chest',o.x,o.y-16);
@@ -104,12 +108,23 @@ export class Chart{
     return all.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
   }
 
+  private symbolLabel(kind:Symbol){
+    if(!this.r.next.length&&(kind==='locked'||kind==='exit'))
+      return kind==='locked'?'Porta final · Tancada':'Porta final · Oberta';
+    return symbols[kind][0];
+  }
+
   open(x:number,y:number,found:Set<number>,options:Controls){
     this.reveal(x,y,found);
-    const r=this.r,marks=this.markers(x,y,options.cleared);
-    const zones=marks.flatMap((m):Zone[]=>m.kind==='bench'||m.kind==='locked'?
+    const r=this.r,marks=this.markers(x,y,options.cleared,options.hasExitKey);
+    const zones=marks.flatMap((m):Zone[]=>m.kind==='bench'||m.kind==='locked'||m.kind==='exit'?
       [{x:m.x,y:m.y,rx:5,ry:4,type:m.kind==='bench'?'haven':'exit'}]:[]);
     const map=chartShape(r,(x,y)=>this.seen(x,y),zones);
+    const door=marks.find(m=>m.kind==='locked'||m.kind==='exit');
+    const bounds=door&&map.bounds?{
+      x0:Math.min(map.bounds.x0,door.x-4),y0:Math.min(map.bounds.y0,door.y-3),
+      x1:Math.max(map.bounds.x1,door.x+4),y1:Math.max(map.bounds.y1,door.y+3)
+    }:map.bounds;
     const rects=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges)p.rect(x,y,a-x,b-y);return p};
     const lines=(edges:Edge[])=>{const p=new Path2D();for(const [x,y,a,b] of edges){p.moveTo(x,y);p.lineTo(a,b)}return p};
     const colors=['#4c657d','#806553','#526e57','#587b97','#70638f','#8a6956','#865463','#477584'];
@@ -133,6 +148,7 @@ export class Chart{
           <button aria-label="Redueix" title="Redueix (2)">−</button><output></output><button aria-label="Amplia" title="Amplia (1)">+</button>
           <button class="overview" title="Enquadra tot el terreny explorat (0)">Tot el mapa</button>
           <button class="center" title="Centra el mapa al personatge (3)">On soc?</button>
+          <button class="exit-center" title="Centra el mapa a la sortida">Sortida</button>
         </div>
         <div class="how">Arrossega per moure · Roda per ampliar</div>
       </div>
@@ -167,7 +183,7 @@ export class Chart{
     level.value=String(r.id);seed.value=String(r.seed);
     const legend=get('.legend');
     for(const kind of new Set(marks.map(m=>m.kind))){
-      const [label,color,path]=symbols[kind],item=document.createElement('span');
+      const [,color,path]=symbols[kind],label=this.symbolLabel(kind),item=document.createElement('span');
       item.innerHTML=`<svg aria-hidden="true" viewBox="-9 -9 18 18"><path stroke="${color}" fill="${kind==='player'||kind==='bench'?color:'none'}" stroke-width="1.7" stroke-linejoin="round" d="${path}"/></svg>${label}`;
       legend.append(item);
     }
@@ -175,13 +191,14 @@ export class Chart{
     const out=get('output'),minus=get<HTMLButtonElement>('.zoom button'),plus=get<HTMLButtonElement>('.zoom button:nth-child(3)');
     const tileX=x/TILE,tileY=y/TILE;
     let cx=tileX,cy=tileY,z=0,scale=1,fit=true,drag:Point|undefined;
+    const symbolLabel=(kind:Symbol)=>this.symbolLabel(kind);
     function draw(){
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
       const ratio=Math.min(2,window.devicePixelRatio||1);
       canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
       ctx.scale(ratio,ratio);ctx.imageSmoothingEnabled=false;
-      const frame=overviewFrame(w,h,map.bounds,[tileX,tileY]);
+      const frame=overviewFrame(w,h,bounds,[tileX,tileY]);
       if(fit){cx=frame.x;cy=frame.y}
       scale=frame.scale*2**z;
       const left=w/2-cx*scale,top=h/2-cy*scale;
@@ -197,10 +214,15 @@ export class Chart{
       ctx.restore();
       const occupied:Point[]=[];
       for(const mark of marks){
-        const px=left+mark.x*scale,py=top+mark.y*scale;
-        if(px<0||px>w||py<0||py>h||occupied.some(([a,b])=>(px-a)**2+(py-b)**2<289))continue;
+        const door=mark.kind==='locked'||mark.kind==='exit';
+        let px=left+mark.x*scale,py=top+mark.y*scale;
+        if(px<0||px>w||py<0||py>h)continue;
+        if(occupied.some(([a,b])=>(px-a)**2+(py-b)**2<289)){
+          if(!door)continue;
+          py+=py>30?-18:18;
+        }
         occupied.push([px,py]);
-        const [label,color]=symbols[mark.kind];
+        const [,color]=symbols[mark.kind],label=symbolLabel(mark.kind);
         ctx.save();ctx.translate(px,py);
         if(mark.kind==='player'){ctx.shadowBlur=14;ctx.shadowColor=color;ctx.scale(1.25,1.25)}
         ctx.beginPath();ctx.fillStyle='#141b1e';ctx.arc(0,0,8.5,0,2*Math.PI);ctx.fill();
@@ -209,7 +231,7 @@ export class Chart{
         if(mark.kind==='player'||mark.kind==='bench'){ctx.fillStyle=color;ctx.fill(glyph)}
         ctx.stroke(glyph);
         ctx.restore();
-        if(mark.kind==='player'||mark.kind==='locked'||z>=1){
+        if(mark.kind==='player'||door||z>=1){
           ctx.font='600 12px system-ui';ctx.textAlign='center';
           const width=ctx.measureText(label).width+14;
           if(px>width/2&&px<w-width/2&&py>37&&!occupied.some(([a,b])=>Math.abs(a-px)<width/2+9&&Math.abs(b-py+25)<18)){
@@ -228,6 +250,9 @@ export class Chart{
     }
     function overview(){z=0;fit=true;draw()}
     function center(){cx=tileX;cy=tileY;z=Math.max(1,z);fit=false;draw()}
+    const exitCenter=get<HTMLButtonElement>('.exit-center');
+    exitCenter.hidden=!door;
+    exitCenter.onclick=()=>{if(door){cx=door.x;cy=door.y;z=Math.max(1,z);fit=false;draw()}};
     minus.onclick=()=>zoom(-1);plus.onclick=()=>zoom(1);get('.center').onclick=center;get('.overview').onclick=overview;
     canvas.onwheel=ev=>{ev.preventDefault();zoom(-Math.sign(ev.deltaY))};
     canvas.onpointerdown=ev=>{

@@ -53,5 +53,5 @@ it('does not clutter the map with discovered jump routes',()=>{
   const empty=new Set<number>(),marks=()=>c.markers(...r.start,empty);
   c.reveal(s.x,s.high-16,empty);
   expect(c.seen(Math.floor(s.x/TILE),Math.floor((s.high-16)/TILE))).toBe(true);
-  expect(marks().every(m=>['player','entry','locked','chest','opened','bench'].includes(m.kind))).toBe(true);
+  expect(marks().every(m=>['player','entry','locked','exit','chest','opened','bench'].includes(m.kind))).toBe(true);
 });

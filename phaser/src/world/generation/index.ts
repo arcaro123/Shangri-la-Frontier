@@ -10,6 +10,7 @@ import {populate} from './populate';
 import {Room,important,px,range,tile,type Rules} from './room';
 import {WorldRandom} from './random';
 import {markTerritorial} from './territory';
+import {routeSites} from './route-sites';
 
 const {abs,min}=Math;
 function mount(r:Room,o:Landmark,used:Set<string>){
@@ -112,5 +113,6 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   if(routeLayout==='branched'||routeLayout==='lateral'||routeLayout==='graded'||r.compact)result.branches=r.branches;
   if(r.exterior)result.exterior=r.exterior;
   if(r.gallery)result.gallery=r.gallery;
+  result.sites?.push(...routeSites(r,result));
   return result;
 }

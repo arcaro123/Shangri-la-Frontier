@@ -121,7 +121,7 @@ export class FieldView{
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;
     this.map.open(p.cx,p.cy,transit.found,{
-      campaign:!!this.run.journey?.home,close,cleared,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant)),
+      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant)),
       arena:()=>location.replace(travelURL(location.href))
     });
   }

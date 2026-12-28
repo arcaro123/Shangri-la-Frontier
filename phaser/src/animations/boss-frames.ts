@@ -13,6 +13,12 @@ export type BossFrameInput={kind:BossKind;time:number;age:number;vx:number;vy:nu
 type Drawing={id:string;pose:Deltas;tilt:number};
 const q=(v:number)=>clamp(v,0,1);
 const blend=(v:number)=>v*v*(3-2*v);
+const TAU=Math.PI*2;
+/** Reach on the swing half and sweep back along the ground on the stance half. */
+const gait=(t:number,speed:number,phase=0):Joint=>{
+  const pulse=t*TAU+phase;
+  return [Math.cos(pulse)*speed,-Math.pow(Math.max(0,Math.sin(pulse)),1.6)*speed*.72];
+};
 
 type Score=readonly [Deltas,Deltas,Deltas];
 // Each part has its own key drawings. Examples: the dragon's jaw opens
@@ -79,11 +85,12 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
   const breath=Math.sin(cadence),cycle=Math.sin(cadence*2);
   if(s.dead){
     const age=Math.floor((s.age+1e-8)*BOSS_FPS)/BOSS_FPS;
-    const fall=blend(q((age-.12)/.98));
+    const fall=blend(q((age-.06)/.92));
+    const lag=Math.sin(Math.PI*q((age-.20)/.96))*(1-fall*.55);
     // The existing death atlas contributes the main collapse. These authored
     // poses let the wing tips, cranium or loose cape lag behind the torso.
-    return drawing('death',multiply(d?{wing:[7,25],tip:[14,31],head:[15,24],jaw:[19,27],chest:[4,14],shoulder:[10,11],front:[15,5],tailTip:[-9,4]}
-      :{crown:[-8,20],staff:[-24,28],claw:[20,18],cape:[10,20],capeTip:[22,16],knee:[-7,-5]},fall),(d?14:35)*fall);
+    return drawing('death',multiply(d?{wing:[7,25],tip:[14-9*lag,31+7*lag],head:[15,24],jaw:[19,27+5*lag],chest:[4,14],shoulder:[10,11],front:[15,5],tailTip:[-9,4]}
+      :{crown:[-8,20],staff:[-24,28],claw:[20,18],cape:[10,20],capeTip:[22+12*lag,16-9*lag],knee:[-7,-5]},fall),(d?14:35)*fall);
   }
   if(s.phaseChange>0){
     const lift=Math.sin(Math.PI*q(1-s.phaseChange/.95));
@@ -111,7 +118,14 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
         const glide=s.vy>120?{...hit,head:[9,1] as Joint,front:[6,-3] as Joint,wing:[-8,-10] as Joint}:hit;
         return drawing('leap:air',mix(attack,glide,blend(beatT)));
       }
-      const pulse=beatT<.36?attack:mix(attack,settle,blend((beatT-.36)/.64));
+      // Contact is decisive; paws, tail and cape then carry momentum instead
+      // of holding the same extended pose and snapping back to rest.
+      const arc=blend(q((beatT-.16)/.84));
+      const follow: Deltas=d
+        ? {...settle,wing:[(settle.wing?.[0]??0)+4*Math.sin(arc*Math.PI),(settle.wing?.[1]??0)+11*Math.sin(arc*Math.PI)],
+            tailTip:[(settle.tailTip?.[0]??0)-8*Math.sin(arc*Math.PI),settle.tailTip?.[1]??0]}
+        : {...settle,capeTip:[(settle.capeTip?.[0]??0)-8*Math.sin(arc*Math.PI),(settle.capeTip?.[1]??0)+6*Math.sin(arc*Math.PI)]};
+      const pulse=mix(attack,follow,arc);
       return drawing(s.action+':hit',pulse,s.action==='combo'?(alternate?-10:11)*(1-beatT):0);
     }
     if(s.tele>0){
@@ -126,9 +140,16 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
   if(s.flash>0)return drawing('hurt',multiply(turn(s,1),1.25));
   const move=q(Math.hypot(s.vx,s.vy)/(d?125:170));
   if(move>.06){
+    const front=gait(time,21),back=gait(time,17,Math.PI),overlap=Math.sin(cadence-.85);
+    const airborne=clamp(-s.vy/500,-1,1),flap=Math.sin(cadence*2-.45);
     const p=d
-      ?{front:[breath*22,-Math.max(0,cycle)*17],back:[-breath*17,-Math.max(0,-cycle)*13],shoulder:[breath*7,-Math.max(0,cycle)*6],chest:[cycle*4,breath*4],
-        hip:[cycle*2,breath*2],neck:[cycle*2,breath*2],wing:[cycle*4,breath*5],tip:[cycle*7,breath*8],tail:[-breath*5,cycle*5],tailTip:[-breath*8,cycle*7]} as Deltas
+      ?s.ground?{front,back,rearPaw:gait(time,13,Math.PI*.78),
+        shoulder:[front[0]*.32,front[1]*.32],chest:[cycle*3,breath*3],hip:[cycle*2,-breath*2],
+        neck:[cycle*2,breath*2],wing:[cycle*4,overlap*5],tip:[cycle*6,overlap*8],
+        tail:[-breath*5,overlap*5],tailTip:[-overlap*8,Math.sin(cadence-1.6)*7]} as Deltas
+      :{front:[-7,-5+airborne*5],back:[5,-7],wing:[-2,flap*10-airborne*7],
+        tip:[-5,Math.sin(cadence*2-1.2)*17-airborne*12],head:[airborne*3,-airborne*5],
+        neck:[airborne*2,-airborne*3],tail:[-breath*4,overlap*5],tailTip:[-overlap*8,Math.sin(cadence-1.6)*9]} as Deltas
       :{crown:[1,breath*2],staff:[cycle*3,breath*4],claw:[3,cycle*4],cape:[-10,breath*7],
          capeTip:[-16+cycle*4,breath*11],leg:[-5,cycle*6],knee:[-7,breath*7]} as Deltas;
     return drawing('travel',multiply(p,.30+.70*move),d?cycle*2:-10*move+breath*3);

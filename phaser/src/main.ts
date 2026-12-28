@@ -3,6 +3,7 @@ import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
 import {generateRegion} from './world/generation';
 import {prefs} from './ui/preferences';
 import {titleScreen} from './ui/title';
+import {hideLoading,showLoading} from './ui/loading';
 import {Legacy} from './narrative/history';
 import {Journey} from './campaign/journey';
 import Phaser from 'phaser';
@@ -35,13 +36,14 @@ function scaleForWorld(){
   return prefs.quality==='fluid'||prefs.quality==='auto'&&software?1:1.5;
 }
 async function start(journey?:Journey){
-  if(mobile){message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
+  if(mobile){hideLoading();message.textContent='Aquest joc està fet per a ordinador. Obre VORTEX amb teclat i ratolí.';return}
   try{
     if(!offline&&!location.search){
       message.textContent='';
-      if(!privateLab){titleScreen();return}
-      labBackdrop();await openWorkbench(await loadFixture());return;
+      if(!privateLab){titleScreen();hideLoading();return}
+      labBackdrop();await openWorkbench(await loadFixture());hideLoading();return;
     }
+    showLoading('Carregant els recursos…');
     const base=await loadFixture();
     let query=new URLSearchParams(location.search);
     if(!privateLab&&!query.has('bench')){
@@ -57,6 +59,7 @@ async function start(journey?:Journey){
           try{stored=slots.read(key);if(stored)break}catch{/* try the next automatic restore point */}
         }
         if(!stored){
+          hideLoading();
           message.textContent='No s’ha pogut obrir aquesta partida. Se n’han conservat les dades.';
           const back=document.createElement('button');back.textContent='Torna al menú';
           back.onclick=()=>location.assign(location.pathname);
@@ -77,6 +80,7 @@ async function start(journey?:Journey){
       journey=new Journey(c.data);journey.home=new Legacy(c.book);
       journey.home.intro=true; // A visit from free play must never replace a campaign save.
     }
+    showLoading('Preparant el mapa…');
     const choice=offline?undefined:regionChoice(query);
     const session=journey&&sessions.get(journey);
     const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
@@ -95,7 +99,8 @@ async function start(journey?:Journey){
     // the next biome. Only the live campaign object crosses a portal.
     const travel=(url:string)=>{
       history.replaceState(null,'',url);
-      message.textContent='VORTEX · Carregant…';
+      message.textContent='';
+      showLoading('Travessant el portal…');
       window.vortexPreview=undefined;
       const path=world!.path;
       if(session&&!new URL(url).searchParams.has('mon'))session.save(path);
@@ -106,9 +111,10 @@ async function start(journey?:Journey){
       },0));
       game.destroy(true);
     };
+    showLoading('Preparant l’escena…');
     const game=new Phaser.Game({type:Phaser.WEBGL,parent:'app',width:Math.round(f.width*scale),height:Math.round(f.height*scale),pixelArt:true,roundPixels:true,
       disablePreFX:true,disablePostFX:true,clearBeforeRender:!!region,maxTextures:2,
       backgroundColor:'#101620',scale:{mode:Phaser.Scale.FIT,autoCenter:Phaser.Scale.CENTER_BOTH},fps:{target:144,smoothStep:false,forceSetTimeOut:false},scene:[new CombatScene(f,region,world?.path,travel)],banner:false});
-  }catch(e){message.textContent='No s’ha pogut obrir VORTEX. '+String(e)}
+  }catch(e){hideLoading();message.textContent='No s’ha pogut obrir VORTEX. '+String(e)}
 }
 void start();

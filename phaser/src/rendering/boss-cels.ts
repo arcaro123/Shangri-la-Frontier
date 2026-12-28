@@ -20,6 +20,9 @@ export class BossCels{
   private face=1;
   private visible=false;
   private edge=0;
+  private release=false;
+  private footprint:XY[]=[];
+  private readonly columns=new Int16Array(CELL+2*PAD);
   private sockets?:Record<BossSocket,XY>;
   constructor(private readonly textures:Phaser.Textures.TextureManager){}
   destroy(){if(this.canvas&&this.textures.exists(key))this.textures.remove(key)}
@@ -27,7 +30,7 @@ export class BossCels{
     const kind=b.e.spec.sheet;
     if(kind!=='dragon'&&kind!=='king')return;
     const tick=bossTick(b.time);
-    if(this.input===b&&tick===this.tick&&this.pose)return {pose:this.pose,face:this.face,visible:this.visible,edge:this.edge,sockets:this.sockets!};
+    if(this.input===b&&tick===this.tick&&this.pose)return {pose:this.pose,face:this.face,visible:this.visible,edge:this.edge,release:this.release,footprint:this.footprint,sockets:this.sockets!};
     const textures=this.textures;
     const e=b.e;
     const drawing=bossKeyDrawing({kind,time:b.time,age:e.age,vx:e.vx,vy:e.vy,ground:e.ground,dead:e.dead,
@@ -63,8 +66,12 @@ export class BossCels{
     }
     const mesh=bossMesh(kind,deformation,tilt);
     const buffer=this.buffer??=ctx.createImageData(tex.width,tex.height);
-    const last=paintBossPixels(pixels,CELL,h,buffer.data,tex.width,PAD,mesh);
-    this.edge=(last+1-PAD-source.anchor[1]*h)*(source.scaleY??source.scale);
+    const last=paintBossPixels(pixels,CELL,h,buffer.data,tex.width,PAD,mesh,this.columns);
+    const oy=PAD+source.anchor[1]*h,ox=PAD+source.anchor[0]*CELL,sy=source.scaleY??source.scale;
+    this.edge=(last+1-oy)*sy;
+    this.footprint=[];
+    for(const [x,y] of this.columns.entries())if(y>=0)this.footprint.push([(x+.5-ox)*source.scale,(y+1-oy)*sy]);
+    this.release=!!release;
     this.sockets=Object.fromEntries((Object.keys(bossSockets) as BossSocket[])
       .map(name=>[name,localSocket(kind,mesh,name)])) as Record<BossSocket,XY>;
     ctx.putImageData(buffer,0,0);
@@ -72,6 +79,6 @@ export class BossCels{
     this.input=b;this.tick=tick;this.face=e.face;
     this.visible=!e.dead||e.age<=1.8;
     this.pose={...source,sheet:key,index:0,anchor:[(PAD+source.anchor[0]*CELL)/tex.width,(PAD+source.anchor[1]*h)/tex.height]};
-    return {pose:this.pose,face:this.face,visible:this.visible,edge:this.edge,sockets:this.sockets!};
+    return {pose:this.pose,face:this.face,visible:this.visible,edge:this.edge,release:this.release,footprint:this.footprint,sockets:this.sockets!};
   }
 }

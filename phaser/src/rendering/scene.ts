@@ -1,7 +1,10 @@
+import {hideLoading} from '../ui/loading';
 import {bossContactY} from '../animations/boss-rig';
 import {bossContactEffects,bossProjectileEffect} from './boss-contact-effects';
 import {BossCels} from './boss-cels';
-import {bossBody,type BossBodyPose} from '../animations/boss-body';
+import {bossBody,type BossBodyInput} from '../animations/boss-body';
+import {bossTick} from '../animations/boss-frames';
+import {BossRootFlow,bossRootTarget,rotatedBossFoot} from '../animations/boss-render-motion';
 import {bossMotionEffects} from './boss-motion-effects';
 import {restore} from '../saves/snapshot';
 import {sessions} from '../saves/slots';
@@ -26,14 +29,16 @@ import {playerPose,enemyPose,enemyFacing,enemyAlpha,Pose} from '../animations/po
 import {GuardianFlow} from '../animations/guardian';
 import {sampleGuardian,type GuardianFrame} from '../animations/guardian-layer';
 import {guardianEffects,hazardEffect,rgb} from './guardian-effects';
-import {weaponFrame} from '../animations/grip';
+import {heldWeaponOrigin,weaponFrame} from '../animations/grip';
+import {PlayerAttackFlow} from '../animations/player-attack-flow';
+import {starterHeldArt} from '../weapons/starter-held-art';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
 import {BackdropPipeline,LightPipeline} from './world-pipelines';
 import {ink} from './world-material';
 import {ArenaLighting} from './lighting';
 import {drawCombatEffects} from './combat-effects';
-import {attackSilhouette,drawWeaponFx,portraitGrip} from './weapon-fx';
+import {drawWeaponFx,portraitGrip} from './weapon-fx';
 import {MotionFX} from './motion-fx';
 import {attackTell} from '../enemies/tells';
 import {drawAttackSignal} from './attack-signals';
@@ -71,12 +76,15 @@ export class CombatScene extends Phaser.Scene{
   private flow=new GuardianFlow();
   private bossFrame?:GuardianFrame;
   private bossCels?:BossCels;
+  private bossRoots=new WeakMap<object,BossRootFlow>();
+  private bossHeld=new WeakMap<object,{tick:number;pose:Pose;face:number}>();
   private previousBoss?:Phaser.GameObjects.Sprite;
   private monument?:Phaser.GameObjects.Image;
   private interrupted=false;
   private captureTick=Number(new URLSearchParams(location.search).get('capture')??0);
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
   private weaponKey='';
+  private readonly attackFlow=new PlayerAttackFlow();
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
   private statusPlate!:Phaser.GameObjects.Graphics;
@@ -112,6 +120,10 @@ export class CombatScene extends Phaser.Scene{
       image('hud-weapon_'+id);
       image('weapon_'+id);
       if(art.drawn!==undefined)image('weapon_'+id+'_drawn');
+      if(!this.bench)for(const drawn of [false,true]){
+        const held=starterHeldArt(id,drawn);
+        if(held)this.load.image('held_'+id+(drawn?'_drawn':''),held);
+      }
     }
   }
   create(){
@@ -125,7 +137,7 @@ export class CombatScene extends Phaser.Scene{
     pipelines.add('LightPipeline',new LightPipeline(this.game));
     if(this.region){
       this.run=new Expedition(this.f,this.region,new URLSearchParams(location.search).get('ruta')??'',this.journey,!this.bench);
-      this.field=this.region.id===-1?new Hall(this,this.run,this.depart,()=>this.pauseGame()):new FieldView(this,this.run,this.depart);
+      this.field=this.region.id===-1?new Hall(this,this.run,this.depart,()=>this.pauseGame('So i pantalla')):new FieldView(this,this.run,this.depart);
     }
     this.arena=this.run?.arena??new Arena(this.f);
     this.arena.enemyPolish=!this.bench;
@@ -276,6 +288,7 @@ export class CombatScene extends Phaser.Scene{
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
+    hideLoading();
     document.getElementById('message')!.textContent='';
     if(this.bench){
       this.interrupted=document.hidden;
@@ -420,11 +433,13 @@ export class CombatScene extends Phaser.Scene{
     const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
-    const pose=playerPose(this.f,p),pos=xy(p);
+    const pose=playerPose(this.f,p,undefined,!this.bench),pos=xy(p);
     this.field?.draw(...pos,this.frameDt);
     const left=this.field?.left??0,top=this.field?.top??0;
     const swing=!this.bench&&p.hp>0&&p.stun<=0&&p.visual.hurt<=0&&p.roll<=0&&p.attack;
-    const stance=swing?attackSilhouette(swing,prefs.reduceMotion):{angle:0,drop:0};
+    const animated=!this.bench&&!prefs.reduceMotion;
+    const seconds=this.frameDt/1000;
+    const stance=this.attackFlow.sample(swing||null,seconds,!animated||p.hp<=0||p.roll>0||p.stun>0||p.visual.hurt>0,p.ground);
     const feet=pos[1]+(p.ground?stance.drop:0);
     this.drawActor(this.sprites[0],pose,pos[0],feet,p.face);
     this.sprites[0].setAngle(stance.angle);
@@ -436,17 +451,24 @@ export class CombatScene extends Phaser.Scene{
       sprite.setAlpha(rollGhostAlpha(ghost.life));
     }
     // Attach the original weapon cell to the authored hand position.
-    const {id,art,grip:restingGrip,drawn}=weaponFrame(this.f,p,pose,pos[0],feet);
+    const {id,art,grip:restingGrip,drawn}=weaponFrame(this.f,p,pose,pos[0],feet,animated,!this.bench);
     const grip=restingGrip?portraitGrip(restingGrip,pos[0],feet,stance.angle):null;
     this.weapon.setVisible(grip!==null);
     if(grip){
       const item=this.f.modifiers?.gear?.[p.lastSlot];
       const finish=finishOf(item?.id===id?item:undefined);
       const key=id+':'+Number(drawn)+':'+p.face+':'+finish.tint;
-      if(key!==this.weaponKey){this.weaponKey=key;this.weapon.setTexture('weapon_'+id+(drawn?'_drawn':'')).setOrigin((p.face<0&&art.fixed?64-art.grip[0]:art.grip[0])/64,(p.face<0&&!art.fixed?64-art.grip[1]:art.grip[1])/64)
-        .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setTint(finish.tint)}
-      this.weapon.setAngle(grip.angle).setPosition(grip.x,grip.y);
-    }
+      if(key!==this.weaponKey){
+        this.weaponKey=key;
+        const suffix=id+(drawn?'_drawn':'');
+        const origin=this.bench?art.grip:undefined;
+        const pivot=origin?[(p.face<0&&art.fixed?64-origin[0]:origin[0])/64,(p.face<0&&!art.fixed?64-origin[1]:origin[1])/64] as const:heldWeaponOrigin(id,art,p.face);
+        this.weapon.setTexture((!this.bench&&starterHeldArt(id,drawn)?'held_':'weapon_')+suffix).setOrigin(...pivot)
+          .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setTint(finish.tint);
+      }
+      const angle=this.attackFlow.orient(id+':'+p.face,grip.angle-stance.angle,seconds,!animated);
+      this.weapon.setAngle(angle+stance.angle).setPosition(grip.x,grip.y);
+    }else this.attackFlow.hide();
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
     this.signals.clear();
@@ -471,28 +493,42 @@ export class CombatScene extends Phaser.Scene{
       }
       const frame=director?.e===e?this.bossFrame:undefined;
       const cel=frame&&director?.major?this.bossCels?.frame(director,frame.pose,prefs.reduceMotion):undefined;
-      const pose=cel?.pose??frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
+      let pose=cel?.pose??frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
       this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);
       const opacity=cel?Number(cel.visible):frame?.alpha??enemyAlpha(this.f,e);
       const bottom=e.spec.sheet==='king'?pos[1]-e.h/2-1:
         e.spec.sheet==='dragon'&&e.dead?pos[1]-1:pos[1];
       const guardian=director?.e===e?director:ogre?.e===e?ogre:undefined;
-      const body=guardian&&!this.bench?bossBody({
+      const motion:BossBodyInput|undefined=guardian&&!this.bench?{
         sheet:e.spec.sheet,time:guardian.time,face:frame?.face??e.face,vx:e.vx,vy:e.vy,
         ground:e.ground,flying:e.flying,dead:e.dead,tele:guardian.tele,tell:guardian.tell,swing:guardian.swing,
         action:guardian.action,cell:pose.index,motion:guardian===director?director?.motion:undefined,
         recoverUntil:guardian===director?director?.recoverUntil:undefined,phaseChange:guardian===director?director?.phaseChange:undefined
-      },prefs.reduceMotion):undefined;
-      const style=(s:Phaser.GameObjects.Sprite,p:Pose,b:BossBodyPose|undefined)=>{
-        s.setAngle(b?.angle??0).setScale(p.scale*(b?.sx??1),(p.scaleY??p.scale)*(b?.sy??1));
-      };
+      }:undefined;
+      const body=motion?bossBody(motion,prefs.reduceMotion):undefined;
+      let face=cel?.face??frame?.face??enemyFacing(e,pose);
+      if(guardian&&motion&&!cel){
+        const tick=bossTick(e.dead?e.time:guardian.time);
+        const held=this.bossHeld.get(e);
+        if(held?.tick===tick){pose=held.pose;face=held.face}
+        else this.bossHeld.set(e,{tick,pose,face});
+      }
+      let root;
+      if(guardian&&motion){
+        let flow=this.bossRoots.get(e);
+        if(!flow){flow=new BossRootFlow();this.bossRoots.set(e,flow)}
+        const liveCast=cel&&director&&(director.action==='breath'&&director.motion?.kind==='breath'||
+          (director.action==='aimed'||director.action==='orbs')&&director.motion?.kind==='cast');
+        root=flow.sample(bossRootTarget({...motion,face,state:e.state,actionAge:guardian.time-guardian.actionAt}),
+          this.frameDt/1000,prefs.reduceMotion||e.dead||!!cel?.release||!!liveCast);
+      }
       if(frame&&director){
         if(this.previousBoss){
           const layer=cel?undefined:frame.previous;
           this.previousBoss.setVisible(!!layer);
           if(layer){
-            this.drawActor(this.previousBoss,layer.pose,pos[0]+(body?.x??0),bottom+(body?.y??0),frame.face);
-            style(this.previousBoss,layer.pose,body);
+            this.drawActor(this.previousBoss,layer.pose,pos[0]+(root?.x??0),bottom+(root?.y??0),frame.face);
+            this.previousBoss.setAngle(root?.angle??0);
             this.previousBoss.setAlpha(layer.alpha);
           }
         }
@@ -503,16 +539,21 @@ export class CombatScene extends Phaser.Scene{
         }
         guardianEffects(this.effects,director,frame,this.bench);
       }
-      const bodyPose=cel?undefined:body;
-      const artY=cel?bossContactY(bottom,this.f.floor,cel.edge,e.ground):bottom+(bodyPose?.y??0);
-      const deathFall=cel&&e.dead&&!e.ground?Math.min(1,Math.floor(e.age*8)/5)**2:0;
-      const drawY=deathFall&&cel?artY+(bossContactY(bottom,this.f.floor,cel.edge,true)-artY)*deathFall:artY;
-      this.drawActor(this.sprites[i+1],pose,pos[0]+(bodyPose?.x??0),drawY,cel?.face??frame?.face??enemyFacing(e,pose),opacity>0);
+      const angle=root?.angle??0,drawX=pos[0]+(root?.x??0);
+      const edge=cel?rotatedBossFoot(cel.footprint,cel.edge,face,angle,pose.scale/2):0;
+      const bodyY=bottom+(root?.y??0);
+      // A grounded compositor rotates about planted art. Ordinary guardians
+      // retain their original foot pivot plus an allowance for shallow tilt.
+      const artY=cel?bossContactY(bodyY,this.f.floor,edge,e.ground):
+        bodyY-(guardian&&e.ground?Math.abs(Math.sin(angle*Math.PI/180))*e.w*.24:0);
+      const deathFall=cel&&e.dead&&!e.ground?Math.min(1,e.age/.625)**2:0;
+      const drawY=deathFall&&cel?artY+(bossContactY(bottom,this.f.floor,edge,true)-artY)*deathFall:artY;
+      this.drawActor(this.sprites[i+1],pose,drawX,drawY,face,opacity>0);
+      this.sprites[i+1].setAngle(angle);
       if(cel&&director&&!e.dead)
-        bossContactEffects(this.effects,director,cel.sockets,pos[0],drawY,cel.face,prefs.reduceMotion);
-      style(this.sprites[i+1],pose,bodyPose);
+        bossContactEffects(this.effects,director,cel.sockets,drawX,drawY,face,prefs.reduceMotion,angle);
       if(body&&guardian&&!e.dead&&!prefs.reduceMotion)
-        bossMotionEffects(this.effects,body,guardian,pos[0],pos[1],frame?.phase??guardian.phase());
+        bossMotionEffects(this.effects,body,guardian,drawX,pos[1],frame?.phase??guardian.phase());
       this.sprites[i+1].setAlpha(opacity);
       const tell=this.bench?null:attackTell(e);
       const warning=this.bench&&!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&e.state==='windup'&&Math.floor(e.time*16)%2===0;

@@ -99,7 +99,7 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
     case 'bolt':s=shoot(a,x,y,vx,0,damage,w.kb,false,18,8,1.2,'quarrel');break;
     case 'dagger':{
       const random=randomStream(a.f.seed^Math.imul(a.shotsFired,0x9e3779b9));
-      s=shoot(a,x,y+random()*6-3,vx,random()*80-40,damage,w.kb,false,12,6,.9,'arrow');
+      s=shoot(a,x,y+random()*6-3,vx,random()*80-40,damage,w.kb,false,12,6,.9,'dagger');
       break;
     }
     default:s=shoot(a,x,y,vx,0,damage,w.kb,false);

@@ -1,4 +1,5 @@
 import type {Fixture,Weapon} from '../core/types';
+import {heldRelicArt} from './held-relic-art';
 const defs=[
 ['CapitaBoss',0,0,'dent_ogre','Dent de l’Ogre','daga',9,'b8ded4','El primer encert després d’esquivar escurça en 0,25 s la recàrrega de l’esquiva.'],
 ['DragonBoss',1,0,'buf_fornal','Buf de la Fornal','bacul_foc',21,'ff9759','La brasa esclata contra un enemic o una paret i destrueix projectils hostils a prop.'],
@@ -22,7 +23,7 @@ export function addGuardianArms(f:Fixture):Fixture{
   const base=weapons[d.family];if(!base)continue;
   const c=parseInt(d.color,16);
   weapons[d.id]={...base,...specs[d.id],id:d.id,name:d.name,desc:d.perk,dmg:d.dmg,guardianGift:true,color:[c>>>16,(c>>>8)&255,c&255]};
-  weaponArt[d.id]={grip:d.family==='escut'?[31,32]:[14,17],fixed:d.family==='escut'};
+  weaponArt[d.id]={grip:d.family==='escut'?[32,32]:[14,32],fixed:d.family==='escut'};
   if(rules){rules.floors[d.id]=.76;rules.engravings[d.id]=[]}
  }
  return {...f,weapons,weaponArt,rules};
@@ -42,7 +43,9 @@ export function guardianArt(key:string){
  const [,kind,id]=/^(hud-weapon_|weapon_)([a-z_]+)$/.exec(key)??[];
  const d=guardianRelic(id);if(!d)return;
  const ready=images.get(key);if(ready)return ready;
- const hud=kind==='hud-weapon_',plate=hud?'<path fill="#334157" d="M7 2h18l5 5v18l-5 5H7l-5-5V7z"/><g transform="translate(4 4) scale(.75)">':'';
+ const hud=kind==='hud-weapon_';
+ if(!hud){const result=heldRelicArt(id,'#'+d.color);if(result){images.set(key,result);return result}}
+ const plate=hud?'<path fill="#334157" d="M7 2h18l5 5v18l-5 5H7l-5-5V7z"/><g transform="translate(4 4) scale(.75)">':'';
  const result='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">${plate}<path d="${shapes[guardianArms.indexOf(d)]}" fill="#${d.color}" stroke="#1b1729" stroke-width="2" paint-order="stroke"/><path d="M8 24h4v-4h4v-4h4v-4h4V8h3v4h-3v4h-4v4h-4v4h-4v3H8z" fill="#f3f5e1" opacity=".8"/>${hud?'</g>':''}</svg>`);
  images.set(key,result);return result;
 }

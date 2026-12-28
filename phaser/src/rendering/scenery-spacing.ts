@@ -75,8 +75,16 @@ export function hazardScenery(o:BiomeHazard):SceneryFootprint[]{
   return [];
 }
 
+/** Sites brush a larger area than their floor icon. Keep the whole cue
+ * clear, but do not carve out or blacken the continuous base material. */
+export function siteScenery(site:{x:number;y:number;mechanic?:string}):SceneryFootprint{
+  if(site.mechanic==='restorative'||site.mechanic==='focus'||site.mechanic==='supply')
+    return sceneryBox(site.x,site.y+2,26,52);
+  return sceneryBox(site.x,site.y+2,site.mechanic?77:74,site.mechanic?105:65);
+}
+
 export function fieldReservations(r:Region,hazards:readonly BiomeHazard[]=[]){
-  const boxes=hazards.flatMap(hazardScenery);
+  const boxes=[...hazards.flatMap(hazardScenery),...(r.sites??[]).map(site=>siteScenery(site))];
   for(const o of r.objects){
     if(o.kind==='portal')boxes.push(sceneryBox(o.x,o.y,89,190));
     else if(o.kind==='chest')boxes.push(sceneryBox(o.x,o.y+3,35,51));

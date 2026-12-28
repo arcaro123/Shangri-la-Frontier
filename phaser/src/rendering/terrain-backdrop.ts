@@ -1,5 +1,5 @@
 import {wallCourses} from './wall-surface';
-import {type ScenerySpacing} from './scenery-spacing';
+import {ScenerySpacing,sceneryOverlaps} from './scenery-spacing';
 import {biomeVistas,paintVista,spaceVista,underVista,vistaPiers,type Vista} from './biome-vistas';
 import {InlaidScenery} from './inlaid-scenery';
 import {paintFortressElevation,selectFortressElevations,type FortressWall} from './fortress-masonry';
@@ -17,6 +17,7 @@ type BackdropMap=Pick<Region,'grid'|'w'|'h'|'theme'|'exterior'|'secrets'|'featur
 
 const hash=(x:number,y:number)=>(Math.imul(x+971,73856093)^Math.imul(y+347,19349663))>>>0;
 const rock=(r:BackdropMap,x:number,y:number)=>(r.grid[y]?.[x]??'#')==='#';
+const open=(r:BackdropMap,x:number,y:number)=>r.grid[y]?.[x]==='.';
 const outside=(r:BackdropMap,x:number)=>!!r.exterior&&x>=r.exterior[0]&&x<r.exterior[1];
 const spanForWear=(width:number)=>Math.min(54,width*.30);
 const masonry=(theme:string)=>['cripta','fortalesa','tron'].includes(theme);
@@ -29,9 +30,9 @@ export function terrainBays(r:BackdropMap,doors:PortalSetting[]=[]):WallBay[]{
   for(let y=2;y<r.h-1;y++){
     let left=0;
     while(left<r.w){
-      while(left<r.w&&(!rock(r,left,y)||rock(r,left,y-1)||outside(r,left)))left++;
+      while(left<r.w&&(!rock(r,left,y)||!open(r,left,y-1)||outside(r,left)))left++;
       let right=left;
-      while(right<r.w&&rock(r,right,y)&&!rock(r,right,y-1)&&!outside(r,right))right++;
+      while(right<r.w&&rock(r,right,y)&&open(r,right,y-1)&&!outside(r,right))right++;
       if(right-left>=3){
         const count=Math.ceil((right-left)/7);
         for(let i=0;i<count;i++){
@@ -39,7 +40,7 @@ export function terrainBays(r:BackdropMap,doors:PortalSetting[]=[]):WallBay[]{
           if(b-a<3)continue;
           let top=y;
           scan: while(top>Math.max(1,y-9)){
-            for(let x=a;x<b;x++)if(rock(r,x,top-1)||hidden(r,x,top-1))break scan;
+            for(let x=a;x<b;x++)if(!open(r,x,top-1)||hidden(r,x,top-1))break scan;
             top--;
           }
           if(y-top<2)continue;
@@ -75,12 +76,11 @@ export function architecturalFootprints(theme:string,bays:readonly WallBay[]):Sc
   const out:SceneryFootprint[]=[];
   for(const b of bays){
     if(masonry(theme)){
-      const {base,left,right,top,window,bottom,panes}=windowGeometry(b);
-      for(const {cx,w} of panes)out.push({left:cx-w-5,right:cx+w+5,top:window-5,bottom:bottom+5});
-      for(const x of [left,right-12])out.push({left:x-2,right:x+14,top:top+8,bottom:base});
+      const {base,left,right,top,window}=windowGeometry(b);
+      out.push({left:left-2,right:right+2,top:Math.min(top+8,window-5),bottom:base});
     }else if(theme==='mines'){
       const {base,x,r,top}=mineGeometry(b);
-      for(const a of [x+4,r-4])out.push({left:a-5,right:a+5,top:top+3,bottom:base});
+      out.push({left:x-4,right:r+4,top,bottom:base});
     }
   }
   return out;
@@ -104,7 +104,14 @@ export function wallLightSources(bays:readonly WallBay[],integrated:ReadonlyMap<
 
 export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],authored:readonly SceneryFootprint[],spacing?:ScenerySpacing){
   const framed=bays.map(b=>({b,marks:architecturalFootprints(r.theme,[b])})).filter(x=>x.marks.length);
-  const neutral=new Set<WallBay>();
+  const neutral=new Set<WallBay>(),placed=new ScenerySpacing(authored);
+  // A complete facade, not only its two legs, owns its wall pocket.
+  // Leave some quiet wall between repeats even on one long shelf.
+  for(const {b,marks} of [...framed].sort((a,b)=>a.b.seed%1009-b.b.seed%1009)){
+    const gap=r.theme==='mines'?38:22;
+    if(marks.some(o=>!placed.clear(o,gap)))neutral.add(b);
+    else for(const o of marks)placed.reserve(o);
+  }
   const footprints=()=>[...authored,...framed.flatMap(x=>neutral.has(x.b)?[]:x.marks)];
   let stories=placeStoryScenery(r,doors,footprints(),spacing);
   const sector=(p:{tx:number})=>Math.floor(p.tx*5/r.w);
@@ -151,7 +158,7 @@ export class TerrainBackdrop{
     this.doors=doorSettings(r);
     this.vistas=biomeVistas(r);
     if(spacing)for(const v of this.vistas){
-      spaceVista(v,spacing,footprints);
+      if(v.kind===6)spaceVista(v,spacing,footprints,r.grid);
       for(const pier of vistaPiers(v))spacing.reserve(pier);
     }
     this.bays=terrainBays(r,this.doors).filter(b=>!underVista(b,this.vistas));
@@ -171,6 +178,19 @@ export class TerrainBackdrop{
       for(const b of this.bays)if(!fortress.has(b)&&!this.neutral.has(b))
         for(const f of architecturalFootprints(r.theme,[b]))spacing.reserve(f);
       stories=scenery.filter(p=>spacing.addAccent(storyFootprint(p),2.1));
+      const storyBoxes=stories.map(storyFootprint);
+      for(const v of this.vistas){
+        if(v.kind!==6)spaceVista(v,spacing,[...footprints,...storyBoxes],r.grid);
+        else if(v.reliefBays){
+          // Reserve a fortress window early, but never draw the larger
+          // arch behind a scene which fitted elsewhere inside its bay.
+          for(const [i,pier] of vistaPiers(v).slice(0,3).entries()){
+            const next=vistaPiers(v)[i+1];
+            if(storyBoxes.some(p=>sceneryOverlaps(p,{left:pier.right,right:next.left,top:v.y-v.h,bottom:v.y},3)))
+              v.reliefBays.add(i);
+          }
+        }
+      }
     }
     this.inlaid=new InlaidScenery(r,stories);
     const roof=ceilingDetails(r,this.doors,spacing);
@@ -358,7 +378,9 @@ export class TerrainBackdrop{
       const a=side<0?x+4:r-4;
       g.fillStyle(dark).fillRect(a-5,top+3,10,base-top-3)
         .fillStyle(beam).fillRect(a-3,top+7,6,base-top-9)
-        .fillStyle(p.gleam,.33).fillRect(a-2,top+10,1,base-top-16);
+        .fillStyle(p.gleam,.26).fillRect(a-2,top+10,1,base-top-16)
+        .fillStyle(dark).fillRect(a-7,base-6,14,6)
+        .fillStyle(p.edge,.69).fillRect(a-6,base-6,12,2);
       g.lineStyle(5,dark).lineBetween(a,top+34,a+side*-25,top+9)
         .lineStyle(2,beam).lineBetween(a,top+32,a+side*-24,top+8);
       for(const y of [top+11,base-11])g.fillStyle(p.gleam,.7).fillRect(a-1,y,2,2);

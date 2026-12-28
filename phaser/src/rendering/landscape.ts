@@ -106,28 +106,52 @@ export function alcoves(scene:Phaser.Scene,r:Region,spacing?:ScenerySpacing){
   return result;
 }
 
-export function scenery(scene:Phaser.Scene,r:Region,parts:Part[],spacing:ScenerySpacing){
-  if(r.gallery){
-    const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
-    const center=Math.floor((lo+hi)/2)*TILE+16;
-    for(let i=lo+5,j=0;i<hi-4;i+=4,j++){
-      parts.push({x:i*TILE+16-64,y:y-192,depth:-6.9,theme,frame:'gallery-arch-'+j%2});
-    }
-    for(const x of annex?[center,annex]:[center])parts.push({x:x-152,y:y-176,depth:-6.8,theme,frame:'gallery'});
-    for(const i of [0,1])parts.push({x:center-112+i*224-24,y:y-64,depth:-6.7,theme,frame:'gallery-relic-'+i});
+/** Don't paint the upper half of a post when the lower half hits a
+ * reservation. It either reaches bedrock or is a plain one-way ledge. */
+export function platformPostFloor(grid:readonly string[],x:number,y:number){
+  for(let row=y+1;row<Math.min(grid.length,y+11);row++){
+    const c=grid[row]?.[x];
+    if(c==='#')return row;
+    if(c!=='.')return;
   }
+}
+
+/** Real gallery footprint and separate ownership for its three art sizes.
+ * Keep the focal tableaux first and only add arches where they don't share
+ * the same rear-wall recess. The reward chests keep their original positions. */
+export function planGallery(r:Region,getFrame:(frame:string)=>{width:number;height:number}|undefined,parts:Part[]=[]){
+  if(!r.gallery)return parts;
+  const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
+  const center=Math.floor((lo+hi)/2)*TILE+16;
+  const occupied=new ScenerySpacing();
+  const fit=(frame:string,x:number,depth:number,shift=0)=>{
+    const tex=getFrame(frame);if(!tex)return;
+    const left=Math.round(x-tex.width/2),top=y-tex.height+shift;
+    const a=Math.floor(left/TILE),b=Math.ceil((left+tex.width)/TILE);
+    if(a<0||b>r.w||!/^#+$/.test(r.grid[floor].slice(a,b)))return;
+    for(let row=Math.floor(top/TILE);row<floor;row++)
+      if(!/^\.+$/.test(r.grid[row]?.slice(a,b)??''))return;
+    if(!occupied.addAccent({left,right:left+tex.width,top,bottom:y},1.6,10))return;
+    parts.push({x:left,y:top,depth,theme,frame});
+  };
+  // Art's darkest contact band extends just inside the real floor where
+  // the terrain covers it; the frame art itself keeps its native scale.
+  fit('gallery',center,-8.7,10);
+  if(annex!==undefined)fit('gallery',annex,-8.7,10);
+  for(const i of [0,1])fit('gallery-relic-'+i,center+(-1+i*2)*195,-8.6);
+  for(const [i,col] of [lo+3,hi-3].entries())fit('gallery-arch-'+i,col*TILE+16,-8.8);
+  return parts;
+}
+
+export function scenery(scene:Phaser.Scene,r:Region,parts:Part[],spacing:ScenerySpacing){
+  planGallery(r,frame=>scene.textures.getFrame('land-'+r.theme,frame),parts);
   for(let y=0;y<r.h;y++){
     let x=-1;
     while((x=r.grid[y].indexOf('=',x+1))!==-1){
       if(r.grid[y][x-1]==='='&&r.grid[y][x+1]==='=')continue;
-      const col=x*TILE+16;let end=y;
-      for(;end<r.h&&(end===y||r.grid[end][x]==='.');end++){
-        if(!spacing.clear({left:col-8,right:col+8,top:end*TILE,bottom:(end+1)*TILE},SMALL_GAP))break;
-      }
-      if(end>y){
-        spacing.reserve({left:col-8,right:col+8,top:y*TILE,bottom:end*TILE});
-        for(let j=y;j<end;j++)parts.push({x:x*TILE,y:j*TILE,frame:'post',theme:biome(r,x),depth:-8});
-      }
+      const col=x*TILE+16,end=platformPostFloor(r.grid,x,y);
+      if(end===undefined||!spacing.try({left:col-8,right:col+8,top:y*TILE,bottom:end*TILE},SMALL_GAP))continue;
+      for(let j=y;j<end;j++)parts.push({x:x*TILE,y:j*TILE,frame:'post',theme:biome(r,x),depth:-8});
     }
   }
   // Keep the flame and the full length of its chain together. If a

@@ -28,7 +28,7 @@ describe('Fog and exploration chart',()=>{
     expect(c.seen(-1,1)).toBe(false);
     expect(c.seen(36,20)).toBe(true);
   });
-  it('shows only visited doors, the player, fire and both states of a chest',()=>{
+  it('shows the exit and only discovered chests, the player, entry and campfire',()=>{
     const r={...region,objects:[...region.objects,{kind:'bench' as const,x:32*34,y:32*22},{kind:'trap' as const,x:32*30,y:32*18}]};
     const c=new Chart(r),found=new Set<number>(),cleared=new Set<number>();
     const marks=()=>c.markers(...r.start,cleared).map(m=>m.kind);
@@ -37,6 +37,19 @@ describe('Fog and exploration chart',()=>{
     found.add(0);c.reveal(...r.start,found);
     expect(marks()).toEqual(['player','entry','locked','chest','bench']);
     cleared.add(0);cleared.add(1);
-    expect(marks()).toEqual(['player','entry','opened','bench']);
+    expect(marks()).toEqual(['player','entry','exit','opened','bench']);
+  });
+  it('marks an unseen exit without revealing the path and respects both the key and the boss',()=>{
+    const r={...region,exitKey:{x:4*32,y:4*32,node:'start'},portal:[59*32,39*32] as [number,number]};
+    const c=new Chart(r),cleared=new Set<number>();
+    c.reveal(...r.start,new Set(),2);
+    const gate=()=>c.markers(...r.start,cleared,false).find(m=>m.kind==='locked'||m.kind==='exit');
+    expect(gate()).toEqual({kind:'locked',x:59,y:38.25});
+    expect(c.seen(59,38)).toBe(false);
+    expect(c.markers(...r.start,cleared,true)).toContainEqual({kind:'locked',x:59,y:38.25});
+    cleared.add(0);
+    expect(gate()?.kind).toBe('locked');
+    expect(c.markers(...r.start,cleared,true)).toContainEqual({kind:'exit',x:59,y:38.25});
+    expect(c.seen(59,38)).toBe(false);
   });
 });

@@ -14,7 +14,7 @@ export class MiniMap{
   draw(chart:Chart,g:Expedition,left:number,top:number){
     const show=prefs.minimap&&!g.active;
     this.image.setVisible(show);if(!show)return;
-    const p=g.arena.p,x=Math.floor(p.cx/32),y=Math.floor(p.cy/32),key=[x,y,chart.percent,g.cleared.size].join('/');
+    const p=g.arena.p,x=Math.floor(p.cx/32),y=Math.floor(p.cy/32),key=[x,y,chart.percent,g.cleared.size,g.unlocked].join('/');
     this.image.setPosition(left+631,top+36);
     if(this.last===key)return;
     this.last=key;
@@ -25,11 +25,13 @@ export class MiniMap{
     for(let i=-23;i<=23;i++)for(let k=-10;k<=10;k++){
       if(chart.seen(x+i,y+k)&&g.r.grid[y+k]?.[x+i]!=='#')c.fillRect(72+i*3,32+k*3,3,3);
     }
-    for(const o of chart.markers(p.cx,p.cy,g.cleared)){
+    for(const o of chart.markers(p.cx,p.cy,g.cleared,g.hasExitKey)){
       const dx=Math.round(o.x-x),dy=Math.round(o.y-y);
       if(Math.abs(dx)>23||Math.abs(dy)>10||o.kind==='player')continue;
-      c.fillStyle=({bench:'#ffa25e',chest:'#f7cd6f',opened:'#b1a38f',entry:'#a2cbb1',locked:'#bfd0e2'})[o.kind];
-      c.fillRect(72+dx*3,32+dy*3,3,3);
+      c.fillStyle=({bench:'#ffa25e',chest:'#f7cd6f',opened:'#b1a38f',entry:'#a2cbb1',locked:'#ffc574',exit:'#71e2c1'})[o.kind];
+      const mx=72+dx*3,my=32+dy*3,gate=o.kind==='locked'||o.kind==='exit';
+      if(gate){c.fillRect(mx-1,my-2,5,6);c.fillStyle='#19242c';c.fillRect(mx,my,3,4)}
+      else c.fillRect(mx,my,3,3);
     }
     c.fillStyle='#fff4a8';c.fillRect(71,31,5,5);this.canvas.refresh();
   }

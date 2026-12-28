@@ -25,7 +25,7 @@ def publish(root, revision):
                     'tests/traversal.test.ts', 'tests/boss-progression.test.ts', 'tests/boss-body.test.ts', 'tests/boss-cels.test.ts', 'tests/final-bosses.test.ts', 'tests/exit-key.test.ts', 'tests/biome-hazards.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts',
-                    'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-spacing.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts', 'tests/refuge-transition.test.ts', 'tests/guardian-loot.test.ts', 'tests/secret-stonework.test.ts', 'tests/adaptive-bosses.test.ts'], cwd=PHASER, check=True, timeout=180)
+                    'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-spacing.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts', 'tests/refuge-transition.test.ts', 'tests/guardian-loot.test.ts', 'tests/secret-stonework.test.ts', 'tests/adaptive-bosses.test.ts', 'tests/boss-render-motion.test.ts', 'tests/sanctuary-condition.test.ts', 'tests/thrown-dagger.test.ts', 'tests/route-scenes.test.ts', 'tests/player-attack-flow.test.ts', 'tests/background-anchors.test.ts'], cwd=PHASER, check=True, timeout=180)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
     # Both the HTTPS shortcut and the public build are separate from the owner site.
     dist = PHASER / 'dist'
@@ -77,8 +77,21 @@ def smoke(root):
 
             page.goto(url)
             check_lab_link()
+            assert page.locator('#vortex-loading').is_hidden()
+
+            def check_loading(route):
+                try:
+                    assert page.locator('#vortex-loading').is_visible()
+                    assert page.locator('#vortex-loading-stage').text_content() == 'Carregant els recursos…'
+                except AssertionError as error:
+                    failures.append(f'Loading screen: {error or "unexpected state"}')
+                finally:
+                    route.continue_()
+
+            page.route('**/fixture/fixture.json', check_loading, times=1)
             page.get_by_role('button', name='Exploració lliure', exact=True).click()
             page.wait_for_function('window.vortexPreview?.tick>15')
+            assert page.locator('#vortex-loading').is_hidden()
             page.keyboard.press('Escape')
             check_lab_link()
             page.keyboard.press('Escape')

@@ -2,11 +2,15 @@ import type Phaser from 'phaser';
 import type {Shot} from '../combat/projectiles';
 import type {Director} from '../bosses/director';
 import type {BossSocket,XY} from '../animations/boss-rig';
+import {rotateBossPoint} from '../animations/boss-render-motion';
 
 const color=(r:number,g:number,b:number)=>(r<<16)|(g<<8)|b;
 export function bossContactEffects(g:Phaser.GameObjects.Graphics,b:Director,sockets:Record<BossSocket,XY>,
-  x:number,y:number,face:number,reduced:boolean){
-  const at=(s:BossSocket):XY=>[x+face*sockets[s][0],y+sockets[s][1]];
+  x:number,y:number,face:number,reduced:boolean,angle=0){
+  const at=(s:BossSocket):XY=>{
+    const [u,v]=rotateBossPoint(sockets[s],face,angle);
+    return [x+u,y+v];
+  };
   const dragon=b.kind==='DragonBoss',beat=b.motion;
   const t=beat?Math.max(0,(b.time-beat.start)/beat.duration):1;
   const breath=dragon&&b.action==='breath',spell=!dragon&&(b.action==='aimed'||b.action==='orbs');

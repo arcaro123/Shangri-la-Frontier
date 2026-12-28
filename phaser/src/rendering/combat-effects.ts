@@ -2,7 +2,8 @@ import type Phaser from 'phaser';
 import {wardActive} from '../enemies/variants';
 import {packIndicator} from '../enemies/social';
 import type {Arena} from '../world/arena';
-import {beginFireFrame,drawFireball,drawFireburst} from './fire-fx';
+import {beginFireFrame,drawFireball,drawFireburst,drawFireCharge} from './fire-fx';
+import {drawThrownDagger} from './thrown-dagger';
 import {drawStormCharge,drawStormShot} from './storm-fx';
 
 type Graphics=Phaser.GameObjects.Graphics;
@@ -22,6 +23,7 @@ export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
   beginFireFrame(g);
   const p=a.p,t=a.ticks/60;
   drawStormCharge(g,p,t,reducedMotion);
+  drawFireCharge(g,p,t,reducedMotion);
   if(p.shield>0)g.lineStyle(2,0x82cdff,.75).strokeCircle(p.cx,p.cy,30)
     .fillStyle(0x64bef5,.15).fillCircle(p.cx,p.cy,30);
   if(p.healT>0)g.lineStyle(2,0xb7ffcf).strokeCircle(p.cx,p.cy,18+p.healT*10);
@@ -58,6 +60,8 @@ export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
     const {x,y}=s;
     if(s.kind==='giant_fire'){
       drawFireball(g,s,t,reducedMotion);
+    }else if(s.kind==='dagger'){
+      drawThrownDagger(g,s,t,reducedMotion);
     }else if(s.kind==='storm_needle'||s.kind==='storm_lance'){
       drawStormShot(g,s,t,reducedMotion);
     }else if(s.kind==='magic'){
