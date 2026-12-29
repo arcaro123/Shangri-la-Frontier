@@ -243,16 +243,22 @@ it('reaches the main-route refuge with the ordinary double jump on both Fortress
   }
 });
 
-it('sends the same main-route cart between two mouths, with warning lamps and alternating direction',()=>{
+it('runs periodically with the player far away, alternates mouths, and keeps distant warnings quiet',()=>{
   const r=generateRegion(rules,1,31749,undefined,'compact-flat-biome');
   const g=new Expedition(worldFixture(base,r,new URLSearchParams()),r),h=g.hazards,p=g.arena.p;
   const o=h.items.find(h=>h.track?.tunnels)!,tr=o.track!;
   const lo=Math.min(tr.start,tr.end),hi=Math.max(tr.start,tr.end);
-  const x=(lo+hi)/2,y=tr.ys[Math.round(Math.abs(x-tr.start)/32)],lamps=cartLamps(tr);
-  g.setPosition([x,y]);g.arena.enemies.length=0;
+  const lamps=cartLamps(tr);
+  g.setPosition(r.start);g.arena.enemies.length=0;
   let dir=0;
   for(let n=0;n<2;n++){
-    h.step(g.arena,1/60);
+    let wait=0;
+    for(;wait<550&&o.state==='idle';wait++){
+      h.step(g.arena,1/60);
+      expect(h.notice).toBeUndefined();
+      expect(g.arena.cues).not.toContain('trap_warning');
+    }
+    expect(wait).toBeGreaterThan(280);
     expect(o.state).toBe('warning');
     if(dir)expect(o.dir).toBe(-dir);
     dir=o.dir;
@@ -281,7 +287,6 @@ it('sends the same main-route cart between two mouths, with warning lamps and al
     expect(lamps.every(x=>!cartLampActive(o,x))).toBe(true);
     for(let i=0;i<440;i++)h.step(g.arena,1/60);
     expect(o.state).toBe('idle');
-    g.setPosition([x,y]);
   }
 });
 
@@ -293,9 +298,28 @@ it('a main-route cart can be dodged yet still hits enemies on the tracks',()=>{
   a.enemies.splice(0,a.enemies.length,enemy);
   g.setPosition([x,y]);enemy.x=x-enemy.w/2;enemy.y=y+4-enemy.h;enemy.hp=enemy.maxHp;
   h.step(a,1/60);
-  for(let i=0;i<200&&(enemy.hp===enemy.maxHp||Math.abs(o.px-x)<100);i++){
+  for(let i=0;i<850&&(enemy.hp===enemy.maxHp||Math.abs(o.px-x)<100);i++){
     p.roll=1;h.step(a,1/60);
   }
   expect(enemy.hp).toBeLessThan(enemy.maxHp);
   expect(p.hp).toBe(p.maxHp);
 });
+
+it('gives a chance on entry but does not keep rolling for a player standing on the rails',()=>{
+  let triggered=0,quiet=0;
+  for(const seed of Array.from({length:18},(_,i)=>i)){
+    const r=generateRegion(rules,1,seed,undefined,'compact-flat-biome');
+    const g=new Expedition(worldFixture(base,r,new URLSearchParams()),r),h=g.hazards;
+    const o=h.items.find(h=>h.track?.tunnels)!,tr=o.track!,x=(tr.start+tr.end)/2;
+    g.setPosition([x,tr.ys[Math.round(Math.abs(x-tr.start)/32)]]);
+    h.step(g.arena,1/60);
+    if(o.state==='warning')triggered++;
+    else{
+      quiet++;
+      for(let i=0;i<120;i++)h.step(g.arena,1/60);
+      expect(o.state).toBe('idle');
+    }
+  }
+  expect(triggered).toBeGreaterThan(0);
+  expect(triggered).toBeLessThan(quiet);
+},20000);

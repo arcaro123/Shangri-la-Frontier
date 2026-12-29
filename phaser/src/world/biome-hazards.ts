@@ -150,14 +150,29 @@ export function cartLamps(tr:Track){
 export function cartInsideMouth(o:BiomeHazard){
   return o.kind==='cart'&&o.track?.tunnels&&Math.min(Math.abs(o.px-o.track.start),Math.abs(o.px-o.track.end))<19;
 }
+const cartEntryChance=.2;
+type CartTraffic={random:number;wait:number;onRail:boolean;warned:boolean};
+function trafficRoll(t:CartTraffic){
+  t.random=(Math.imul(t.random,1664525)+1013904223)>>>0;
+  return t.random/4294967296;
+}
 export function crystalDelay(o:BiomeHazard){return o.size>=32?.48:.31}
 export class BiomeHazards{
   readonly items:BiomeHazard[];
   private readonly impacts=new WeakMap<BiomeHazard,WeakMap<Enemy,number>>();
+  private readonly traffic=new WeakMap<BiomeHazard,CartTraffic>();
   clock=0;
   traction=1;
   notice?:string;
-  constructor(private readonly region:Region){this.items=hazardPlan(region)}
+  constructor(private readonly region:Region){
+    this.items=hazardPlan(region);
+    for(const o of this.items)if(o.track?.tunnels)this.traffic.set(o,this.newTraffic(o));
+  }
+  private newTraffic(o:BiomeHazard){
+    const t={random:(Math.imul(this.region.seed,0x45d9f3b)^Math.imul(o.x,0x9e3779b1))>>>0,wait:0,onRail:false,warned:false};
+    t.wait=5+trafficRoll(t)*4;
+    return t;
+  }
   /** The falling-crystal cue gets an attack window of its own. Exclude
    * traps in another gallery and leave already committed enemies alone. */
   crystalWindow({tiles}:Arena,x:number,feet:number){
@@ -165,7 +180,13 @@ export class BiomeHazards{
       (o.state==='warning'||o.state==='moving')&&Math.abs(o.x-x)<116&&Math.abs(o.y-feet)<68&&
       tiles.clear(x,feet-28,o.x,o.y-28));
   }
-  reset(){for(const o of this.items){o.state='idle';o.time=0;o.px=o.x;o.py=o.y};this.traction=1}
+  reset(){
+    for(const o of this.items){
+      o.state='idle';o.time=0;o.px=o.x;o.py=o.y;
+      if(o.track?.tunnels)this.traffic.set(o,this.newTraffic(o));
+    }
+    this.traction=1;
+  }
   light(a:Arena){
     const {p,tiles}=a;
     const o=this.items.find(o=>o.kind==='dark'&&!o.used&&Math.abs(p.cx-(o.x-o.span+14))<27&&Math.abs(p.y+p.h-o.y)<42&&tiles.clear(p.cx,p.cy,o.x-o.span+14,o.y-29));
@@ -221,23 +242,38 @@ export class BiomeHazards{
         if(!o.used&&o.time>=1.15){this.traction=.68;hit(o,o.x,o.y-60,o.span*2,64,1)}
         continue;
       }
+      const tr=o.track,traffic=this.traffic.get(o);
+      let entered=false;
+      if(tr&&traffic){
+        const lo=Math.min(tr.start,tr.end),hi=Math.max(tr.start,tr.end),railY=trackHeight(tr,p.cx);
+        // Hysteresis keeps a footstep at the sill from rolling repeatedly.
+        const margin=traffic.onRail?25:8,vertical=traffic.onRail?100:67;
+        const onRail=p.cx>=lo-margin&&p.cx<=hi+margin&&Math.abs(feet-railY)<vertical&&
+          tiles.clear(p.cx,p.cy,clamp(p.cx,lo,hi),railY-28);
+        entered=onRail&&!traffic.onRail;
+        traffic.onRail=onRail;
+        const ahead=(p.cx-o.px)*o.dir;
+        if(!traffic.warned&&onRail&&(o.state==='warning'||o.state==='moving')&&ahead>=-50&&ahead<=310){
+          traffic.warned=true;a.cues.push('trap_warning');
+          this.notice??='Vagoneta · Surt del rail o salta';
+        }
+      }
       if(o.state==='spent'){
         o.time+=dt;
         if(o.track?.tunnels&&o.time>=7){o.state='idle';o.time=0}
         continue;
       }
       const was=o.state;
-      const tr=o.track;
       if(was==='idle'){
         let trigger=false;
-        if(tr?.tunnels){
+        if(tr&&traffic){
           const lo=Math.min(tr.start,tr.end),hi=Math.max(tr.start,tr.end);
-          trigger=p.cx>=lo-8&&p.cx<=hi+8&&Math.abs(feet-trackHeight(tr,p.cx))<76&&
-            tiles.clear(p.cx,p.cy,clamp(p.cx,lo,hi),trackHeight(tr,p.cx)-28);
+          o.time+=dt;
+          trigger=o.time>=traffic.wait||(entered&&trafficRoll(traffic)<cartEntryChance);
           if(trigger){
             o.dir=o.cartNextDir??o.dir;o.cartNextDir=-o.dir;
             o.px=o.dir>0?lo:hi;o.py=trackHeight(tr,o.px);
-            this.impacts.delete(o);
+            this.impacts.delete(o);traffic.warned=false;traffic.wait=5+trafficRoll(traffic)*4;
           }
         }else if(tr){
           const lead=dx*o.dir;
@@ -255,7 +291,9 @@ export class BiomeHazards{
           if(trigger){o.px=o.x;o.py=o.roof}
         }
         if(trigger){
-          o.state='warning';o.time=0;a.cues.push('trap_warning');
+          o.state='warning';o.time=0;
+          if(traffic)continue; // The fanals still lead the cart; HUD and sound are local.
+          a.cues.push('trap_warning');
           this.notice??=o.kind==='cart'?'Vagoneta · Surt del rail o salta':
             o.kind==='boulder'?'Roca en moviment · Salta al replà elevat':'Cristall a punt de caure · Frena o esquiva';
         }
