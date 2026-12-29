@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
 import type Phaser from 'phaser';
-import {biomeVistas,paintVista,spaceVista,vistaDetailSlots,vistaFoundation,type Vista} from '../src/rendering/biome-vistas';
+import {biomeVistas,paintVista,prepareFortressBays,prepareFortressPiers,spaceVista,vistaDetailSlots,vistaFoundation,type Vista} from '../src/rendering/biome-vistas';
 import {architecturalFootprints,storyWallPlan,terrainBays,type WallBay} from '../src/rendering/terrain-backdrop';
 import {ScenerySpacing,sceneryOverlaps,sceneryBox,fieldReservations,siteScenery} from '../src/rendering/scenery-spacing';
 import {planGallery,platformPostFloor} from '../src/rendering/landscape';
@@ -94,3 +94,42 @@ it('keeps new architectures on solid ground with spare space across the sixteen 
   expect(totals.get(7)).toBeGreaterThan(5);
   expect(galleries).toBeGreaterThan(10);
 },18000);
+
+it('replaces a Fortress recess behind a shrine and drops frames above a one-way bridge',()=>{
+  const make=():Vista=>({kind:6,x:224,y:224,w:400,h:176,motif:12,ceiling:[48,48,48,48]});
+  const shrine=sceneryBox(101,224,31,76);
+  const grid=Array.from({length:8},(_,i)=>i===7?'#'.repeat(14):'.'.repeat(14));
+  // A low platform crosses the otherwise empty middle recess.
+  grid[5]='......==......';
+  const base=new ScenerySpacing([shrine]),v=make(),piers=prepareFortressPiers(v,base,grid);
+  prepareFortressBays(v,base,grid,piers);
+  expect(v.supports?.size).toBe(4);
+  expect(v.reliefBays).toEqual(new Set([0,1]));
+  expect(v.visibleDetails?.has('window-2')).toBe(true);
+  expect(base.placed.slice(1).every(p=>!sceneryOverlaps(p,shrine,0))).toBe(true);
+  const broken=grid.slice();broken[7]='#######..#####';
+  const w=make(),other=new ScenerySpacing();
+  prepareFortressBays(w,other,broken,prepareFortressPiers(w,other,broken));
+  expect(w.reliefBays?.has(1)).toBe(true);
+});
+
+it('retains clean grounded Fortress recesses on both routes without moving props',()=>{
+  const counts=[0,0];
+  const windows=[0,0];
+  for(const seed of [415,31749,31750,31751])for(const v of [1,2] as const){
+    const r=generateRegion(rules,6,seed,undefined,biomeLayout(v));
+    const r0=JSON.stringify([r.objects,r.grid]),hard=fieldReservations(r);
+    const spacing=new ScenerySpacing(hard);
+    for(const vista of biomeVistas(r)){
+      const supports=prepareFortressPiers(vista,spacing,r.grid);
+      prepareFortressBays(vista,spacing,r.grid,supports);
+      counts[v-1]+=supports.length;
+      windows[v-1]+=[...(vista.visibleDetails??[])].filter(d=>d.startsWith('window-')).length;
+    }
+    for(const art of spacing.placed.slice(hard.length))
+      expect(hard.every(o=>!sceneryOverlaps(art,o,0))).toBe(true);
+    expect(JSON.stringify([r.objects,r.grid])).toBe(r0);
+  }
+  for(const n of counts)expect(n).toBeGreaterThan(15);
+  for(const n of windows)expect(n).toBeGreaterThan(4);
+});

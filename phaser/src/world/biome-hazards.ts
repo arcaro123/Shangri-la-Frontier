@@ -124,7 +124,14 @@ export class BiomeHazards{
   readonly items:BiomeHazard[];
   clock=0;
   traction=1;
-  constructor(r:Region){this.items=hazardPlan(r)}
+  constructor(private readonly region:Region){this.items=hazardPlan(region)}
+  /** The falling-crystal cue gets an attack window of its own. Exclude
+   * traps in another gallery and leave already committed enemies alone. */
+  crystalWindow({tiles}:Arena,x:number,feet:number){
+    return this.region.id===4&&this.items.some(o=>o.kind==='crystal'&&
+      (o.state==='warning'||o.state==='moving')&&Math.abs(o.x-x)<116&&Math.abs(o.y-feet)<68&&
+      tiles.clear(x,feet-28,o.x,o.y-28));
+  }
   reset(){for(const o of this.items){o.state='idle';o.time=0;o.px=o.x;o.py=o.y};this.traction=1}
   light(a:Arena){
     const {p,tiles}=a;

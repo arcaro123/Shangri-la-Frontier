@@ -50,12 +50,12 @@ export class ScenerySpacing{
     }
     this.placed.push(b);
   }
-  clear(b:SceneryFootprint,gap=SCENERY_GAP){
+  clear(b:SceneryFootprint,gap=SCENERY_GAP,shared?:ReadonlySet<SceneryFootprint>){
     for(let i=Math.floor((b.left-gap)/BUCKET);i<=Math.floor((b.right+gap)/BUCKET);i++)
-      if(this.bins.get(i)?.some(o=>sceneryOverlaps(b,o,gap)))return false;
+      if(this.bins.get(i)?.some(o=>!shared?.has(o)&&sceneryOverlaps(b,o,gap)))return false;
     return true;
   }
-  try(b:SceneryFootprint,gap=SCENERY_GAP){if(!this.clear(b,gap))return false;this.reserve(b);return true}
+  try(b:SceneryFootprint,gap=SCENERY_GAP,shared?:ReadonlySet<SceneryFootprint>){if(!this.clear(b,gap,shared))return false;this.reserve(b);return true}
 }
 
 export function hazardScenery(o:BiomeHazard):SceneryFootprint[]{

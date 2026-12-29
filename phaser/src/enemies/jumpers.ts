@@ -106,13 +106,16 @@ function slime(e:Enemy,a:Arena,dt:number,canStart:boolean){
   }
 }
 
-function spider(e:Enemy,a:Arena,dt:number,canStart:boolean){
+function spider(e:Enemy,a:Arena,dt:number,canStart:boolean,holdOverhead:boolean){
   const p=a.p,dx=p.cx-e.cx,dy=p.cy-e.cy;
   switch(e.state){
     case 'hang':
       e.vx=e.vy=0;
       e.y=e.anchorY+18+Math.sin(e.time*2)*2;
       if(Math.abs(dx)<150&&dy>0&&a.tiles.clear(e.cx,e.cy,p.cx,p.cy)){
+        // Do not announce a second danger from the ceiling while a local
+        // crystal is already mid-telegraph. Let a committed drop finish.
+        if(holdOverhead&&e.timer<=0)break;
         // Hanging spiders need the same chance to react as ground attackers.
         // Leave the native reference recording untouched.
         if(a.enemyPolish){
@@ -150,7 +153,7 @@ function spider(e:Enemy,a:Arena,dt:number,canStart:boolean){
   }
 }
 
-export function jumperAI(e:Enemy,a:Arena,dt:number,canStart:boolean):void{
+export function jumperAI(e:Enemy,a:Arena,dt:number,canStart:boolean,holdOverhead=false):void{
   if(e.spec.sheet==='slime')slime(e,a,dt,canStart);
-  else if(e.spec.sheet==='spider')spider(e,a,dt,canStart);
+  else if(e.spec.sheet==='spider')spider(e,a,dt,canStart,holdOverhead);
 }

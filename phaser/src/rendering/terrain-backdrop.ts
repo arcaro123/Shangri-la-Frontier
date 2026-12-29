@@ -1,6 +1,6 @@
 import {wallCourses} from './wall-surface';
-import {ScenerySpacing,sceneryOverlaps} from './scenery-spacing';
-import {biomeVistas,paintVista,spaceVista,underVista,vistaPiers,type Vista} from './biome-vistas';
+import {ScenerySpacing} from './scenery-spacing';
+import {biomeVistas,paintVista,prepareFortressBays,prepareFortressPiers,spaceVista,underVista,type Vista} from './biome-vistas';
 import {InlaidScenery} from './inlaid-scenery';
 import {paintFortressElevation,selectFortressElevations,type FortressWall} from './fortress-masonry';
 import type Phaser from 'phaser';
@@ -157,9 +157,10 @@ export class TerrainBackdrop{
     this.p=terrainColors(r.theme);
     this.doors=doorSettings(r);
     this.vistas=biomeVistas(r);
-    if(spacing)for(const v of this.vistas){
-      if(v.kind===6)spaceVista(v,spacing,footprints,r.grid);
-      for(const pier of vistaPiers(v))spacing.reserve(pier);
+    const supports=new Map<Vista,SceneryFootprint[]>();
+    if(spacing){
+      for(const d of this.doors)spacing.reserve({left:d.left-6,right:d.right+6,top:Math.min(d.top,d.y-142),bottom:d.y});
+      for(const v of this.vistas)if(v.kind===6)supports.set(v,prepareFortressPiers(v,spacing,r.grid));
     }
     this.bays=terrainBays(r,this.doors).filter(b=>!underVista(b,this.vistas));
     const fortress=r.theme==='fortalesa'?selectFortressElevations(this.bays,footprints):new Map<WallBay,FortressWall>();
@@ -181,15 +182,7 @@ export class TerrainBackdrop{
       const storyBoxes=stories.map(storyFootprint);
       for(const v of this.vistas){
         if(v.kind!==6)spaceVista(v,spacing,[...footprints,...storyBoxes],r.grid);
-        else if(v.reliefBays){
-          // Reserve a fortress window early, but never draw the larger
-          // arch behind a scene which fitted elsewhere inside its bay.
-          for(const [i,pier] of vistaPiers(v).slice(0,3).entries()){
-            const next=vistaPiers(v)[i+1];
-            if(storyBoxes.some(p=>sceneryOverlaps(p,{left:pier.right,right:next.left,top:v.y-v.h,bottom:v.y},3)))
-              v.reliefBays.add(i);
-          }
-        }
+        else prepareFortressBays(v,spacing,r.grid,supports.get(v)??[]);
       }
     }
     this.inlaid=new InlaidScenery(r,stories);

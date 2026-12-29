@@ -156,7 +156,7 @@ export class Arena{
       fireWeapon(this,a,damage);
     }
   }
-  step(dt:number,inp:Input){
+  step(dt:number,inp:Input,crystalWindow=false){
     const tick=this.ticks;
     if(this.p.hp>0)this.liveTicks++;
     if(this.firstAttackInput===null&&inp.held.has('attack'))this.firstAttackInput=tick;
@@ -177,6 +177,7 @@ export class Arena{
       }else if(this.guardian&&e===this.guardian.e){
         this.guardian.step(alive?e.advanceEffects(dt):dt,this.p,this.tiles,dt);
       }else{
+        const crystalField=crystalWindow&&!e.encounterBounds&&e.spec.id.startsWith('field-');
         const nearby=this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack'||x.state==='charge'||x.state==='air'||x.state==='leap'||x.state==='slam'||x.state==='drop'||x.state==='land_attack')
           &&Math.abs(x.cx-e.cx)<520&&Math.abs(x.cy-e.cy)<200).length;
         e.step(dt,this.p,this.f,this.tiles,enemy=>{
@@ -184,7 +185,7 @@ export class Arena{
           const aimX=this.enemyPolish?enemy.tx:this.p.cx,aimY=this.enemyPolish?enemy.ty:this.p.cy;
           const dx=aimX-enemy.cx,dy=aimY-enemy.cy-4,n=Math.hypot(dx,dy)||1;
           this.shot(enemy.cx+enemy.face*12,enemy.cy-4,dx/n*430,dy/n*430,enemy.spec.dmg,0,true,16,6,2.5);
-        },nearby<2,budget,this);
+        },nearby<(crystalField&&Math.abs(e.cx-this.p.cx)<460&&Math.abs(e.cy-this.p.cy)<145?1:2),budget,this,crystalField);
       }
       if(alive&&e.dead)this.defeated(e);
     }

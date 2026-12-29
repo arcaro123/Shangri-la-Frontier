@@ -3,7 +3,7 @@ import type Phaser from 'phaser';
 import {TILE,type BiomeRoom,type Region} from '../world/region';
 
 type Graphics=Phaser.GameObjects.Graphics;
-export type Vista={x:number;y:number;w:number;h:number;kind:number;motif:number;ceiling?:number[];visibleDetails?:Set<string>;reliefBays?:Set<number>};
+export type Vista={x:number;y:number;w:number;h:number;kind:number;motif:number;ceiling?:number[];visibleDetails?:Set<string>;reliefBays?:Set<number>;supports?:Set<number>};
 const C=[
   [0x30374c,0x293347,0x1d2b3a,0x766573,0x93a0ab], // limestone and underground sea
   [0x544238,0x453731,0x322722,0x977044,0xc0a276], // mine timbers
@@ -47,6 +47,44 @@ export function vistaPiers(v:Vista):SceneryFootprint[]{
     const x=v.x+v.w*(u/400-.5),half=13*v.w/400;
     return {left:x-half,right:x+half,top:v.ceiling?.[i]??v.y-v.h,bottom:v.y};
   });
+}
+
+function fortressPocket(v:Vista,i:number):SceneryFootprint{
+  const x=(u:number)=>v.x+v.w*(u/400-.5);
+  const top=(i===1?15:27);
+  const left=pierXs[i],right=pierXs[i+1];
+  // Include the stone rim and its sill, not only the window cut into it.
+  return {left:x(left+4)-2,right:x(right-4)+2,top:v.y-v.h+v.h*top/200-2,bottom:v.y};
+}
+
+export function prepareFortressPiers(v:Vista,spacing:ScenerySpacing,grid:readonly string[]){
+  const supports=vistaPiers(v);
+  v.supports=new Set();
+  for(const [i,pier] of supports.entries()){
+    if(!vistaFoundation(grid,pier)||!spacing.try(pier,6))continue;
+    v.supports.add(i);
+  }
+  return supports.filter((_,i)=>v.supports!.has(i));
+}
+
+/** The wall pocket is secondary to objects and authored reliefs. Railings
+ * and one-way platforms are not a footing for masonry. Adjacent columns
+ * may share the outside rim of their own arch, but no other separation. */
+export function prepareFortressBays(v:Vista,spacing:ScenerySpacing,grid:readonly string[],piers:readonly SceneryFootprint[]){
+  v.visibleDetails=new Set();v.reliefBays=new Set();
+  const structure=new Set(piers);
+  for(let i=0;i<3;i++){
+    const box=fortressPocket(v,i);
+    if(!vistaFoundation(grid,box)||!spacing.try(box,6,structure)){
+      v.reliefBays.add(i);continue;
+    }
+    v.visibleDetails.add('window-'+i);
+  }
+  const cloth=vistaDetailSlots(v).find(d=>d.key==='cloth')!;
+  // The tapestry is attached to one of the accepted piers, not left
+  // dangling in a suppressed bay next to a real chest or relief.
+  if(v.supports?.has(2)&&(v.visibleDetails.has('window-1')||v.visibleDetails.has('window-2'))&&
+    spacing.try(cloth.box,4,structure))v.visibleDetails.add('cloth');
 }
 
 type MinePost={key:string;left:number;right:number;top:number};
@@ -148,7 +186,9 @@ export function paintVista(g:Graphics,v:Vista){
     [5,195,5,72,23,48,66,33,116,22,167,4,245,4,287,22,337,33,381,49,397,72,397,195],
     [4,193,4,82,29,52,84,38,107,24,164,22,194,36,223,21,284,24,322,37,374,47,395,76,395,195],
   ];
-  if(v.kind!==6){
+  // Built interiors keep their continuous planks or masonry. A solid
+  // backing plate read as a rectangle pasted behind the reliefs.
+  if(![1,5,6,7].includes(v.kind)){
     shape(near,boundaries[v.kind],.42);
     shape(air,boundaries[v.kind].map((p,i)=> i%2?p*.94+9:18+p*.91),.69);
   }
@@ -238,7 +278,7 @@ export function paintVista(g:Graphics,v:Vista){
         // rising behind its frame. Keep the piers carrying the ceiling.
         if(v.reliefBays?.has(j))continue;
         const left=piers[j],right=piers[j+1],cx=(left+right)/2,w=(right-left)/2-12;
-        const top=25+(j===1?-5:7),base=181+(j===1?4:0);
+        const top=25+(j===1?-5:7),base=198;
         shape(mortar,arch(cx,w+8,top-5,base+2),.87);
         shape(0x6a5454,arch(cx,w+5,top,base),.90);
         shape(voidStone,arch(cx,w-2,top+8,base),.94);
@@ -264,8 +304,9 @@ export function paintVista(g:Graphics,v:Vista){
           box(far,x,y,w2,1,.43);
       }
       for(const [i,x] of piers.entries()){
+        if(v.supports&&!v.supports.has(i))continue;
         const roof=v.ceiling?.[i]??oy;
-        const sy=Math.min(4,Math.round((roof-oy)/k));
+        const sy=Math.round((roof-oy)/k);
         box(mortar,x-9,sy,19,194-sy,.84);
         box(slate,x-6,sy,13,195-sy,.93);
         box(0x63535a,x-5,sy,4,191-sy,.87);
@@ -277,9 +318,9 @@ export function paintVista(g:Graphics,v:Vista){
         }
         box(0x57454b,x-12,54,24,7,.90);
         box(warm,x-10,54,20,2,.78);
-        box(mortar,x-13,186,25,11,.99);
+        box(mortar,x-13,186,25,14,.99);
         box(0x8b6a60,x-11,186,21,2,.71);
-        box(0x65545a,x-12,194,24,3,.88);
+        box(0x65545a,x-12,194,24,6,.88);
       }
       // A hanging cloth is fastened to a real pier. Depth and stonework
       // continue past it; props at ground level remain in front.
@@ -300,10 +341,10 @@ export function paintVista(g:Graphics,v:Vista){
         slit(x+43,y+30,19,45,0x95b6a8);
         box(edge,x-2,137,108,6,.83);box(near,x+3,166,98,19);
       }
-      box(0x50898e,12,144,377,46,.41);tide(139);break;
+      tide(139);break;
   }
   // Edge fragments and broken horizontal seams share the wall palette.
-  for(let i=0;i<23;i++){
+  for(let i=0;i<(v.kind===1?7:23);i++){
     const n=hash(v.motif,i+99),x=14+n%370,y=36+(n>>>8)%149;
     box(i%4?far:edge,x,y,3+n%8,i%5?1:2,i%4?.45:.35);
   }

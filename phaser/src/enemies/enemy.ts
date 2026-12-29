@@ -147,7 +147,7 @@ export class Enemy implements Body{
     return dt;
   }
   enter(state:EnemyState,timer:number){if(this.state!==state){this.previousState=this.state;this.visualStateAt=this.time;this.visualDuration=Math.max(.01,timer)}this.state=state;this.timer=timer;this.age=0;this.struck=false;if(state==='windup')this.aimLocked=false}
-  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1},a?:Arena){
+  step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1},a?:Arena,holdOverhead=false){
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const startTime=this.time;
     variantTick(this,dt);
@@ -192,7 +192,7 @@ export class Enemy implements Body{
     else if(this.stun>0){this.stun-=dt;this.vx=approach(this.vx,0,900*dt)}
     else if(this.state==='bones'){this.timer-=dt;this.vx=0;if(this.timer<=0){this.hp=this.maxHp*.5;this.enter('idle',0);this.cool=.5}}
     else if(this.state==='hurt'){if(this.timer<=0)this.enter('idle',0)}
-    else if(a&&(name==='slime'||name==='spider'))jumperAI(this,a,dt,canStart);
+    else if(a&&(name==='slime'||name==='spider'))jumperAI(this,a,dt,canStart,holdOverhead);
     else if(a&&(name==='knight'||name==='mage'))defenderAI(this,a,dt,canStart);
     else if(a&&(name==='minotaur'||name==='ogre'||name==='golem'))heavyAI(this,a,dt,canStart);
     else if(archer&&rareArcher(this,p,tiles,dt)){}

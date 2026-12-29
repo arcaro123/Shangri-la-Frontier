@@ -57,7 +57,18 @@ export function worldFixture(base:Fixture,r:Region,q:URLSearchParams):Fixture{
   for(const o of r.objects)if(o.kind==='boss'&&o.id)Object.assign(art,challenge(f,o.id,1).art);
   const [x,y]=r.start,player={...base.player,x:x-base.player.w/2,y:y-base.player.h,
     face:r.points[r.main[1]][0]<x/TILE-1?-1:1};
-  const actors=r.enemies.map((s,i)=>profile(f,s,'field-'+i));
+  const crystalField=r.id===4&&r.routeLayout?.startsWith('compact-flat-biome');
+  const actors=r.enemies.map((s,i)=>{
+    const actor=profile(f,s,'field-'+i);
+    // Stalactites add a separate damage source on these routes. Ease the
+    // regular patrols without moving their save IDs or touching encounters.
+    if(crystalField&&!s.elite&&!s.variant){
+      actor.dmg*=.82;
+      actor.hp*=.88;actor.maxHp*=.88;
+      if(actor.contact!==undefined)actor.contact*=.82;
+    }
+    return actor;
+  });
   for(const actor of actors)if(actor.variant){
     for(const [role,count] of Object.entries(f.clips[actor.sheet]))art['motion/rare_'+actor.sheet+'_'+role]=count;
   }
@@ -434,7 +445,7 @@ export class Expedition{
     if(site.reward){this.cells+=site.reward;a.cues.push('pickup')}
     this.transit.prepare(p,a.tiles);
     if(this.transit.riding)p.invuln=Math.max(.15,p.invuln);
-    a.step(dt,this.transit.fixedRide?idle:input);
+    a.step(dt,this.transit.fixedRide?idle:input,this.hazards.crystalWindow(a,p.cx,p.y+p.h));
     this.transit.step(p,dt,a.tiles);
     if(this.transit.found.size>found){
       const h=this.journey?.home;
