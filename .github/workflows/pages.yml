@@ -7,6 +7,7 @@ on:
       - 'shangri-web-part-2.zip'
       - '.github/workflows/pages.yml'
       - 'patches/**'
+      - 'phaser/**'
   workflow_dispatch:
 
 permissions:

@@ -28,7 +28,7 @@ export class MiniMap{
     for(const o of chart.markers(p.cx,p.cy,g.cleared,g.hasExitKey)){
       const dx=Math.round(o.x-x),dy=Math.round(o.y-y);
       if(Math.abs(dx)>23||Math.abs(dy)>10||o.kind==='player')continue;
-      c.fillStyle=({bench:'#ffa25e',chest:'#f7cd6f',opened:'#b1a38f',entry:'#a2cbb1',locked:'#ffc574',exit:'#71e2c1'})[o.kind];
+      c.fillStyle=({bench:'#ffa25e',pillars:'#d5dbf5',pillarsUsed:'#a5a9b5',chest:'#f7cd6f',opened:'#b1a38f',entry:'#a2cbb1',locked:'#ffc574',exit:'#71e2c1'})[o.kind];
       const mx=72+dx*3,my=32+dy*3,gate=o.kind==='locked'||o.kind==='exit';
       if(gate){c.fillRect(mx-1,my-2,5,6);c.fillStyle='#19242c';c.fillRect(mx,my,3,4)}
       else c.fillRect(mx,my,3,3);

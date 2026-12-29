@@ -15,7 +15,7 @@ type Controls={
 };
 const biomes=['Les Profunditats','Les Mines Oblidades','El Pantà Fosc','Les Coves de Gel',
   'Les Coves de Cristall','El Camí cap a la Llum','La Fortalesa Carmesina','La Ciutat Enfonsada'];
-type Symbol='player'|'entry'|'locked'|'exit'|'chest'|'opened'|'bench';
+type Symbol='player'|'entry'|'locked'|'exit'|'chest'|'opened'|'bench'|'pillars'|'pillarsUsed';
 const symbols:Record<Symbol,[string,string,string]>={
   player:['Tu','#87f4b8','M0 -7L6 6L0 3L-6 6Z'],
   entry:['Porta d’entrada','#a2cbb1','M-6 -6V6H6M-3 0H6L2 -4M6 0L2 4'],
@@ -23,6 +23,8 @@ const symbols:Record<Symbol,[string,string,string]>={
   exit:['Porta del següent nivell · Oberta','#71e2c1','M-6 6V-1L0 -6L6 -1V6M-3 1H3L1 -1M3 1L1 3'],
   chest:['Cofre tancat','#f7cd6f','M-6 -4H6V5H-6ZM-6 0H6M0 -1V2'],
   opened:['Cofre obert','#b1a38f','M-6 0H6V5H-6ZM-6 0L-8 -5H4L6 0'],
+  pillars:['Pilars d’armes','#d5dbf5','M-6 5H6M-5 5V0M0 5V-5M5 5V0M-2 -3L0 -5L2 -3'],
+  pillarsUsed:['Pilars esgotats','#a5a9b5','M-6 5H6M-5 5V0M0 5V-2M5 5V0'],
   bench:['Foguera','#ffa25e','M-6 4L-4 -1L-2 1L1 -7L5 -2L6 4L0 6Z'],
 };
 type Marker={kind:Symbol;x:number;y:number};
@@ -113,7 +115,9 @@ export class Chart{
     if(r.id>=0&&this.doorSeen)all.push({kind:locked?'locked':'exit',x:r.portal[0]/TILE,y:(r.portal[1]-24)/TILE});
     r.objects.forEach((o,i)=>{
       if(o.kind==='bench')add('bench',o.x,o.y-16);
-      if(o.kind==='chest')add(cleared.has(i)?'opened':'chest',o.x,o.y-16);
+      const pillars=o.reward?.pillars;
+      if(pillars)add(cleared.has(i)?'pillarsUsed':'pillars',pillars.xs[1],pillars.y-16);
+      else if(o.kind==='chest')add(cleared.has(i)?'opened':'chest',o.x,o.y-16);
     });
     return all.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
   }

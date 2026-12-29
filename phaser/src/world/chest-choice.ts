@@ -1,19 +1,40 @@
-import {chestWeapon} from '../progression/armory';
 import type {Expedition} from './expedition';
-import type {Landmark} from './region';
+import {TILE,type Landmark,type Region} from './region';
 
-export type ChestChoice={index:number;skill:string;weapon?:string};
+export type ChestChoice={index:number;skill:string};
 export type SkillSlot=0|1;
 
-/** Promote one existing weapon chest on newer routes without adding object
- * indices or consuming RNG, so explored maps and old saves pin the same loot. */
-export function pairChestRewards(objects:Landmark[],skills:string[],seed:number,biome:number){
-  const pool=objects.filter(o=>o.kind==='chest'&&o.reward?.kind==='weapon'&&o.reward.vault_guard===undefined&&
+/** Reserve three positions on the same walkable floor without changing save indices. */
+export function placeWeaponPillars(r:Region){
+  const pool=r.objects.filter(o=>o.kind==='chest'&&o.reward?.kind==='weapon'&&o.reward.vault_guard===undefined&&
     !o.reward.curse&&!o.reward.vortex_gallery&&!o.reward.vortex_annex);
-  if(pool.length>1&&skills.length){
-    const reward=pool[(seed+biome*19)%pool.length].reward!;
-    reward.pairedSkill=skills[(seed+biome*7)%skills.length];
+  if(!pool.length||pool.some(o=>o.reward?.pillars))return;
+  const o=pool[(r.seed+r.id*19)%pool.length];
+  let best:{score:number;y:number;xs:[number,number,number]}|undefined;
+  for(let row=2;row<r.h;row++){
+    const y=row*TILE, above=r.grid[row-1],head=r.grid[row-2],floor=r.grid[row];
+    for(let col=4;col<r.w-4;col++){
+      const left=col-4,right=col+4;
+      if(floor.slice(left,right+1)!=='#########'||above.slice(left,right+1)!=='.........'||
+        head.slice(left,right+1)!=='.........')continue;
+      const lo=left*TILE,hi=(right+1)*TILE;
+      const xs:[number,number,number]=[(col-2.5)*TILE,(col+.5)*TILE,(col+3.5)*TILE];
+      const band=(x:number,yy:number,pad:number,h=76)=>x>=lo-pad&&x<=hi+pad&&Math.abs(yy-y)<h;
+      const score=Math.abs(o.x-xs[1])+Math.abs(o.y-y)*2;
+      if(best&&score>=best.score)continue;
+      if(r.objects.some(m=>m!==o&&band(m.x,m.y,12))||
+        r.objects.some(m=>(m.kind==='boss'||m.kind==='ambush')&&m.left!==undefined&&m.right!==undefined&&
+          m.right>=lo&&m.left<=hi&&Math.abs(m.y-y)<120)||
+        [r.start,r.portal].some(([x,yy])=>band(x,yy,40))||
+        (r.exitKey&&band(r.exitKey.x,r.exitKey.y,20))||
+        [...(r.features??[]),...(r.events??[]),...(r.sites??[])].some(m=>band(m.x,m.y,12))||
+        [...(r.climbs??[]),...r.lifts].some(l=>l.x>=lo-24&&l.x<=hi+24&&y>=l.high-48&&y<=l.low+48)||
+        r.secrets.some(({bounds:[x,yy,w,h]})=>x+w>=left&&x<=right&&yy<=row&&yy+h>=row-2)||
+        xs.some(x=>r.decor.some(([,xx,yy,where])=>where==='floor'&&Math.abs(xx-x)<32&&Math.abs(yy-y)<48)))continue;
+      best={score,y,xs};
+    }
   }
+  if(best)o.reward!.pillars={y:best.y,xs:best.xs};
 }
 
 export function equippedSkills(run:Expedition):[string,string]{
@@ -23,14 +44,12 @@ export function equippedSkills(run:Expedition):[string,string]{
 
 export function chestChoice(run:Expedition,index:number):ChestChoice|undefined {
   const o=run.r.objects[index],item=o?.reward;
-  const wanted=item?.kind==='skill'?item.id:item?.pairedSkill;
+  const wanted=item?.kind==='skill'?item.id:undefined;
   const pool=Object.keys(run.f.skills??{});
   if(!o||!item||!wanted||!pool.includes(wanted))return;
   const equipped=equippedSkills(run),start=pool.indexOf(wanted);
   const skill=pool.slice(start).concat(pool.slice(0,start)).find(id=>!equipped.includes(id))??wanted;
-  const weapon=item.pairedSkill&&item.id?
-    chestWeapon(run.f,run.journey?.home,item.id,run.r.seed,run.r.id,o.x,o.y):undefined;
-  return {index,skill,weapon:weapon&&Object.hasOwn(run.f.weapons,weapon)?weapon:undefined};
+  return {index,skill};
 }
 
 export const curseDelay=.90,curseLife=.23;

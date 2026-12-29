@@ -15,10 +15,11 @@ export function swapWeapons(run:Expedition,close:()=>void){
   if(!drop){close();return}
   const {dialog,title,main,nav,cancel,status,add,button}=panel();
   dialog.classList.add('vx-weapon-swap');
-  nav.hidden=true;cancel.textContent='Deixa-la a terra';
+  const pillar=drop.pillar!==undefined;
+  nav.hidden=true;cancel.textContent=pillar?'Torna als pilars':'Deixa-la a terra';
   title('Canvia d’arma');
   dialog.setAttribute('aria-label','Canvia d’arma');
-  status.textContent='Esc · Deixa-la a terra';
+  status.textContent=pillar?'Esc · Surt sense agafar res':'Esc · Deixa-la a terra';
   const dismiss=()=>{
     dialog.onclose=null;loot.cancel();
     if(dialog.open)dialog.close();
@@ -64,7 +65,7 @@ export function swapWeapons(run:Expedition,close:()=>void){
   };
   const currentGear=[gearAt(run.f,run.arena.p.kit,0),gearAt(run.f,run.arena.p.kit,1)] as const;
   const incoming=stats(drop.gear),scale=weaponScale([incoming,...currentGear.map(stats)]);
-  function details(parent:HTMLElement,gear:Gear,place:string){
+  function details(parent:HTMLElement,gear:Gear,place:string,isOffer=false){
     const w=run.f.weapons[gear.id],style=finishOf(gear),data=stats(gear);
     parent.style.setProperty('--finish',tint(style.color));
     const identity=add(parent,'div');identity.className='identity';
@@ -79,16 +80,17 @@ export function swapWeapons(run:Expedition,close:()=>void){
       add(info,'strong',decimal(data[m.id])+m.units);
       const meter=add(info,'span');meter.className='meter';meter.setAttribute('aria-hidden','true');
       add(meter,'span').style.setProperty('--amount',weaponBar(data[m.id],scale[m.id])+'%');
-      if(place==='Arma a terra')add(info,'small',m.better);
+      if(isOffer)add(info,'small',m.better);
     }
     if(w.guardianGift&&w.desc)add(parent,'p',w.desc);
     if(w.proj==='storm_needle')add(parent,'p','Mantén 0,9 s i deixa anar: '+decimal(data.damage*68/16)+' de dany base carregat. Travessa fins a tres enemics.');
     for(const id of gear.mods){const affix=run.f.rules?.affixes[id];if(affix)add(parent,'p',affix[7])}
     if(gear.q===4&&run.f.rules?.legends[gear.id])add(parent,'p',run.f.rules.legends[gear.id][0]);
   }
-  const item=add(main,'article');item.className='pickup';details(item,drop.gear,'Arma a terra');
+  const item=add(main,'article');item.className='pickup';details(item,drop.gear,pillar?'Arma del pilar':'Arma a terra',true);
   add(main,'p','Escala comuna per a cada estadística. Una barra de recuperació més curta vol dir que pots tornar a atacar més aviat.').className='metric-note';
   add(main,'p','Tria quin espai vols substituir. L’arma equipada quedarà a terra i la podràs recuperar.');
+  if(pillar)add(main,'p','Només pots triar una arma dels tres pilars. Si surts ara, encara podràs comparar les altres.');
   const slots=add(main,'section');slots.className='slots';
   for(const slot of [0,1] as const satisfies readonly GearSlot[]){
     const card=add(slots,'article');

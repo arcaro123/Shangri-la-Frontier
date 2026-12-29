@@ -94,20 +94,14 @@ export class Expedition{
   readonly weaponLoot=new WeaponLoot(this);
   pendingChest?:ChestChoice;
   cancelChest(){this.pendingChest=undefined}
-  claimChest(selection:'weapon'|SkillSlot){
+  claimChest(selection:SkillSlot){
     const offer=this.pendingChest,a=this.arena,o=offer&&this.r.objects[offer.index];
     if(!offer||!o||this.cleared.has(offer.index)||a.p.hp<=0||this.active||this.departure)return false;
-    if(selection==='weapon'){
-      if(!offer.weapon)return false;
-      this.weaponLoot.spawn(o,offer.weapon);
-      this.say('Cofre · '+this.f.weapons[offer.weapon].name);
-    }else{
-      const skill=this.f.skills?.[offer.skill],slots=equippedSkills(this);
-      if(!skill||slots.includes(offer.skill))return false;
-      slots[selection]=offer.skill;
-      this.f.classInfo={...this.f.classInfo,skills:slots};
-      this.say('Habilitat equipada · '+skill.name);
-    }
+    const skill=this.f.skills?.[offer.skill],slots=equippedSkills(this);
+    if(!skill||slots.includes(offer.skill))return false;
+    slots[selection]=offer.skill;
+    this.f.classInfo={...this.f.classInfo,skills:slots};
+    this.say('Habilitat equipada · '+skill.name);
     this.cleared.add(offer.index);
     this.cancelChest();
     a.cues.push('chest');
@@ -184,6 +178,7 @@ export class Expedition{
     }
     this.initial=f.actors;
     this.arena=new Arena(f);
+    this.weaponLoot.preparePillars();
     this.transit=new Transit(r,walkableCabins);
     this.pitfalls=new Pitfalls(r);
     this.hazards=new BiomeHazards(r);
@@ -322,7 +317,7 @@ export class Expedition{
     const {p,tiles}=this.arena;
     let best=-1,score=Infinity;
     for(const [i,o] of this.r.objects.entries()){
-      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||this.cleared.has(i))continue;
+      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||o.reward?.pillars||this.cleared.has(i))continue;
       if(o.kind==='lore'&&(!this.transit.found.size||(!this.solved&&(o.id==='return'||o.id==='vault'))))continue;
       const dx=Math.abs(p.cx-o.x),dy=Math.abs(p.cy-o.y+24);
       if(dx>(o.kind==='lore'?38:55)||dy>48||dx+dy>=score||!tiles.clear(p.cx,p.cy,o.x,o.y-24))continue;
@@ -342,7 +337,8 @@ export class Expedition{
     if(this.transit.riding)return '';
     if(this.transit.waiting(p))return 'Espera a la marca · L’ascensor està arribant';
     if(this.nearExitKey())return keyName('KeyG')+'   Agafa la clau del bioma';
-    if(this.weaponLoot.nearest())return keyName('KeyG')+'   Compara les armes';
+    const nearby=this.weaponLoot.nearest();
+    if(nearby)return keyName('KeyG')+'   '+(nearby.pillar===undefined?'Compara les armes':this.f.weapons[nearby.gear.id].name+' · Compara');
     const o=this.r.objects[this.nearest()];
     const l=this.transit.near(p);
     if(l&&o?.kind!=='chest'){
@@ -359,7 +355,6 @@ export class Expedition{
       if(this.guarded(o))return 'Cofre tancat · Derrota el guardià de la cambra';
       const key=keyName('KeyG')+'   ';
       if(o.reward?.curse)return key+'Obre el cofre trampa · Esquiva el pols';
-      if(o.reward?.pairedSkill)return key+'Tria un premi · Arma o habilitat';
       if(o.reward?.kind==='skill')return key+'Compara l’habilitat';
       return key+'Obre el cofre'+(o.reward?.kind==='weapon'?'':' · '+o.name);
     }
