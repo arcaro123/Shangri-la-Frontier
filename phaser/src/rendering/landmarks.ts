@@ -127,7 +127,7 @@ export class Landmarks{
 
   private chest(o:Landmark,i:number,t:number,cleared:boolean){
     const {x,y,reward}=o;
-    const material=reward?.kind==='weapon'?'iron':reward?.kind==='skill'?'gold':'wood';
+    const material=reward?.pairedSkill?'gold':reward?.kind==='weapon'?'iron':reward?.kind==='skill'?'gold':'wood';
     const color=reward?.curse?0xb06ce0:material==='iron'?0x6ec8ff:material==='gold'?0xffdc64:0xffbe5a;
     if(cleared&&!this.opened.has(i))this.opened.set(i,t);
     if(!cleared)this.opened.delete(i);
@@ -143,7 +143,12 @@ export class Landmarks{
     }
     const phase=i*2.39,pulse=prefs.reduceMotion?1:.75+.25*Math.sin(t*3+phase);
     this.glow(x,y-20,stoneMix(color,emberLight,.29),45,.58*pulse);
+    if(reward?.pairedSkill){
+      // A dual latch distinguishes the option chest without another floating sign.
+      this.sparks.fillStyle(0x66c7e8,.95).fillRect(x-9,y-17,4,4).fillStyle(0xa6e4b7,.95).fillRect(x+5,y-17,4,4);
+    }
     if(reward?.curse){
+      this.sparks.fillStyle(0x5c2a75).fillRect(x-12,y-19,24,2).lineStyle(2,0xe39cfd).lineBetween(x-12,y-19,x+12,y-19);
       this.sparks.lineStyle(1,0xd396fc).beginPath().moveTo(x,y-30).lineTo(x+4,y-25)
         .lineTo(x,y-20).lineTo(x-4,y-25).closePath().strokePath();
       this.glow(x,y-25,0xbe6ef5,22,.4+.25*Math.sin(t*4));

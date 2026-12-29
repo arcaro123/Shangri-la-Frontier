@@ -130,52 +130,77 @@ export class SecretView{
       if(o.id.startsWith('stone')){
         const j=Number(o.id.slice(5)),lit=run.solved?run.r.mystery!.answer.includes(j):run.steps.includes(j);
         const foot=secretFooting(r,x,y);
-        if(foot)plinth(g,foot,stone,stoneMix(stone,brass,.68),12);
-        g.fillStyle(dark,.98).fillRoundedRect(x-11,y-39,22,32,4)
-          .fillStyle(stone,.84).fillRoundedRect(x-10,y-38,20,29,3)
-          .lineStyle(1,c,lit?.95:.51).strokeRoundedRect(x-11,y-39,22,32,4)
-          .fillStyle(dark,.92).fillCircle(x,y-23,9)
-          .fillStyle(c,lit?.25:.05).fillCircle(x,y-23,9)
-          .lineStyle(1.7,lit?0xffefd0:c,lit?.98:.85);
-        const glyph=symbols[r.id][j];
-        if(glyph.length)path(g,x,y-23,glyph);
-        else g.strokeCircle(x,y-23,5).lineBetween(x-7,y-23,x-10,y-23).lineBetween(x+7,y-23,x+10,y-23)
-          .lineBetween(x,y-30,x,y-33).lineBetween(x,y-16,x,y-13);
-        if(lit)g.fillStyle(0xffefd0).fillRect(x-3,y-9,6,2);
+        if(!foot)continue;
+        // A cut standing stone with a shaded bevel. The rune is a shallow
+        // engraving, not a luminous drawing inside a floating marker.
+        const base=foot.y,cap=base-34,hi=stoneMix(stone,brass,.48),edge=stoneMix(stone,ink,.5);
+        plinth(g,foot,stone,hi,7);
+        g.fillStyle(edge).fillPoints([{x:x-10,y:base-6},{x:x-12,y:cap+5},{x:x-7,y:cap},
+          {x:x+7,y:cap},{x:x+11,y:cap+4},{x:x+10,y:base-6}],true)
+          .fillStyle(stone).fillRect(x-9,cap+6,17,base-cap-13)
+          .fillStyle(hi).fillRect(x-7,cap+3,14,2).fillRect(x-9,cap+7,2,base-cap-12)
+          .fillStyle(ink,.55).fillRect(x+6,cap+9,2,base-cap-17);
+        const glyph=symbols[r.id][j],gy=cap+17;
+        const carve=(dy:number)=>glyph.length?path(g,x,gy+dy,glyph):
+          g.strokeCircle(x,gy+dy,5).lineBetween(x-7,gy+dy,x-9,gy+dy).lineBetween(x+7,gy+dy,x+9,gy+dy);
+        g.lineStyle(2.4,ink,.95);carve(-1);
+        g.lineStyle(1.05,lit?0xffe6a3:hi,lit?.98:.89);carve(0);
+        // Copper lug holds the seal closed until its stone engages.
+        g.fillStyle(ink).fillRect(x-4,base-9,8,3)
+          .fillStyle(lit?0xe9a64d:stoneMix(stone,brass,.32)).fillRect(x-3,base-9,6,1);
         continue;
       }
       if(o.id==='clue'){
         facade(g,r,x,y,stone,c);
         const foot=secretFooting(r,x,y);
         if(foot)plinth(g,foot,stone,brass,24);
-        g.fillStyle(dark,1).fillRoundedRect(x-17,y-35,34,20,4)
-          .fillStyle(stoneMix(stone,brass,.25),1).fillRoundedRect(x-15,y-34,30,17,3)
-          .lineStyle(1,c,.9).strokeRoundedRect(x-17,y-35,34,20,4)
-          .fillStyle(0xdbbf8a,.95).fillRect(x-10,y-32,20,10)
-          .fillStyle(0x443020,.93).fillRect(x,y-32,1,10);
-        g.lineStyle(1,0x443020,.85);
-        path(g,x,y,[-8,-29,-3,-28]);path(g,x,y,[3,-28,8,-29]);
-        path(g,x,y,[-8,-26,-3,-25]);path(g,x,y,[3,-25,8,-26]);
+        if(!foot)continue;
+        const yy=foot.y,edge=stoneMix(stone,brass,.53);
+        // Tilted stone reading desk with an incised slab rather than an
+        // illustrated HUD book. Scratches are part of the stone material.
+        g.fillStyle(dark).fillPoints([{x:x-17,y:yy-22},{x:x-12,y:yy-36},{x:x+12,y:yy-36},{x:x+17,y:yy-22}],true)
+          .fillStyle(stoneMix(stone,brass,.22)).fillPoints([{x:x-14,y:yy-24},{x:x-10,y:yy-34},
+            {x:x+10,y:yy-34},{x:x+14,y:yy-24}],true)
+          .fillStyle(edge).fillRect(x-13,yy-25,26,1);
+        for(let i=0;i<3;i++){
+          const z=yy-32+i*3;
+          g.fillStyle(ink,.78).fillRect(x-7,z,5-i%2,1).fillRect(x+2,z,4+i%2,1);
+        }
         const n=r.mystery!.rule==='switch'?3:r.mystery!.answer.length;
         const wrong=age<.8&&run.secretPulse?.kind==='wrong';
-        for(let i=0;i<n;i++){
-          const k=x+(i-(n-1)/2)*17,z=y-62;
-          const filled=r.mystery!.rule==='switch'?(run.solved?r.mystery!.answer:run.steps).includes(i):run.solved||i<run.steps.length;
-          g.fillStyle(stoneMix(stone,brass,.42),.94).fillRoundedRect(k-7,z-7,14,14,3)
-            .fillStyle(dark,.95).fillCircle(k,z,5)
-            .lineStyle(1.4,wrong?0xff8a91:c,filled?1:.69).strokeCircle(k,z,5);
-          if(filled){
-            g.fillStyle(0xffe6aa).fillTriangle(k,z-4,k-3,z,k+3,z).fillTriangle(k,z+4,k-3,z,k+3,z);
-            g.fillRect(k-2,z+5,4,1);
+        // Physical catch plate, anchored on the real center footing and
+        // clipped to the air if the vault's ceiling is irregular.
+        const bearing=secretFooting(r,x,y,18);
+        const z=yy-47;
+        if(bearing&&z-6>=bearing.roof){
+          const half=n*6+4;
+          g.fillStyle(ink).fillRect(x-4,z+4,8,7).fillStyle(edge,.82).fillRect(x-3,z+5,2,6);
+          for(const a of visibleStone(r,x-half,z-6,half*2,12)){
+            g.fillStyle(ink,.98).fillRect(a.x,a.y,a.w,a.h);
           }
-          if(wrong){path(g,k,z,[-3,-3,3,3]);path(g,k,z,[3,-3,-3,3]);}
+          g.fillStyle(edge).fillRect(x-half+1,z-5,half*2-2,2);
+          for(let i=0;i<n;i++){
+            const k=x+(i-(n-1)/2)*12;
+            const filled=r.mystery!.rule==='switch'?(run.solved?r.mystery!.answer:run.steps).includes(i):run.solved||i<run.steps.length;
+            g.fillStyle(stoneMix(stone,brass,.48)).fillRect(k-4,z-3,8,7)
+              .fillStyle(ink).fillRect(k-3,z-2,6,5)
+              .fillStyle(wrong?0xb65a49:filled?0xe8b765:stoneMix(stone,brass,.23)).fillRect(k-2,z-(filled?2:0),4,filled?5:3);
+            if(filled)g.fillStyle(0xffdf9a).fillRect(k-2,z-2,4,1);
+          }
         }
         if(!this.light.visible)this.light.setTint(c).setAlpha(.13).setDisplaySize(116,116).setPosition(x,y-54).setVisible(true);
       }
       if(o.id==='return'&&run.solved){
-        g.fillStyle(dark,.94).fillRoundedRect(x-13,y-25,26,25,4)
-          .lineStyle(1.8,c,.94).strokeRoundedRect(x-13,y-25,26,25,4);
-        path(g,x,y,[6,-9,-7,-9,-7,-19,0,-19,-7,-19,-3,-23,-7,-19,-3,-15]);
+        const foot=secretFooting(r,x,y,10);
+        if(foot){
+          const yy=foot.y,edge=stoneMix(stone,brass,.55);
+          plinth(g,foot,stone,edge,8);
+          g.fillStyle(ink).fillRect(x-8,yy-21,16,15)
+            .fillStyle(stoneMix(stone,brass,.26)).fillRect(x-7,yy-20,14,12)
+            .fillStyle(edge).fillRect(x-7,yy-20,14,1);
+          g.lineStyle(1.3,ink,.96);path(g,x,yy,[-4,-13,4,-13,4,-16]);
+          g.lineStyle(1.1,edge);path(g,x,yy,[-2,-16,-5,-13,-2,-10]);
+        }
       }
       if(o.id==='vault'){
         const glow=run.solved&&!run.secretReward&&!run.secretOffering;
@@ -196,26 +221,20 @@ export class SecretView{
       if(!onscreen(x,y))return;
       const style=finishOf(gear),color=style.color,active=run.secretPad===i;
       const foot=secretFooting(r,x,y);
-      if(foot)plinth(g,foot,stone,color);
-      g.fillStyle(ink,.95).fillRoundedRect(x-17,y-22,34,7,2)
-        .lineStyle(1.4,color,active?1:.79).strokeEllipse(x,y-18,34,9)
-        .lineBetween(x-8,y-13,x+8,y-13);
-      const h=y-36-(prefs.reduceMotion?0:Math.sin(time*3+i*Math.PI)*1.6);
-      g.fillStyle(0x131a26,.95).fillRoundedRect(x-18,h-16,36,33,7)
-        .lineStyle(1.2,color,.74).strokeRoundedRect(x-18,h-16,36,33,7);
-      const key='hud-weapon_'+gear.id;
+      if(!foot)return;
+      const yy=foot.y,h=yy-20,key='hud-weapon_'+gear.id,bracket=stoneMix(stone,brass,.58);
+      // The weapon sits inside a shallow stone cradle. No square frame,
+      // suspended glyph, or orbit: the metal progress channel is in the base.
+      plinth(g,foot,stone,bracket,17);
+      g.fillStyle(ink).fillRect(x-14,yy-18,28,5)
+        .fillStyle(stoneMix(stone,brass,.38)).fillRect(x-13,yy-19,26,2)
+        .fillStyle(stoneMix(stone,ink,.38)).fillRect(x-9,yy-14,18,8)
+        .fillStyle(bracket,.88).fillRect(x-9,yy-10,18,1)
+        .fillStyle(ink).fillRect(x-9,yy-8,18,3);
+      if(active)g.fillStyle(color).fillRect(x-8,yy-7,16*run.secretMeter,1);
       const image=this.offers[i]??=this.scene.add.image(x,h,key).setDepth(.73);
       if(image.texture.key!==key)image.setTexture(key);
-      image.setPosition(x,h).setDisplaySize(31,31).setTint(style.tint).setVisible(true);
-      // A linked pair of stones: losing one choice closes both. Holding
-      // still fills a short arc; walk off before it completes to defer.
-      const k=h-21;
-      if(i===0){g.lineStyle(1,color,.9);path(g,x,k,[-7,1,-1,-3,3,-3,-1,3,7,-1]);}
-      else g.fillStyle(color,.93).fillTriangle(x,k-5,x-6,k,x+6,k).fillTriangle(x,k+5,x-6,k,x+6,k);
-      if(active){
-        g.lineStyle(1,0x151925,.9).strokeCircle(x,h,21).lineStyle(2.2,color,1);
-        g.beginPath().arc(x,h,21,-Math.PI/2,-Math.PI/2+Math.PI*2*run.secretMeter).strokePath();
-      }
+      image.setPosition(x,h).setDisplaySize(27,27).setTint(style.tint).setVisible(true);
     });
   }
 }

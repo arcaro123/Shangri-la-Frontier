@@ -1,3 +1,4 @@
+import {fragmentLabel} from '../rendering/memory-fragment';
 import {imageURL} from '../core/fixture';
 import {finishOf,finishedDamage,finishedRecovery} from '../weapons/gear';
 import type {Refuge,Gear} from '../campaign/refuge';
@@ -112,7 +113,7 @@ export function openRefugeService(home:Refuge,service:RefugeService,save:()=>voi
     dialog.querySelector('header small')!.textContent='Refugi dels caminants';
     dialog.querySelector('header h2')!.textContent=service;
     dialog.querySelector('.purse strong')!.textContent=j.cells+' brases';
-    dialog.querySelector('.purse span')!.textContent=j.maxHp+' vida · '+j.fragments+' fragments';
+    fragmentLabel(dialog.querySelector<HTMLElement>('.purse span')!,j.maxHp+' vida · '+j.fragments+' fragments');
     status.textContent=note;
     content.replaceChildren();forward.hidden=service!=='Mutacions';
     forward.textContent='Confirma '+draft.length+'/3 · '+(home.confirmed?'40 brases':'Gratuït');

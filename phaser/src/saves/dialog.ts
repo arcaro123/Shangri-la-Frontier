@@ -1,3 +1,4 @@
+import {fragmentLabel} from '../rendering/memory-fragment';
 import {panel} from '../sanctuary/menu';
 import {stage} from './migrate';
 import {check,readJSON,type Snapshot} from './snapshot';
@@ -23,7 +24,7 @@ export async function saves(done:()=>void,session?:Session){
     const stageArea=add(main,'div');
     function preview(save:Snapshot,notes:string[]){
       stageArea.replaceChildren();const h=save.home;
-      add(stageArea,'h3',(save.run?c.rules.charts[save.run.level].name:'Santuari')+'   ·   '+save.fragments+' fragments');
+      fragmentLabel(add(stageArea,'h3',''),(save.run?c.rules.charts[save.run.level].name:'Santuari')+'   ·   '+save.fragments+' fragments');
       add(stageArea,'p',h.unlocked.length+' armes   ·   '+h.wins+' victòries   ·   '+h.restoration+'/3 restauracions   ·   Llavor '+h.seed);
       for(const line of notes)add(stageArea,'p',line);
       button(stageArea,'Confirma la importació',()=>{

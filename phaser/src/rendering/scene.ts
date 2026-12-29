@@ -47,6 +47,7 @@ import {beastKey,freeBestiary,recordFree} from '../ui/bestiary-record';
 import {privateLab,openWorkbench} from '@vortexLab';
 import {openLoadout} from '../ui/loadout-dialog';
 import {swapWeapons} from '../ui/weapon-swap';
+import {chooseChestReward} from '../ui/chest-choice';
 import {finishOf} from '../weapons/gear';
 import {CombatHud} from './combat-hud';
 import {ArenaAudio} from '../audio/mixer';
@@ -246,6 +247,9 @@ export class CombatScene extends Phaser.Scene{
             if(this.run.weaponLoot.selected){
               this.choosing=true;this.resetCombatInput();
               swapWeapons(this.run,()=>this.resumeGame());
+            }else if(this.run.pendingChest){
+              this.choosing=true;this.resetCombatInput();
+              chooseChestReward(this.run,()=>this.resumeGame());
             }else this.persist();
           }
           return;

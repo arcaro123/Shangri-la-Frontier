@@ -14,7 +14,7 @@ export class MiniMap{
   draw(chart:Chart,g:Expedition,left:number,top:number){
     const show=prefs.minimap&&!g.active;
     this.image.setVisible(show);if(!show)return;
-    const p=g.arena.p,x=Math.floor(p.cx/32),y=Math.floor(p.cy/32),key=[x,y,chart.percent,g.cleared.size,g.unlocked].join('/');
+    const p=g.arena.p,x=Math.floor(p.cx/32),y=Math.floor(p.cy/32),key=[x,y,chart.percent,chart.exitDiscovered,g.cleared.size,g.hasExitKey,g.unlocked].join('/');
     this.image.setPosition(left+631,top+36);
     if(this.last===key)return;
     this.last=key;

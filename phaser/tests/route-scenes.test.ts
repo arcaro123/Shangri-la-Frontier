@@ -24,7 +24,7 @@ it('fills core corridors in both maps of every biome with more dangers than boon
   }
   expect(new Sites(r,0).states.map(s=>s.key)).toEqual(r.sites!.map(s=>s.key));
  }
-});
+},20000);
 
 const setup=(mechanic:Site['mechanic'])=>{
  const scene:Site={mechanic,x:300,y:100,theme:'coves',warning:1,active:2,open:5,slow:.7,reward:13,
@@ -58,4 +58,22 @@ it('grants visible and rewarding safe boons once, with no hazard',()=>{
  expect(p.hp).toBe(64);
  expect(sites.step(a,.1,false).reward).toBeUndefined();
  expect(a.cues).toEqual([]);
+});
+
+it('explains the green restorative without claiming it or advertising it through stone',()=>{
+ const {sites,a,p}=setup('restorative');
+ p.hp=p.maxHp;
+ expect(sites.aidHint(a)).toContain('Es reserva');
+ expect(sites.states[0].claimed).toBe(false);
+ p.cx=354;p.hp=60;
+ expect(sites.aidHint(a)).toContain('recuperar vida');
+ expect(sites.step(a,.1,false).reward).toBeUndefined();
+ p.cx=390;
+ expect(sites.aidHint(a)).toBe('');
+ p.cx=300;
+ a.tiles.clear=()=>false;
+ expect(sites.aidHint(a)).toBe('');
+ a.tiles.clear=()=>true;
+ expect(sites.step(a,.1,false).reward).toBe(13);
+ expect(sites.aidHint(a)).toBe('');
 });

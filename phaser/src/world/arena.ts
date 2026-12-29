@@ -17,7 +17,7 @@ import {shotPool,shoot,fireWeapon,stepProjectiles,explode} from '../combat/proje
 export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
-export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'};
+export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'|'chest-curse'};
 export class Arena{
   /** Opt in for gameplay. The unmodified mode is used by native comparison traces. */
   enemyPolish=false;

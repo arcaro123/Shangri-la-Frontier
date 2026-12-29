@@ -1,5 +1,5 @@
 import type {Fixture,Weapon} from '../core/types';
-import {heldRelicArt} from './held-relic-art';
+import {heldRelicArt,relicHUDArt} from './held-relic-art';
 const defs=[
 ['CapitaBoss',0,0,'dent_ogre','Dent de l’Ogre','daga',9,'b8ded4','El primer encert després d’esquivar escurça en 0,25 s la recàrrega de l’esquiva.'],
 ['DragonBoss',1,0,'buf_fornal','Buf de la Fornal','bacul_foc',21,'ff9759','La brasa esclata contra un enemic o una paret i destrueix projectils hostils a prop.'],
@@ -28,24 +28,13 @@ export function addGuardianArms(f:Fixture):Fixture{
  }
  return {...f,weapons,weaponArt,rules};
 }
-const shapes=[
-'M4 20h6v-4h3v-4h4V8h4V4h7v7h-3v5h-5v4h-5v5h-4v4H5v-6H2v-3z',
-'M4 27h3v-4h4v-4h4v-4h4v-4h-2V6h3V2h7v4h3v7h-3v4h-5v4h-4v4h-4v4h-4v2H4z',
-'M3 25h5v-6h5v-4h5v-3h4V8h4V4h-4V1h7v4h2v7h-4v5h-5v4h-6v4h-4v4H3z',
-'M3 25h5v-5h5v-4h3v-4h3V8h4V4h4V1h4v5h-3v4h-4v4h-4v5h-5v4h3v4h-5v-3h-3v5H3z',
-'M3 25h6v-4h4v-4h3v-4h-4V6h4V3h5V1h6v4h4v8h-4v4h-5v3h-5v4h-4v4H9v3H3z',
-'M3 25h5v-5h-3v-4h5v4h4v-4h3v-5h3V6h4V2h6v7h-4v4h-4v5h-4v4h4v5h-5v-3h-4v4h-4v3H3z',
-'M5 7h3V3h5v3h6V2h5v5h5v13h-3v5h-4v4h-5v3h-4v-4H8v-4H4v-5H2V7z',
-'M2 25h5v-4h5v-4H7v-4H3V7h5v4h5v4h4v-4h4V6h-4V2h6v4h4v8h-3v5h-5v4h-5v4h-5v4H2z',
-'M3 27h4v-4h4v-4h5v-5h5v-4h4V6h-8v4h-5v4H7V7h4V3h7V1h8v3h5v10h-4v6h-6v4h-5v4h-6v4H3z'];
 const images=new Map<string,string>();
 export function guardianArt(key:string){
  const [,kind,id]=/^(hud-weapon_|weapon_)([a-z_]+)$/.exec(key)??[];
  const d=guardianRelic(id);if(!d)return;
  const ready=images.get(key);if(ready)return ready;
- const hud=kind==='hud-weapon_';
- if(!hud){const result=heldRelicArt(id,'#'+d.color);if(result){images.set(key,result);return result}}
- const plate=hud?'<path fill="#334157" d="M7 2h18l5 5v18l-5 5H7l-5-5V7z"/><g transform="translate(4 4) scale(.75)">':'';
- const result='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 32 32" shape-rendering="crispEdges">${plate}<path d="${shapes[guardianArms.indexOf(d)]}" fill="#${d.color}" stroke="#1b1729" stroke-width="2" paint-order="stroke"/><path d="M8 24h4v-4h4v-4h4v-4h4V8h3v4h-3v4h-4v4h-4v4h-4v3H8z" fill="#f3f5e1" opacity=".8"/>${hud?'</g>':''}</svg>`);
- images.set(key,result);return result;
+ const color='#'+d.color;
+ const result=kind==='hud-weapon_'?relicHUDArt(id,color):heldRelicArt(id,color);
+ if(result)images.set(key,result);
+ return result;
 }

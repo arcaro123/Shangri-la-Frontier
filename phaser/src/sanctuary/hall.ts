@@ -4,6 +4,7 @@ import type {Legacy} from '../narrative/history';
 import {clamp,overlap,type Box} from '../core/types';
 import {contact} from '../combat/attack';
 import {brass,ink,stoneMix} from '../rendering/world-material';
+import {drawMemoryFragment} from '../rendering/memory-fragment';
 import {drawAttackSignal} from '../rendering/attack-signals';
 import type {Expedition} from '../world/expedition';
 import {keyName} from '../ui/preferences';
@@ -36,6 +37,7 @@ export class Hall{
   private kit:Phaser.GameObjects.Graphics;
   private masonry:Phaser.GameObjects.Graphics;
   private warning:Phaser.GameObjects.Graphics;
+  private shardHUD:Phaser.GameObjects.Graphics;
   private readonly temp:Record<string,{temper:ResidentTemper;x:number;y:number;move:Move;face:number}>={};
   private lastTick=-1;
   private readonly wear=new Map<string,ReturnType<typeof sanctuaryWear>>();
@@ -45,6 +47,7 @@ export class Hall{
     this.masonry=scene.add.graphics().setDepth(.05);
     this.kit=scene.add.graphics().setDepth(.96);
     this.warning=scene.add.graphics().setDepth(2.4);
+    this.shardHUD=scene.add.graphics().setDepth(11);
     const label=(x:number,y:number,text:string,size=14)=>scene.add.text(x,y,text,{fontFamily:'sans-serif',fontSize:size+'px',color:'#ffe5ae',
       fontStyle:'bold',backgroundColor:'#101720e0',padding:{x:10,y:5}}).setResolution(1.5).setOrigin(.5,0).setScale(2/3).setDepth(10);
     for(const [id,col] of h.book.bays){
@@ -189,10 +192,12 @@ export class Hall{
     const key=this.near(),person=h.book.people[key??''];
     const line=this.reminder&&this.reminder.until>run.arena.ticks&&Math.abs(this.temp[this.reminder.id].x-px)<155?
       this.reminder.text:'';
-    const hints=['Santuari   ·   '+(place||'Galeria')+'   ·   '+run.journey!.fragments+' fragments',
+    const hints=['Santuari   ·   '+(place||'Galeria')+'   ·   '+run.journey!.fragments+' fragments    ',
       line||(key?'G    '+(person?'Parla amb '+person.name:service(key)):task||keyName('KeyQ')+'   Serveis del santuari'),
       keyName('KeyP')+'   Expedició     ·     '+keyName('KeyQ')+'   Serveis     ·     Esc   Opcions'];
     this.labels.forEach((v,i)=>{if(v.text!==hints[i])v.setText(hints[i]);v.setPosition(left+320,this.top+[53,284,78][i])});
+    const count=this.labels[0];
+    drawMemoryFragment(this.shardHUD.clear(),count.x+count.displayWidth/2-9,count.y+count.displayHeight/2,.72);
   }
   openMap(close:()=>void,id='play'){
     const action=id;

@@ -1,3 +1,4 @@
+import {pairChestRewards} from '../chest-choice';
 import {placeExitKey} from './exit-key';
 import {Journey,schedule} from '../../campaign/journey';
 import {finishFeatures,placeFeatures} from './features';
@@ -103,6 +104,7 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
     if(kind==='ambush')objects.push({kind,x:(left!+right!)/2,y,left,right,wave,reward,name,...(ceiling!==undefined?{ceiling}:{})});
   }
   objects.push(...r.lore,{kind:'portal',x:r.portal[0],y:r.portal[1]});
+  if(routeLayout.startsWith('compact-flat-biome'))pairChestRewards(objects,rules.skills,seed,id);
   finishFeatures(r,plan,enemies);
   markTerritorial(r,enemies,objects);
   const {w,h,chart,start,portal,lifts,secrets,points,edges,main,decor,torches,mystery}=r;

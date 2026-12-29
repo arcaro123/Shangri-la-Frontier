@@ -33,23 +33,43 @@ describe('Fog and exploration chart',()=>{
     const c=new Chart(r),found=new Set<number>(),cleared=new Set<number>();
     const marks=()=>c.markers(...r.start,cleared).map(m=>m.kind);
     c.reveal(...r.start,found);
-    expect(marks()).toEqual(['player','entry','locked','bench']);
+    expect(marks()).toEqual(['player','entry','bench']);
     found.add(0);c.reveal(...r.start,found);
+    expect(marks()).toEqual(['player','entry','chest','bench']);
+    c.reveal(r.portal[0]-30,r.portal[1]-24,found);
     expect(marks()).toEqual(['player','entry','locked','chest','bench']);
     cleared.add(0);cleared.add(1);
     expect(marks()).toEqual(['player','entry','exit','opened','bench']);
   });
-  it('marks an unseen exit without revealing the path and respects both the key and the boss',()=>{
+  it('hides an exit until the player approaches, not after remotely surveying the region',()=>{
     const r={...region,exitKey:{x:4*32,y:4*32,node:'start'},portal:[59*32,39*32] as [number,number]};
     const c=new Chart(r),cleared=new Set<number>();
+    const gate=(key=false)=>c.markers(...r.start,cleared,key).find(m=>m.kind==='locked'||m.kind==='exit');
     c.reveal(...r.start,new Set(),2);
-    const gate=()=>c.markers(...r.start,cleared,false).find(m=>m.kind==='locked'||m.kind==='exit');
+    expect(gate()).toBeUndefined();
+    c.revealArea(r.portal[0],r.portal[1]-24,new Set(),6);
+    expect(c.seen(59,38)).toBe(true);
+    expect(gate(true)).toBeUndefined();
+    c.reveal(r.portal[0]-24,r.portal[1]-30,new Set());
     expect(gate()).toEqual({kind:'locked',x:59,y:38.25});
-    expect(c.seen(59,38)).toBe(false);
-    expect(c.markers(...r.start,cleared,true)).toContainEqual({kind:'locked',x:59,y:38.25});
+    expect(gate(true)?.kind).toBe('locked');
     cleared.add(0);
     expect(gate()?.kind).toBe('locked');
-    expect(c.markers(...r.start,cleared,true)).toContainEqual({kind:'exit',x:59,y:38.25});
-    expect(c.seen(59,38)).toBe(false);
+    expect(gate(true)?.kind).toBe('exit');
+    const next=new Chart(r);
+    next.restore(c.save(),c.exitDiscovered);
+    expect(next.markers(...r.start,cleared,true)).toContainEqual({kind:'exit',x:59,y:38.25});
+    const old=new Chart(r);
+    old.restore(c.save());
+    expect(old.exitDiscovered).toBe(false);
+  });
+  it('does not discover an exit through a wall even when geographically close',()=>{
+    const r={...region,portal:[40*32+16,22*32] as [number,number],
+      grid:Array.from({length:40},()=>'.'.repeat(38)+'#'+'.'.repeat(25))};
+    const c=new Chart(r);
+    c.reveal(37*32+16,22*32-24,new Set());
+    expect(c.exitDiscovered).toBe(false);
+    c.reveal(39*32+16,22*32-24,new Set());
+    expect(c.exitDiscovered).toBe(true);
   });
 });

@@ -101,10 +101,13 @@ for(const id of [0,2,3,7])it('solves biome '+id+' with one reward and restores t
   expect(next.weaponLoot.drops).toHaveLength(1);
 });
 it('keeps a reward possible on seeds with no inner annex',()=>{
-  const g=[0,42,415,31749,31750,31751,4294967295].flatMap(seed=>
-    [0,1,2,3,4,5,6,7].map(id=>[seed,id] as const)).map(([seed,id])=>boot(id,2,seed))
-    .find(g=>!g.r.objects.some(o=>o.id==='vault'))!;
-  expect(g).toBeTruthy();
+  const g=(()=>{
+    for(const seed of [0,42,415,31749,31750,31751,4294967295])for(let id=0;id<8;id++){
+      const region=boot(id,2,seed);
+      if(!region.r.objects.some(o=>o.id==='vault'))return region;
+    }
+    throw Error('No s’ha trobat una variant sense annex');
+  })();
   for(const s of g.r.mystery!.answer)interaction(g,g.r.objects.find(o=>o.id==='stone'+s)!);
   expect(g.solved&&g.secretOffering).toBe(true);
   take(g,1);expect(g.weaponLoot.drops).toHaveLength(1);

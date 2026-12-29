@@ -9,6 +9,7 @@ import type Phaser from 'phaser';
 import {clamp} from '../core/types';
 import type {Expedition} from '../world/expedition';
 import {TILE,travelURL} from '../world/region';
+import {drawMemoryFragment} from './memory-fragment';
 import {Chart} from '../ui/chart';
 import {Landscape} from './landscape';
 import {FeatureView} from './feature-view';
@@ -21,6 +22,7 @@ import {prefs} from '../ui/preferences';
 type Text=Phaser.GameObjects.Text;
 export class FieldView{
   private hazards:BiomeHazardView;
+  private shardHUD:Phaser.GameObjects.Graphics;
   readonly map:Chart;
   readonly mini:MiniMap;
   private land:Landscape;
@@ -58,6 +60,7 @@ export class FieldView{
     this.prompt=label(15,'#ffdea2');
     this.notice=label(17,'#ffe7ba').setWordWrapWidth(630);
     this.stats=label(13,'#e1cfab').setOrigin(0,0);
+    this.shardHUD=scene.add.graphics().setDepth(13);
   }
   private label(t:Text,x:number,y:number,msg:string){
     t.setVisible(!!msg);
@@ -89,9 +92,9 @@ export class FieldView{
     const g=this.overlay.clear();
     this.weaponLootView.draw(run.weaponLoot,left,top);
     for(const o of run.rewards.shards){
-      const y=o.y+Math.sin(3*t)*3;
-      g.fillStyle(0x78edff,.22).fillCircle(o.x,y,14).fillStyle(0xd5feff).fillTriangle(o.x,y-9,o.x-6,y,o.x+6,y)
-        .fillStyle(0x46c9f5).fillTriangle(o.x,y+9,o.x-6,y,o.x+6,y);
+      const y=o.y+(prefs.reduceMotion?0:Math.sin(3*t)*2);
+      g.fillStyle(0x9f87ec,.15).fillCircle(o.x,y,13);
+      drawMemoryFragment(g,o.x,y);
     }
     for(const s of run.rewards.sparks(prefs.reduceMotion)){
       g.lineStyle(2,0xff8e42,.42*s.str).lineBetween(s.tx,s.ty,s.x,s.y)
@@ -114,9 +117,10 @@ export class FieldView{
     run.features.reveals.length=0;
     this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
     this.mini.draw(this.map,run,left,top);
-    this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' brases');
+    this.label(this.stats,7,47,r.name+'   ·   '+this.map.percent+' %   ·   '+run.cells+' brases   ·   '+run.features.fragments+' fragments    ');
+    drawMemoryFragment(this.shardHUD.clear(),this.stats.x+this.stats.displayWidth-9,this.stats.y+this.stats.displayHeight/2,.7);
     this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
-    this.label(this.prompt,320,278,run.prompt);
+    this.label(this.prompt,320,278,run.prompt||(!run.active&&p.hp>0&&!run.transit.riding?run.sites.aidHint(a):''));
   }
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;

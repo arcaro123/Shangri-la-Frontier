@@ -19,7 +19,7 @@ export interface ClassInfo{
   spell?:number;skill_cd?:number;skill_dmg?:number;ammo_cap?:number;ammo_regen?:number;
   backstab?:number;flasks?:number;heal?:number;killheal?:number;reduction?:number;
 }
-export interface SkillSpec{name:string;dmg:number;cd:number;color:number[]}
+export interface SkillSpec{name:string;dmg:number;cd:number;color:number[];desc?:string}
 export interface CombatModifiers{
   branches?:Record<string,string[]>;engravings?:Record<string,string[]>;mastery?:Record<string,number>;
   ranks?:Partial<Record<'valor'|'ritme'|'guarda'|'arcana'|'flux',number>>;

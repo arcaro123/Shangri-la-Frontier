@@ -1,6 +1,7 @@
 import {parseSeed,seeds,TILE,isCompact,mapVariant,type MapVariant,type Point,type Region} from '../world/region';
 import styles from './chart.css?inline';
 import {translate} from './preferences';
+import {Tiles} from '../physics/tiles';
 import {inSecret} from '../world/secret-room';
 import {chartShape,overviewFrame,type Edge,type Zone} from './chart-shape';
 
@@ -31,12 +32,15 @@ const passable=(tile:string)=>tile==='.'||tile==='=';
 
 export class Chart{
   private readonly fog:Uint8Array;
+  private readonly tiles:Tiles;
+  private doorSeen=false;
   private total=0;
   private explored=0;
   private previous=-1;
   private secrets=-1;
   constructor(readonly r:Region){
     this.fog=new Uint8Array(r.w*r.h);
+    this.tiles=new Tiles(r.grid,TILE);
     for(const row of r.grid)for(const tile of row)if(passable(tile))this.total++;
   }
   save(){
@@ -53,7 +57,8 @@ export class Chart{
     }
     return rows;
   }
-  restore(rows:string[]){
+  restore(rows:string[],exitDiscovered=false){
+    this.doorSeen||=exitDiscovered;
     for(let y=0;y<Math.min(this.r.h,rows.length);y++){
       const row=rows[y];
       for(let x=0;x<this.r.w;x++){
@@ -65,6 +70,7 @@ export class Chart{
       }
     }
   }
+  get exitDiscovered(){return this.doorSeen}
   get percent(){return Math.round(100*this.explored/Math.max(1,this.total))}
   seen(tx:number,ty:number){
     return tx>=0&&tx<this.r.w&&ty>=0&&ty<this.r.h&&!!this.fog[ty*this.r.w+tx];
@@ -73,6 +79,11 @@ export class Chart{
    * secret may be discovered even without the player leaving their tile. */
   reveal(x:number,y:number,found:Set<number>,radius=14){
     const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE),cell=ty*r.w+tx;
+    // Only the player's approach counts. Survey effects can reveal terrain
+    // nearby, but do not reveal the exit through walls or from afar.
+    const [exitX,floor]=r.portal,exitY=floor-28;
+    if(!this.doorSeen&&r.id>=0&&Math.abs(exitX-x)<=TILE*5&&Math.abs(exitY-y)<=TILE*2&&
+      !this.tiles.solid(exitX,exitY)&&this.tiles.clear(x,y,exitX,exitY))this.doorSeen=true;
     if(cell===this.previous&&this.secrets===found.size)return;
     this.previous=cell;this.secrets=found.size;
     this.revealArea(x,y,found,radius);
@@ -99,8 +110,7 @@ export class Chart{
     };
     add('entry',r.start[0],r.start[1]-24);
     const locked=!!r.exitKey&&!hasExitKey||r.objects.some((o,i)=>o.kind==='boss'&&!cleared.has(i));
-    // A route marker doesn't uncover the corridors or reveal secret rooms.
-    if(r.id>=0)all.push({kind:locked?'locked':'exit',x:r.portal[0]/TILE,y:(r.portal[1]-24)/TILE});
+    if(r.id>=0&&this.doorSeen)all.push({kind:locked?'locked':'exit',x:r.portal[0]/TILE,y:(r.portal[1]-24)/TILE});
     r.objects.forEach((o,i)=>{
       if(o.kind==='bench')add('bench',o.x,o.y-16);
       if(o.kind==='chest')add(cleared.has(i)?'opened':'chest',o.x,o.y-16);

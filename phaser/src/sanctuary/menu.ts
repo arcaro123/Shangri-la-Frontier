@@ -1,3 +1,4 @@
+import {fragmentLabel} from '../rendering/memory-fragment';
 import {imageURL} from '../core/fixture';
 import type {Expedition} from '../world/expedition';
 import {parseSeed,travelURL} from '../world/region';
@@ -59,14 +60,14 @@ export function panel(){
   const main=dialog.querySelector('main')!,nav=dialog.querySelector('nav')!,cancel=dialog.querySelector('footer button') as HTMLButtonElement;
   const status=dialog.querySelector<HTMLElement>('[role=status]')!;
   const add=<K extends keyof HTMLElementTagNameMap>(to:HTMLElement,tag:K,text='')=>{
-    const v=document.createElement(tag);v.textContent=text;to.append(v);return v;
+    const v=document.createElement(tag);fragmentLabel(v,text);to.append(v);return v;
   };
   function button(parent:HTMLElement,label:string,click:()=>void,selected=false){
     const b=add(parent,'button',label);b.onclick=click;if(selected)b.className='selected';return b;
   }
   const title=(name:string,amount='',extra='')=>{
     dialog.querySelector('h2')!.textContent=name;
-    dialog.querySelector('strong')!.textContent=amount;dialog.querySelector('header span')!.textContent=extra;
+    fragmentLabel(dialog.querySelector('strong')!,amount);dialog.querySelector('header span')!.textContent=extra;
   };
   cancel.onclick=()=>dialog.close();
   dialog.onkeydown=e=>e.stopPropagation();
@@ -191,7 +192,7 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
       const row=add(main,'div');row.className='start';
       button(row,'Escolta la seva història',()=>open(id,h.listen(j,id)||'Torna després d’una altra expedició per aprofundir en la vostra amistat.'));
       if(trust<0)button(row,'Demana perdó',()=>{const result=residentSpeech(j,id,'Em sap greu.');open(id,result.text)});
-      if(['sira','ves'].includes(id)&&!h.gifts.includes(id))button(row,'Dona un fragment',()=>{
+      if(['sira','ves'].includes(id)&&!h.gifts.includes(id))button(row,'Dona 1 fragment',()=>{
         j.fragments--;j.cells+=25;h.gifts.push(id);j.trust[id]=Math.min(10,trust+4);open(id,'Gràcies! Pren aquestes 25 brases.');
       }).disabled=j.fragments<1;
       if(id==='bram')button(row,'Restaura el santuari',()=>open('hall'));
@@ -275,7 +276,7 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
         'J / K o clic esquerre / dret  ·  Armes     |     E / R  ·  Habilitats     |     Mantén F  ·  Cura',
         'G  ·  Parla, obre o activa     |     X / Z  ·  Puja o baixa amb l’ascensor',
         'Q  ·  Mapa o serveis     |     B  ·  Equipament     |     N  ·  Bestiari     |     Esc  ·  Pausa',
-        'Busca fragments blaus prop de les fogueres i passadissos secrets a les parets. Resol els segells per completar l’arxiu.'])add(main,'p',line);
+        'Busca fragments de memòria liles prop de les fogueres i passadissos secrets a les parets. Resol els segells per completar l’arxiu.'])add(main,'p',line);
       button(main,'Reviu el pròleg',()=>{after=()=>prologue(h,close);dialog.close()});
     }
     main.scrollTop=notice?scroll:0;

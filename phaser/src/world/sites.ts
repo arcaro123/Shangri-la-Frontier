@@ -110,6 +110,16 @@ export class Sites{
     }
   }
 
+  aidHint(a:Arena){
+    const p=a.p;
+    const s=this.states.find(s=>!s.claimed&&s.mechanic&&!risky(s.mechanic)&&
+      Math.abs(p.cx-s.x)<77&&Math.abs(p.y+p.h-s.y)<42&&a.tiles.clear(s.x,s.y-22,p.cx,p.cy));
+    if(!s)return '';
+    if(s.mechanic==='restorative')return p.hp>=p.maxHp?'Remei de camp · Es reserva fins que perdis vida':'Remei de camp · Apropa’t per recuperar vida';
+    if(s.mechanic==='focus')return 'Recàrrega · Apropa’t si tens habilitats en espera';
+    return 'Provisions · Reposa un flascó si te’n falta';
+  }
+
   private drawScene(g:Phaser.GameObjects.Graphics,s:State,kind:SceneKind,time:number){
     const {x,y,phase,t}=s;
     const diamond=(h:number,color:number,alpha:number)=>
@@ -117,8 +127,30 @@ export class Sites{
         .lineTo(x,y-h+11).lineTo(x-8,y-h).closePath().strokePath();
     if(!risky(kind)){
       const color=kind==='restorative'?0x92eab7:kind==='focus'?0x9de8ef:0xffdc9e;
-      g.fillStyle(0x242631).fillRect(x-13,y-8,26,8).lineStyle(2,color,s.claimed?.32:.8).lineBetween(x-14,y-7,x+14,y-7);
-      if(!s.claimed){g.fillStyle(color,.17).fillCircle(x,y-24,20);diamond(24,color,1)}
+      // A grounded stone shelf with identifiable supplies, not a floating gem.
+      g.fillStyle(0x171d24,.9).fillEllipse(x,y-1,31,5)
+        .fillStyle(0x41494b).fillRect(x-9,y-11,18,11)
+        .fillStyle(0x657069).fillRect(x-13,y-14,26,4)
+        .fillStyle(0x30383b).fillRect(x-13,y-10,26,2)
+        .fillStyle(0x899387,.78).fillRect(x-11,y-14,21,1)
+        .fillStyle(0x616d64).fillRect(x-7,y-7,1,6).fillRect(x+4,y-8,3,1);
+      if(!s.claimed){
+        g.fillStyle(color,.10).fillEllipse(x,y-23,25,24);
+        if(kind==='focus'){
+          g.fillStyle(0x202c38).fillRect(x-8,y-31,16,17)
+            .fillStyle(0x48677a).fillRect(x-6,y-29,12,14)
+            .fillStyle(color).fillRect(x-2,y-28,3,6).fillRect(x-4,y-23,7,2).fillRect(x,y-22,2,5);
+        }else{
+          const width=kind==='restorative'?8:6;
+          g.fillStyle(0x142323).fillRect(x-width,y-29,width*2,15).fillRect(x-4,y-36,8,7)
+            .fillStyle(kind==='restorative'?0x40775c:0x9b6b42).fillRect(x-width+1,y-28,width*2-2,13)
+            .fillStyle(0xb78d57).fillRect(x-4,y-36,8,3)
+            .fillStyle(color).fillRect(x-width+2,y-26,1,7)
+            .fillStyle(0xdac6a0).fillRect(x-5,y-25,10,7);
+          if(kind==='restorative')g.fillStyle(0x376b4e).fillRect(x-1,y-24,2,5).fillRect(x-3,y-22,6,1);
+          else g.fillStyle(0x815837).fillRect(x-2,y-23,4,3);
+        }
+      }
       return;
     }
     const [span,height,,color]=sceneInfo[kind];

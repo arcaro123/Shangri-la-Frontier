@@ -14,24 +14,59 @@
 .vx-refuge-room .leave{white-space:nowrap}
 .vx-refuge-room .chamber{flex:1;position:relative;min-height:180px;width:100%;max-width:1380px;margin:0 auto;border-inline:1px solid #252b2c;isolation:isolate;overflow:hidden;background:linear-gradient(180deg,#121923,#253340 65%,#1d282c)}
 .vx-refuge-room .walls,.vx-refuge-room .vault,.vx-refuge-room .floor{position:absolute;pointer-events:none}
-.vx-refuge-room .walls{inset:0 0 17%;z-index:-3;background:linear-gradient(180deg,#0b131d 0%,transparent 35%,#111a2282 100%),var(--room-tile) repeat;background-size:auto,128px 96px;opacity:.7}
-.vx-refuge-room .walls::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 7.8%,#131c26 7.8% 8.15%,#59606b44 8.15% 8.9%,#141c25c0 8.9% 9.5%,transparent 9.5% 16.7%);box-shadow:inset 0 19px #11192299,inset 0 22px #424a494a}
+.vx-refuge-room .walls{inset:0 0 16%;z-index:-3;background:
+  linear-gradient(180deg,#13171f 1%,#141c255e 32%,#121a249c 95%),var(--room-tile) repeat;
+  background-size:auto,128px 96px}
+.vx-refuge-room .walls::before{content:"";position:absolute;inset:10% 0 10%;background:
+  repeating-linear-gradient(90deg,transparent 0 6%,#47484166 6% 6.5%,#2b2f3acc 6.5% 7.4%,#111827bd 7.4% 8.25%,transparent 8.25% 30.8%),
+  linear-gradient(180deg,transparent 21%,#111827 21% 22%,#514b3d84 22% 23.1%,#202831 23.1% 25%,#151f292c 25% 97%,#4c44345c 97% 98%,#11161d 98%);
+  box-shadow:inset 0 10px 24px #151722}
+.vx-refuge-room .walls::after{content:"";position:absolute;inset:0;background:
+  linear-gradient(180deg,#1d2027 0 6px,#625648 6px 8px,#332c2e 8px 13px,#121823 13px 15px,transparent 15px 100%),
+  linear-gradient(90deg,#0c131dc7 0,transparent 8% 93%,#0c131dbf 100%);box-shadow:inset 0 25px 48px #0f141f}
 .vx-refuge-room .vault{inset:0 0 16%;z-index:-2;background:
-  radial-gradient(ellipse at 13% 72%,#eeac5c40,transparent 19%),radial-gradient(ellipse at 27.5% 85%,#ff98774d,transparent 22%),radial-gradient(ellipse at 43% 74%,#76cba839,transparent 18%),radial-gradient(ellipse at 58% 73%,#b188cf3b,transparent 18%),radial-gradient(ellipse at 73% 80%,#ffc58729,transparent 18%),radial-gradient(ellipse at 89% 78%,#8cceb14d,transparent 18%);box-shadow:inset 0 30px 70px 26px #0f1822b5}
-.vx-refuge-room .vault::after{content:"";position:absolute;inset:18% 0 auto;height:27px;background:
-  radial-gradient(ellipse at center,#ffe09c 0 10%,#e9975a 18%,#ab523f99 38%,transparent 65%) 8.1% center/22px 26px no-repeat,
-  radial-gradient(ellipse at center,#ffe09c 0 10%,#e9975a 18%,#ab523f99 38%,transparent 65%) 35.2% center/22px 26px no-repeat,
-  radial-gradient(ellipse at center,#ffe09c 0 10%,#e9975a 18%,#ab523f99 38%,transparent 65%) 65.8% center/22px 26px no-repeat,
-  radial-gradient(ellipse at center,#ffe09c 0 10%,#e9975a 18%,#ab523f99 38%,transparent 65%) 96.1% center/22px 26px no-repeat;filter:drop-shadow(0 6px 12px #fbb5729e)}
-.vx-refuge-room .floor{inset:84% 0 0;z-index:-1;border-top:5px solid #615845;background:linear-gradient(180deg,#221b1d55,#101721),var(--room-tile) repeat;background-size:auto,192px 144px;box-shadow:0 4px 0 #141a24 inset}
-.vx-refuge-room .station{position:absolute;bottom:16%;transform:translateX(-50%);width:14%;height:56%;min-height:112px;padding:0;border:0;border-bottom:1px solid #7d7563;border-inline:4px solid #77715f88;border-radius:46% 46% 0 0;box-shadow:inset 0 5px #7f755c9c,0 0 0 2px #151c23;background:linear-gradient(90deg,#7a726253 0 3%,transparent 3% 96%,#766b5b58 96% 100%),linear-gradient(180deg,#16232d33 18%,#151f27c0 99%);background-color:#131d2480;display:grid;justify-items:center}
-.vx-refuge-room .station:hover,.vx-refuge-room .station[data-near]{background-color:#f8cc7821;box-shadow:inset 0 5px #a48257,0 0 0 2px #27262b}
-.vx-refuge-room .station svg{position:absolute;bottom:0;width:min(95%,144px);height:auto;overflow:visible;filter:drop-shadow(0 3px 1px #12151b)}
-.vx-refuge-room .station.exit svg{width:min(100%,165px)}
-.vx-refuge-room .station span{position:absolute;bottom:62%;left:0;right:0;color:#ffe4ae;overflow-wrap:anywhere;padding-inline:3px;text-shadow:0 2px #121516;font-size:clamp(10px,1.55vw,15px)}
+  radial-gradient(ellipse at 13% 88%,#dba2592c,transparent 20%),
+  radial-gradient(ellipse at 27.5% 93%,#f0815144,transparent 21%),
+  radial-gradient(ellipse at 43% 90%,#8cba8a24,transparent 19%),
+  radial-gradient(ellipse at 58% 90%,#ae80be26,transparent 19%),
+  radial-gradient(ellipse at 73% 89%,#cfab6825,transparent 19%),
+  radial-gradient(ellipse at 89% 90%,#85a88730,transparent 21%);
+  box-shadow:inset 0 -12px 25px #10182495}
+.vx-refuge-room .vault::after{content:"";position:absolute;inset:31% 0 auto;height:55px;background:
+  radial-gradient(ellipse at center,#ffe7a9 0 10%,#f1a461 21%,#b86d4299 31%,transparent 69%) 7.9% 0/28px 30px no-repeat,
+  radial-gradient(ellipse at center,#ffe7a9 0 10%,#f1a461 21%,#b86d4299 31%,transparent 69%) 39.2% 0/28px 30px no-repeat,
+  radial-gradient(ellipse at center,#ffe7a9 0 10%,#f1a461 21%,#b86d4299 31%,transparent 69%) 70.2% 0/28px 30px no-repeat,
+  radial-gradient(ellipse at center,#ffe7a9 0 10%,#f1a461 21%,#b86d4299 31%,transparent 69%) 97.0% 0/28px 30px no-repeat,
+  linear-gradient(180deg,#918474 0 20%,#2a292c 20% 27%,#796049 27% 37%,#353035 37% 86%,#1b1a23 86%) 8.7% 18px/7px 30px no-repeat,
+  linear-gradient(180deg,#918474 0 20%,#2a292c 20% 27%,#796049 27% 37%,#353035 37% 86%,#1b1a23 86%) 39.3% 18px/7px 30px no-repeat,
+  linear-gradient(180deg,#918474 0 20%,#2a292c 20% 27%,#796049 27% 37%,#353035 37% 86%,#1b1a23 86%) 69.9% 18px/7px 30px no-repeat,
+  linear-gradient(180deg,#918474 0 20%,#2a292c 20% 27%,#796049 27% 37%,#353035 37% 86%,#1b1a23 86%) 96.2% 18px/7px 30px no-repeat;
+  filter:drop-shadow(0 4px 11px #d884499e)}
+.vx-refuge-room .floor{inset:84% 0 0;z-index:-1;border-top:4px solid #73604d;background:
+  linear-gradient(180deg,#201b1a3b,#101721),var(--room-tile) repeat;
+  background-size:auto,192px 144px;box-shadow:0 2px #20252c inset,0 6px #4e423a inset,0 9px #202430 inset}
+.vx-refuge-room .station{position:absolute;bottom:16%;transform:translateX(-50%);width:14.25%;height:clamp(115px,21.5vw,252px);max-height:82%;padding:0;border:0;border-radius:4px;
+  background:transparent;box-shadow:none;isolation:isolate;container-type:size}
+.vx-refuge-room .station::before{content:"";position:absolute;z-index:-1;inset:auto 2% -2px;height:7px;
+  background:linear-gradient(90deg,transparent,#11141aab 16% 84%,transparent);pointer-events:none}
+.vx-refuge-room .station svg{position:absolute;left:2%;bottom:0;width:96%;height:85%;overflow:visible;
+  filter:drop-shadow(0 1px 1px #10131d);pointer-events:none}
+.vx-refuge-room .station span{position:absolute;bottom:calc(min(85cqh,89cqw) + 10px);left:50%;width:max-content;max-width:100%;transform:translateX(-50%);box-sizing:border-box;
+  color:#e4cfae;padding:4px 8px;border:1px solid #78654a;border-radius:2px;
+  font-size:clamp(10px,1.15vw,14px);line-height:1.04;text-align:center;overflow-wrap:anywhere;
+  background:#262421;box-shadow:0 2px #10151b,inset 0 1px #a189594a;isolation:isolate}
+.vx-refuge-room .station span::before,.vx-refuge-room .station span::after{content:"";position:absolute;z-index:-1;top:-7px;height:7px;width:2px;background:#6c6352;box-shadow:1px 0 #181d21}
+.vx-refuge-room .station span::before{left:15%}
+.vx-refuge-room .station span::after{right:15%}
+.vx-refuge-room .station:hover span,.vx-refuge-room .station[data-near] span,.vx-refuge-room .station:focus-visible span{
+  color:#fff0c8;border-color:#c49c63;background:#3f3227}
+.vx-refuge-room .station:hover svg,.vx-refuge-room .station[data-near] svg{filter:brightness(1.13) drop-shadow(0 1px 1px #10131d)}
+.vx-refuge-room .station.exit span{color:#c6e2bf;border-color:#597561;background:#26362e}
+.vx-refuge-room .station.exit[data-near] span,.vx-refuge-room .station.exit:hover span{color:#eaffdc;border-color:#89ad83;background:#395342}
 .vx-refuge-room .traveler{position:absolute;z-index:2;bottom:calc(16% - 18px);margin-left:11px;width:128px;height:128px;pointer-events:none;transform:translateX(-50%) scaleX(var(--face,1));background-repeat:no-repeat;image-rendering:pixelated}
 @media(max-width:620px){
   .vx-refuge-room header,.vx-refuge-room footer{padding:9px 10px}
   .vx-refuge-room .traveler{transform:translateX(-50%) scale(calc(var(--face,1) * .75),.75);bottom:calc(16% - 29px);margin-left:8px}
-  .vx-refuge-room .station{border-inline-width:2px}
+  .vx-refuge-room .station span{padding:3px 1px;font-size:clamp(8px,2.4vw,10px)}
+  .vx-refuge-room .vault::after{opacity:.55}
 }

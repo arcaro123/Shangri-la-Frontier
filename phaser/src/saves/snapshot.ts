@@ -29,6 +29,7 @@ const checkpoint=z.object({
   ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:z.array(z.string().regex(/^[A-Za-z0-9_:.-]{1,96}(?:\/[LR]){0,2}$/)).max(10000),used:ids,found:z.array(count),
   steps:z.array(count).max(20),solved:z.boolean(),secretReward:z.literal(true).optional(),secretOffering:z.literal(true).optional(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
   events:z.array(z.object({kind:id,x:num,y:num,prop:id})).max(32).optional(),
+  exitDiscovered:z.literal(true).optional(),
   fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
   sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000),
   neutralRage:dict(num).optional(),
@@ -105,6 +106,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
       used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
       steps:active.steps,solved:active.solved,secretReward:active.secretReward?true:undefined,secretOffering:active.secretOffering?true:undefined,seal:active.features.seal,protected:active.features.protected,
       companion:active.features.companion,events:active.r.events,fog:map?.save()??[],
+      exitDiscovered:map?.exitDiscovered?true:undefined,
       sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops,
       neutralRage:Object.fromEntries(active.arena.enemies.filter(e=>e.enraged&&!e.dead).map(e=>[e.spec.id,e.hp])),
       weaponsOnGround:active.weaponLoot.drops
@@ -154,5 +156,5 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
     g.setPosition(r.portal);g.departure=true;
     new Refuge(g,s.refuge.destination,s.refuge);
   }
-  map?.restore(s.fog);g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
+  map?.restore(s.fog,!!(s.exitDiscovered||s.refuge));g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
 }

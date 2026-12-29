@@ -1,3 +1,4 @@
+import {chestChoice,curseChest,equippedSkills,type ChestChoice,type SkillSlot} from './chest-choice';
 import {guardianReward} from '../weapons/guardian-arms';
 import {bossPace,campaignBoss} from '../bosses/progression';
 import {Rewards} from '../progression/rewards';
@@ -91,6 +92,27 @@ const idle:Input={held:new Set(),pressed:new Set()};
 export class Expedition{
   readonly rewards:Rewards;
   readonly weaponLoot=new WeaponLoot(this);
+  pendingChest?:ChestChoice;
+  cancelChest(){this.pendingChest=undefined}
+  claimChest(selection:'weapon'|SkillSlot){
+    const offer=this.pendingChest,a=this.arena,o=offer&&this.r.objects[offer.index];
+    if(!offer||!o||this.cleared.has(offer.index)||a.p.hp<=0||this.active||this.departure)return false;
+    if(selection==='weapon'){
+      if(!offer.weapon)return false;
+      this.weaponLoot.spawn(o,offer.weapon);
+      this.say('Cofre · '+this.f.weapons[offer.weapon].name);
+    }else{
+      const skill=this.f.skills?.[offer.skill],slots=equippedSkills(this);
+      if(!skill||slots.includes(offer.skill))return false;
+      slots[selection]=offer.skill;
+      this.f.classInfo={...this.f.classInfo,skills:slots};
+      this.say('Habilitat equipada · '+skill.name);
+    }
+    this.cleared.add(offer.index);
+    this.cancelChest();
+    a.cues.push('chest');
+    return true;
+  }
   private readonly ambushChests=new Set<number>();
   readonly transit:Transit;
   readonly pitfalls:Pitfalls;
@@ -333,7 +355,14 @@ export class Expedition{
     }
     if(o.kind==='bench')return 'G   Descansa a la foguera';
     if(o.kind==='portal')return this.unlocked?keyName('KeyG')+'   Travessa el portal':'Portal tancat · '+this.gateHint;
-    if(o.kind==='chest')return this.guarded(o)?'Cofre tancat · Derrota el guardià de la cambra':'G   Obre el cofre'+(o.reward?.kind==='weapon'?'':' · '+o.name);
+    if(o.kind==='chest'){
+      if(this.guarded(o))return 'Cofre tancat · Derrota el guardià de la cambra';
+      const key=keyName('KeyG')+'   ';
+      if(o.reward?.curse)return key+'Obre el cofre trampa · Esquiva el pols';
+      if(o.reward?.pairedSkill)return key+'Tria un premi · Arma o habilitat';
+      if(o.reward?.kind==='skill')return key+'Compara l’habilitat';
+      return key+'Obre el cofre'+(o.reward?.kind==='weapon'?'':' · '+o.name);
+    }
     return 'G   '+(o.name??'Cor de vida');
   }
   private lore(i:number,o:Landmark){
@@ -382,7 +411,7 @@ export class Expedition{
   }
   use(dir=0){
     const a=this.arena,p=a.p;
-    if(p.hp<=0||this.active||this.transit.riding||this.departure||this.features.choice)return false;
+    if(p.hp<=0||this.active||this.transit.riding||this.departure||this.features.choice||this.pendingChest)return false;
     if(!dir){
       if(this.nearExitKey()){
         this.hasExitKey=true;
@@ -413,29 +442,29 @@ export class Expedition{
         this.say('Derrota el guardià de la cambra per obrir el cofre.');
         return false;
       }
+      const offer=chestChoice(this,i);
+      if(offer){this.pendingChest=offer;return true}
       if(item?.kind==='cells')this.rewards.earn(o.x,o.y-19,item.n??0,true);
       let found=o.name;
       if(item?.id&&item.kind==='weapon'){
         const id=chestWeapon(this.f,this.journey?.home,item.id,this.r.seed,this.r.id,o.x,o.y);
         if(id&&Object.hasOwn(this.f.weapons,id)){this.weaponLoot.spawn(o,id);found=this.f.weapons[id].name}
       }
-      if(item?.id&&item.kind==='skill'&&this.f.skills?.[item.id]){
-        const slots=[...(this.f.classInfo.skills??['granada','trampa'])] as [string,string];
-        if(!slots.includes(item.id))slots[0]=item.id;
-        this.f.classInfo={...this.f.classInfo,skills:slots};
-      }
       this.cleared.add(i);this.say('Cofre · '+found);
-      if(item?.curse&&item.guard){
-        const [x,y]=item.guard,level=this.f.difficultyRules!.tiers[this.r.id];
-        this.spawn({id:'Slime',x,y,level,size:'petit',elite:false},'chest-');
-        this.say('Cofre encantat · Un guardià de memòria s’ha despertat!',4);
+      if(item?.curse){
+        if(item.guard){
+          const [x,y]=item.guard,level=this.f.difficultyRules!.tiers[this.r.id];
+          this.spawn({id:'Slime',x,y,level,size:'petit',elite:false},'chest-');
+        }
+        curseChest(this,o);
+        this.say('Cofre trampa · Surt de la marca abans del pols!',3);
       }
     }else if(o.kind==='lore')this.lore(i,o);
     a.cues.push(o.kind==='bench'?'rest':o.kind==='portal'?'portal':o.kind==='chest'?'chest':'pickup');
     return true;
   }
   step(dt:number,input:Input){
-    if(this.features.choice)return;
+    if(this.features.choice||this.pendingChest)return;
     this.noticeTime=Math.max(0,this.noticeTime-dt);
     const a=this.arena,p=a.p,found=this.transit.found.size;
     const site=this.sites.step(a,dt,!!this.active||this.transit.riding);

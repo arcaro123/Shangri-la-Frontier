@@ -10,6 +10,25 @@ export function rgb(color:number[]|undefined,fallback:number){
 
 export function hazardEffect(g:Graphics,h:Hazard,benchmark=false,reduced=false){
   const {x,y,w,h:height}=h.box(),color=rgb(h.color,0xffc878);
+  if(h.visual==='chest-curse'){
+    const floor=y+height,warning=(h.delay??0)>0;
+    const q=warning?1-(h.delay??0)/(h.maxDelay??.90):Math.max(0,h.life/.23);
+    const mid=x+w/2;
+    if(warning){
+      // Ground marks match the danger width. No reliance on flashing or colour alone.
+      g.fillStyle(color,.10+.13*q).fillRect(x,floor-12,w,12)
+        .lineStyle(2,color,.85).lineBetween(x,floor-3,x+w,floor-3)
+        .lineBetween(x,floor-17,x,floor-2).lineBetween(x+w,floor-17,x+w,floor-2);
+      for(let dx=7;dx<w-5;dx+=12)g.lineBetween(x+dx,floor-7,x+dx+3,floor-11);
+      g.fillStyle(0xffe6ff,.96).fillRect(x,floor-23,Math.max(1,w*q),2);
+    }else{
+      g.fillStyle(color,.18+.18*q).fillRect(x,y,w,height)
+        .fillStyle(color,.65+.29*q).fillTriangle(x,floor,mid,y,x+w,floor);
+      g.fillStyle(0xffe3ff,.5+.4*q).fillTriangle(mid-w*.25,floor,mid+w*.05,y+6,mid+w*.28,floor);
+      g.lineStyle(2,0xeca6ff,.8).lineBetween(x,floor-3,x+w,floor-3);
+    }
+    return;
+  }
   if(h.delay&&h.delay>0){
     if(!benchmark)return; // The neutral enemy icon replaces pre-attack target overlays.
     const duration=h.maxDelay??h.delay;

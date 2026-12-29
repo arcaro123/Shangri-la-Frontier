@@ -1,3 +1,4 @@
+import {fragmentLabel} from '../rendering/memory-fragment';
 import type Phaser from 'phaser';
 import type {Expedition} from '../world/expedition';
 import {featureFrame} from '../rendering/feature-view';
@@ -11,7 +12,7 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
   dialog.innerHTML=`<style>${styles}</style><header><canvas></canvas><div>
     <small></small><h2 id="vx-discovery-title"></h2><p></p></div></header>
     <section></section><footer><span role="status"></span><button>Esc · Marxar</button></footer>`;
-  const text=(key:string,value:string)=>{dialog.querySelector(key)!.textContent=value};
+  const text=(key:string,value:string)=>{fragmentLabel(dialog.querySelector<HTMLElement>(key)!,value)};
   const image=o.event?'vignette-'+o.event.scene:featureFrame(o);
   const frame=scene.textures.getFrame('land-'+game.r.theme,image);
   const canvas=dialog.querySelector('canvas')!;
@@ -29,7 +30,7 @@ export function discovery(scene:Phaser.Scene,game:Expedition,close:()=>void){
   };
   function add(i:0|1,name:string,detail:string){
     const b=document.createElement('button'),note=document.createElement('span');
-    b.textContent=name;note.textContent=detail;b.append(note);b.onclick=()=>choose(i);
+    b.textContent=name;fragmentLabel(note,detail);b.append(note);b.onclick=()=>choose(i);
     dialog.querySelector('section')!.append(b);
   }
   if(o.event){
