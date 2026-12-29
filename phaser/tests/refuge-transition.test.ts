@@ -63,3 +63,19 @@ it('reloads in the same safe room with service state, chosen route and delivery 
   expect(g2.refuge?.leave(destination)).toBe(false);
   expect(make(resumed,destination).cells).toBe(j.cells+(type==='cells'?amount:0));
 });
+
+it('saves and restores a later refuge with the guardian beaten and no key required',()=>{
+  const j=new Journey(rules.campaign);j.home=new Legacy(book);j.completed.add(0);
+  const g=make(j,1);
+  expect(g.r.exitKey).toBeUndefined();
+  g.setPosition(g.r.portal);
+  expect(g.use()).toBe(false);
+  g.r.objects.forEach((o,i)=>{if(o.kind==='boss')g.cleared.add(i)});
+  expect(g.use()).toBe(true);
+  const home=new Refuge(g);
+  const s=check(snapshot(j,g),catalog);
+  expect(s.run!.exitKey).toBeUndefined();
+  const next=make(revive(s,catalog),1);
+  restore(next,s.run!);
+  expect(next.refuge?.destination).toBe(home.destination);
+});

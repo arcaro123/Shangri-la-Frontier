@@ -63,19 +63,21 @@ export class CombatHud{
   this.ammo=[label(276,509,13,'#ffe6a0').setOrigin(1,0),label(556,509,13,'#ffe6a0').setOrigin(1,0)];
   hot(label(58,492,12,'#a09dac'),()=> 'ESQ. · '+keyName('KeyJ'));hot(label(338,492,12,'#a09dac'),()=> 'DRET · '+keyName('KeyK'));
   if(choose){
-   const menuButton=(right:number,title:string,action:()=>void)=>{
-    const node=label(right,10,14,'#f3d9a1').setOrigin(1,0).setText(title)
-      .setPadding(14,8).setBackgroundColor('#29231f').setInteractive({useHandCursor:true});
-    node.on('pointerdown',action);
-    node.on('pointerover',()=>node.setColor('#fff2d6').setBackgroundColor('#56412b'));
-    node.on('pointerout',()=>node.setColor('#f3d9a1').setBackgroundColor('#29231f'));
-    this.menuNodes.push(node);return node;
-   };
-   const menu=menuButton(946,'B   Equipament',choose);
-   const bestiary=journal?menuButton(938-menu.width,'N   Bestiari',journal):undefined;
-   hot(menu,()=>keyName('KeyB')+(hall?'   Forja':'   Equipament'));
-   if(bestiary)hot(bestiary,()=>keyName('KeyN')+'   Bestiari');
-   if(travel)hot(menuButton(930-menu.width-(bestiary?.width??0),'',travel),()=>f.exploring?keyName('KeyQ')+(hall?'   Serveis':'   Mapa'):'V   Explora');
+   // The on-field shortcuts are still active; only the practice arena,
+   // which has no field HUD, retains the mouse-accessible toolbar.
+   if(!f.exploring&&!hall){
+    const menuButton=(title:string,action:()=>void)=>{
+      const node=label(946,10,14,'#f3d9a1').setOrigin(1,0).setText(title)
+        .setPadding(14,8).setBackgroundColor('#29231f').setInteractive({useHandCursor:true});
+      node.on('pointerdown',action);
+      node.on('pointerover',()=>node.setColor('#fff2d6').setBackgroundColor('#56412b'));
+      node.on('pointerout',()=>node.setColor('#f3d9a1').setBackgroundColor('#29231f'));
+      this.menuNodes.push(node);return node;
+    };
+    hot(menuButton('',choose),()=>keyName('KeyB')+'   Equipament');
+    if(journal)hot(menuButton('',journal),()=>keyName('KeyN')+'   Bestiari');
+    if(travel)menuButton('V   Explora',travel);
+   }
    this.shield=label(76,45,12,'#8bd6ff');
    this.ending=label(480,212,18,'#f3d9a1').setOrigin(.5)
     .setAlign('center').setLineSpacing(8).setPadding(24,16).setBackgroundColor('#111722').setVisible(false);
@@ -116,7 +118,7 @@ export class CombatHud{
    if(this.ending.visible)this.text(this.ending,'Sala superada'+'\nRetorn · Torna-hi     B · Equipament');
   }
   if(this.flask){
-   this.text(this.flask,p.healT>0?'Cura '+Math.round(p.healT/.6*100)+'%':'Flascó × '+p.flasks,p.flasks?'#dfefe9':'#967b7c');
+   this.text(this.flask,p.healT>0?'Cura '+Math.round(p.healT/.6*100)+'%':this.f.exploring?'Flascó':'Flascó × '+p.flasks,p.flasks?'#dfefe9':'#967b7c');
    this.text(this.shield!,p.shield>0?'Barrera  '+Math.ceil(p.shield)+'  ·  '+Math.ceil(p.shieldT)+' s':'');
    this.skillValues.forEach((value,i)=>{
     const cd=a.skills.cooldowns[i],id=this.f.classInfo.skills?.[i];
@@ -140,7 +142,14 @@ export class CombatHud{
     continue;
    }
    this.ammo[i].setVisible(!!weapon.ammo);this.reloadBack[i].setVisible(!!weapon.ammo);
-   if(weapon.ammo){const max=p.ammoMax(id),amt=Math.max(0,p.ammo[id]??max);this.text(this.ammo[i],Math.floor(amt)+'/'+Math.floor(max),amt>=1?'#ffe6a0':'#ff6e64');this.bar(this.reload[i],Math.floor(120*(amt>=max?1:amt-Math.floor(amt))),0xffc86e)}
+   if(weapon.ammo){
+    const max=p.ammoMax(id),amt=Math.max(0,p.ammo[id]??max);
+    const finite=weapon.ammo[1]===0;
+    const channel=finite&&p.attack?.weapon.id===id&&!p.attack.fired?p.attack:null;
+    const ratio=channel?Math.min(1,channel.t/channel.weapon.startup):finite?amt/max:amt>=max?1:amt-Math.floor(amt);
+    this.text(this.ammo[i],Math.floor(amt)+'/'+Math.floor(max),amt>=1?(finite?'#e4bcfa':'#ffe6a0'):'#ff6e64');
+    this.bar(this.reload[i],Math.floor(120*ratio),finite?0xd39afd:0xffc86e);
+   }
    else this.reload[i].setVisible(false);
   }
  }

@@ -31,6 +31,7 @@ export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
   exitKey?:ExitKey;
   biomeRooms?:BiomeRoom[];
+  mainHazard?:{start:number;end:number;ys:number[];dir:number;rail?:number[];shelf?:{x:number;y:number}};
   start:Point;portal:Point;next:number[];lifts:Lift[];secrets:Secret[];
   routeLayout?:RouteLayout;climbs?:Climb[];branches?:RouteBranch[];
   main:string[];points:Record<string,Point>;edges:[string,string][];

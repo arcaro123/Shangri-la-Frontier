@@ -22,7 +22,8 @@ export function placeWeaponPillars(r:Region){
       const band=(x:number,yy:number,pad:number,h=76)=>x>=lo-pad&&x<=hi+pad&&Math.abs(yy-y)<h;
       const score=Math.abs(o.x-xs[1])+Math.abs(o.y-y)*2;
       if(best&&score>=best.score)continue;
-      if(r.objects.some(m=>m!==o&&band(m.x,m.y,12))||
+      if((r.mainHazard?.ys.some((yy,i)=>band(r.mainHazard!.start+r.mainHazard!.dir*i*TILE,yy,90,120)))||
+        r.objects.some(m=>m!==o&&band(m.x,m.y,12))||
         r.objects.some(m=>(m.kind==='boss'||m.kind==='ambush')&&m.left!==undefined&&m.right!==undefined&&
           m.right>=lo&&m.left<=hi&&Math.abs(m.y-y)<120)||
         [r.start,r.portal].some(([x,yy])=>band(x,yy,40))||

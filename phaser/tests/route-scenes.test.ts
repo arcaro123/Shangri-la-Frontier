@@ -77,3 +77,48 @@ it('explains the green restorative without claiming it or advertising it through
  expect(sites.step(a,.1,false).reward).toBe(13);
  expect(sites.aidHint(a)).toBe('');
 });
+
+it('fire vents and route dangers telegraph before hurting the player and a nearby enemy',async()=>{
+ const {Expedition,worldFixture}=await import('../src/world/expedition');
+ const f=JSON.parse(readFileSync('public/fixture/fixture.json','utf8'));
+ for(const mechanic of [undefined,'vent'] as const){
+  const r=generateRegion(rules,6,31749,undefined,'compact-flat-biome');
+  const source=r.sites!.find(s=>s.mechanic==='bolt')!;
+  r.sites=[{...source,mechanic,delay:.1,warning:.8}];
+  const run=new Expedition(worldFixture(f,r,new URLSearchParams()),r),a=run.arena;
+  const e=a.enemies.find(e=>!e.spec.boss)!;
+  a.enemies.splice(0,a.enemies.length,e);
+  e.x=source.x+10-e.w/2;e.y=source.y-e.h;
+  run.setPosition([source.x-8,source.y]);
+  const hp=a.p.hp,ehp=e.hp;
+  run.sites.step(a,.15,false);
+  expect(a.cues).toContain('trap_warning');
+  run.sites.step(a,.7,false);
+  expect(e.hp).toBe(ehp);expect(a.p.hp).toBe(hp);
+  a.p.roll=1;
+  run.sites.step(a,.15,false);
+  expect(e.hp).toBeLessThan(ehp);expect(a.p.hp).toBe(hp);
+  const once=e.hp;a.p.roll=0;
+  run.sites.step(a,.1,false);
+  expect(e.hp).toBe(once);expect(a.p.hp).toBeLessThan(hp);
+ }
+});
+
+it('explains that the buried vein slows nearby players and yields embers only after steam clears',()=>{
+ const {sites,a,p}=setup(undefined);
+ const seam=sites.states[0];seam.theme='mines';seam.name='Veta sepultada';
+ expect(sites.aidHint(a)).toBe('');
+ sites.step(a,.15,false);
+ expect(sites.aidHint(a)).toContain('El vapor et frena');
+ a.tiles.clear=()=>false;
+ expect(sites.aidHint(a)).toBe('');
+ a.tiles.clear=()=>true;
+ expect(sites.step(a,1.05,false).speed).toBe(.7);
+ expect(p.hp).toBe(50);
+ p.cx=375;
+ expect(sites.step(a,2.1,false).reward).toBeUndefined();
+ expect(sites.aidHint(a)).toContain('recollir brases');
+ p.cx=300;
+ expect(sites.step(a,.1,false).reward).toBe(13);
+ expect(sites.aidHint(a)).toBe('');
+});

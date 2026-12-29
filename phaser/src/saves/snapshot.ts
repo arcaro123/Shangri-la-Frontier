@@ -6,6 +6,8 @@ import type {Expedition} from '../world/expedition';
 import type {Region} from '../world/region';
 import type {Chart} from '../ui/chart';
 import {Refuge} from '../campaign/refuge';
+import {blackSunId} from '../weapons/black-sun';
+import {guardianRelic} from '../weapons/guardian-arms';
 import {finishes} from '../weapons/gear';
 
 const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
@@ -17,7 +19,7 @@ const history=z.object({
   intro:z.boolean(),restoration:count.max(3),seed:z.number().int().min(0).max(4294967295),role:id,
   trial:count.max(2),fracture:count.max(5),unlockedFracture:count.max(5),
   wins:count,attempts:count,kills:count,defeats:count,found:levels,trials:levels,fractureAwards:levels,
-  shards:ids,claims:ids,projects:ids,endings:ids,unlocked:ids,emberReserve:count.optional(),
+  shards:ids,claims:ids,projects:ids,endings:ids,unlocked:ids,guardianVictories:dict(count).optional(),emberReserve:count.optional(),
   mastery:dict(count.max(36)),engravings:dict(ids),branches:dict(z.array(z.enum(['power','tempo'])).max(3)),
   paths:dict(id),decisions:dict(count.max(1)),changed:dict(count),stories:dict(count.max(4)),
   spoken:ids,heard:ids,gifts:ids,defeated:dict(count),social:dict(count).optional()
@@ -44,7 +46,7 @@ const schema=z.object({
   equipped:ids.max(2),trust:dict(z.number().int().min(-10).max(10)),benefits:dict(num),
   choices:z.array(z.object({kind:id,biome:level,choice:count.max(1)})).max(100),
   completed:levels,recent:ids,special:ids,quiet:count.max(2),spring:z.boolean(),mutations:ids.max(3),
-  gear:z.array(gear).length(2).optional(),scrolls:z.tuple([count,count,count]),damage:count
+  gear:z.array(gear).length(2).optional(),blackSunAmmo:count.max(2).optional(),scrolls:z.tuple([count,count,count]),damage:count
 });
 export type Snapshot=z.infer<typeof schema>;
 export type Checkpoint=z.infer<typeof checkpoint>;
@@ -62,6 +64,7 @@ export function check(value:unknown,{f,book,data}:Catalog){
   require(Object.hasOwn(book.paths,h.role));
   require(h.endings.every(k=>Object.hasOwn(book.endings,k)));
   require(h.unlocked.every(w=>Object.hasOwn(f.weapons,w))&&h.unlocked.length>0);
+  require(!h.guardianVictories||Object.keys(h.guardianVictories).every(id=>guardianRelic(id)&&Object.hasOwn(f.weapons,id)));
   require(s.mutations.every(k=>Object.hasOwn(data.mutations,k)));
   require(s.equipped.every(k=>s.owned.includes(k))&&s.owned.every(k=>data.relics.some(([id])=>k===id)));
   require(Object.entries(h.paths).every(([k,v])=>book.paths[k]?.some(([,effect])=>effect===v)));
@@ -75,7 +78,7 @@ export function check(value:unknown,{f,book,data}:Catalog){
     require(!r.events||r.events.every(e=>Object.hasOwn(data.scenes,e.kind)));
     const validGear=(item:z.infer<typeof gear>)=>Object.hasOwn(f.weapons,item.id)&&item.mods.every(k=>data.compatible[item.id]?.includes(k));
     require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&validGear(item)));
-    require(!r.refuge||(r.exitKey&&r.refuge.destination!==r.level&&s.gear&&r.refuge.offers.every(o=>validGear(o.item))&&r.refuge.left.every(validGear)));
+    require(!r.refuge||((r.level!==0||r.exitKey)&&r.refuge.destination!==r.level&&s.gear&&r.refuge.offers.every(o=>validGear(o.item))&&r.refuge.left.every(validGear)));
     require(!r.weaponsOnGround||r.weaponsOnGround.every(o=>validGear(o.gear)));
   }
   return s;
@@ -87,7 +90,7 @@ export function revive(s:Snapshot,c:Catalog){
   const {format,version,run,home,...fields}=s;
   Object.assign(j,fields);
   for(const name of collections)Object.assign(j,{[name]:new Set<string|number>(s[name])});
-  j.home=Object.assign(new Legacy(c.book),home);j.maxFlasks=run?.maxFlasks??0;
+  j.home=Object.assign(new Legacy(c.book),home);j.home.guardianVictories=home.guardianVictories??{};j.maxFlasks=run?.maxFlasks??0;
   return j;
 }
 export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
@@ -134,7 +137,9 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   g.hasExitKey=s.exitKey??(s.portal===true);
   g.checkpoint=b?[b.x,b.y]:r.start;g.setPosition(s.portal?r.portal:g.checkpoint);
   p.hp=p.shownHp=Math.min(p.maxHp,s.hp);p.flasks=Math.min(s.flasks,p.maxFlasks);p.lastSlot=s.slot;
-  Object.assign(p.ammo,s.ammo);a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];
+  Object.assign(p.ammo,s.ammo);
+  if(g.journey?.blackSunAmmo!==undefined&&g.f.weapons[blackSunId])p.ammo[blackSunId]=g.journey.blackSunAmmo;
+  a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];
   // Cleared ambushes were recorded in encounter order, the same order used
   // to append their chests. Restore them before marking opened chests.
   for(const i of new Set(s.cleared))g.addAmbushChest(i);

@@ -23,7 +23,9 @@ export class Journey{
   scrolls:[number,number,number]=[0,0,0];
   damage=0;
   maxFlasks=0;
+  blackSunAmmo?:number;
   reset(){
+    this.blackSunAmmo=undefined;
     this.cells=this.maxHp=this.quiet=this.damage=this.maxFlasks=0;this.scrolls=[0,0,0];
     this.ranks={};this.gear=undefined;this.completed.clear();
     this.mutations=[];this.recent=[];this.special=[];this.choices.length=0;

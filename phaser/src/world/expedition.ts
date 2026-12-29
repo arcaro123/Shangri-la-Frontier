@@ -2,8 +2,9 @@ import {chestChoice,curseChest,equippedSkills,type ChestChoice,type SkillSlot} f
 import {guardianReward} from '../weapons/guardian-arms';
 import {bossPace,campaignBoss} from '../bosses/progression';
 import {Rewards} from '../progression/rewards';
-import {chestWeapon,lootPool} from '../progression/armory';
+import {chestWeapon,guardianLoot,lootPool} from '../progression/armory';
 import {applyLegacy} from '../progression/guild';
+import {blackSunId} from '../weapons/black-sun';
 import type {Refuge} from '../campaign/refuge';
 import type {Journey} from '../campaign/journey';
 import {clamp,type Action,type ActorSpec,type Fixture,type Input} from '../core/types';
@@ -178,6 +179,7 @@ export class Expedition{
     }
     this.initial=f.actors;
     this.arena=new Arena(f);
+    if(journey?.blackSunAmmo!==undefined&&f.weapons[blackSunId])this.arena.p.ammo[blackSunId]=journey.blackSunAmmo;
     this.weaponLoot.preparePillars();
     this.transit=new Transit(r,walkableCabins);
     this.pitfalls=new Pitfalls(r);
@@ -186,7 +188,7 @@ export class Expedition{
     this.features=new Features(this);
     this.rewards=new Rewards(this);
     this.checkpoint=r.start;
-    if(r.exitKey)this.say(r.id===0?'Agafa la clau daurada amb '+keyName('KeyG')+' · Derrota el guardià':'Troba la clau del bioma i derrota els guardians',4);
+    if(r.exitKey)this.say('Agafa la clau daurada amb '+keyName('KeyG')+' · Derrota el guardià',4);
     else this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
   }
   get active(){return this.r.objects[this.encounter]}
@@ -221,6 +223,7 @@ export class Expedition{
     this.f.actors=this.initial;
     this.f.kit=[...old.p.kit];
     this.arena=new Arena(this.f);
+    if(old.p.ammo[blackSunId]!==undefined)this.arena.p.ammo[blackSunId]=old.p.ammo[blackSunId];
     this.features.bind();this.rewards.bind();this.hazards.reset();
     if(this.journey?.home)this.journey.home.defeats++;
     const p=this.arena.p;
@@ -259,7 +262,12 @@ export class Expedition{
     const e=new Enemy({...spec,x:x-spec.w/2,y:feet-spec.h,arena:[o.left!,o.right!],
       home:[x,feet-spec.h/2],face:a.p.cx<x?-1:1},this.f.seed);
     this.f.guardianId=o.id;this.f.floor=o.y;
-    a.enemies.push(e);a.bindGuardian(e,pace);a.cues.push('boss');
+    a.enemies.push(e);a.bindGuardian(e,pace);
+    // The lower City arena in old compact layouts still has descent
+    // ledges overhead. Its ogre must return to the floor after a pounce.
+    if(a.guardian&&this.r.id===7&&(this.r.routeLayout==='compact'||this.r.routeLayout==='compact-alt'))
+      a.guardian.skipLedges=true;
+    a.cues.push('boss');
   }
   private encounters(){
     const a=this.arena,p=a.p;
@@ -293,13 +301,13 @@ export class Expedition{
         const ordinal=this.r.objects.slice(0,index).filter(o=>o.kind==='boss').length;
         const relic=guardianReward(this.r.id,ordinal,o.id??'');
         const found=relic&&Object.hasOwn(this.f.weapons,relic.id)?relic:undefined;
-        if(found){
-          this.weaponLoot.spawn({kind:'chest',x:o.x,y:o.y},found.id);
-          const h=this.journey?.home;
-          if(h&&!h.unlocked.includes(found.id))h.unlocked.push(found.id);
-        }
+        const h=this.journey?.home, reward=found?guardianLoot(this.f,h,found.id,this.r.seed):undefined;
+        if(reward?.item)this.weaponLoot.spawn({kind:'chest',x:o.x,y:o.y},reward.item.id,reward.item);
         const gate=this.unlocked?'Portal obert':this.bossesCleared&&this.r.exitKey?'Busca la clau del bioma':'';
-        this.say([found?'Arma del guardià · '+found.name:'Guardià derrotat',gate].filter(Boolean).join(' · '),4);
+        const loot=reward?.item
+          ? (reward.first?'Arma del guardià':'Botí temperat')+' · '+this.f.weapons[reward.item.id].name
+          : 'Guardià derrotat';
+        this.say([loot,reward?.first&&h?'Plànol disponible per comprar':'',gate].filter(Boolean).join(' · '),4);
       }
     }else{
       p.x=clamp(p.x,o.left!,o.right!-p.w);
@@ -470,6 +478,7 @@ export class Expedition{
     this.transit.prepare(p,a.tiles);
     if(this.transit.riding)p.invuln=Math.max(.15,p.invuln);
     a.step(dt,this.transit.fixedRide?idle:input,this.hazards.crystalWindow(a,p.cx,p.y+p.h));
+    if(this.journey&&p.ammo[blackSunId]!==undefined)this.journey.blackSunAmmo=p.ammo[blackSunId];
     this.transit.step(p,dt,a.tiles);
     if(this.transit.found.size>found){
       const h=this.journey?.home;
@@ -481,6 +490,7 @@ export class Expedition{
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
     this.hazards.step(a,dt,!!this.active||this.transit.riding||this.departure);
+    if(this.hazards.notice)this.say(this.hazards.notice,2.4);
     this.stepSecret(dt,input);
   }
 }

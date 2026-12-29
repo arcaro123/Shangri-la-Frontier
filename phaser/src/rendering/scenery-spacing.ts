@@ -1,4 +1,4 @@
-import type {BiomeHazard} from '../world/biome-hazards';
+import {cartLamps,type BiomeHazard} from '../world/biome-hazards';
 import type {Region} from '../world/region';
 
 export type SceneryFootprint={left:number;right:number;top:number;bottom:number};
@@ -62,7 +62,8 @@ export function hazardScenery(o:BiomeHazard):SceneryFootprint[]{
   if(o.kind==='boulder')return [sceneryBox(o.x,o.y,41,78)];
   if(o.kind==='cart'){
     const mouth=sceneryBox(o.x,o.y,32,63);
-    return o.track?[mouth,{left:Math.min(o.track.start,o.track.end)-13,right:Math.max(o.track.start,o.track.end)+15,top:o.y-11,bottom:o.y}]:[mouth];
+    const extra=o.track?.tunnels?[sceneryBox(o.track.end,o.y,34,65),...cartLamps(o.track).map(x=>sceneryBox(x,o.y,10,57))]:[];
+    return o.track?[mouth,...extra,{left:Math.min(o.track.start,o.track.end)-13,right:Math.max(o.track.start,o.track.end)+15,top:o.y-11,bottom:o.y}]:[mouth];
   }
   if(o.kind==='pendulum'){
     // The full swing, not the current frame. The floor beneath isn't occupied.

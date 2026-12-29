@@ -34,11 +34,12 @@ export function routeSites(r:Room,region:Region):Site[]{
   if(r.arenas.some(o=>x>(o.left??o.x)-135&&x<(o.right??o.x)+135&&y>=(o.ceiling??o.y-o.roof*32)-75&&y<=o.y+80))return true;
   if(region.secrets.some(s=>{
    const [l,t,w,h]=s.bounds;
-   return (s.areas??[[l,t,l+w,t+h]]).some(([a,b,c,d])=>x>=a*32-90&&x<=c*32+90&&y>=b*32-50&&y<=d*32+65);
+   return (s.areas??[[l,t,w,h]]).some(([a,b,w,h])=>x>=a*32-90&&x<=(a+w)*32+90&&y>=b*32-50&&y<=(b+h)*32+65);
   }))return true;
   if(region.objects.some(o=>!['boss','ambush'].includes(o.kind)&&close(o.x,o.y,o.kind==='bench'?185:125,85)))return true;
   if([...(region.features??[]),...(region.events??[])].some(o=>close(o.x,o.y,115,90)))return true;
   if(incumbents.some(o=>close(o.x,o.y,180,110)))return true;
+  if(region.objects.some(o=>o.reward?.pillars?.xs.some(xx=>close(xx,o.reward!.pillars!.y,132,90))))return true;
   return hazards.some(o=>o.track
    ?x>Math.min(o.track.start,o.track.end)-130&&x<Math.max(o.track.start,o.track.end)+130&&Math.abs(y-trackHeight(o.track,x))<100
    :close(o.x,o.y,135,105));
@@ -51,6 +52,12 @@ export function routeSites(r:Room,region:Region):Site[]{
   return [{x,y}];
  });
  const groups=rng.shuffle(paths.map(p=>rng.shuffle(candidates(p))).filter(p=>p.length>0));
+ const xs=paths.flatMap(p=>p.cols.map(px));
+ if(!xs.length)return [];
+ const left=Math.min(...xs),right=Math.max(...xs),mid=(left+right)/2;
+ const throughMiddle=(p:{x:number})=>Math.abs(p.x-mid)<(right-left)*.29;
+ const byCenter=groups.map(g=>g.slice().sort((a,b)=>
+   Math.floor(Math.abs(a.x-mid)/96)-Math.floor(Math.abs(b.x-mid)/96)));
  const add=(p:{x:number;y:number},benefit:boolean)=>{
   const [mechanic,name,warning,active,slow,reward]=danger[r.id];
   const [boon,title]=blessing[r.id];
@@ -60,19 +67,24 @@ export function routeSites(r:Room,region:Region):Site[]{
  };
  // Spread the risk over several actual passages before placing second sites.
  const eligible=(p:{x:number;y:number},gap:number)=>sites.every(o=>Math.abs(p.x-o.x)>=gap||Math.abs(p.y-o.y)>=140);
- // Reserve two real rewards first; densely populated variants should not
- // use every candidate on danger. Then space danger across passages.
- for(const g of [...groups].reverse()){
+ // Keep rewards on the route but prefer its approaches. They should
+ // not occupy all the good central openings intended for encounters.
+ for(const g of [...byCenter].reverse()){
   if(sites.length>=2)break;
-  const p=g.find(p=>eligible(p,420));if(p)add(p,true);
+  const p=g.slice().reverse().find(p=>eligible(p,420));if(p)add(p,true);
  }
  const count=groups.length>=5?9:7;
- for(const gap of [470,395,280]){
-  for(const g of groups){
-   if(sites.filter(o=>!isRouteBoon(o)).length>=count)break;
-   const p=g.find(p=>eligible(p,gap));if(p)add(p,false);
+ let threats=0;
+ const round=(gap:number,where:(p:{x:number;y:number})=>boolean)=>{
+  for(const g of byCenter){
+   if(threats>=count)break;
+   const p=g.find(p=>where(p)&&eligible(p,gap));
+   if(p){add(p,false);threats++}
   }
- }
+ };
+ // Fill multiple middle passages before spending slots around the margins.
+ for(const gap of [470,375,290])round(gap,throughMiddle);
+ for(const gap of [470,395,280,230,200])round(gap,()=>true);
  if(sites.filter(o=>!isRouteBoon(o)).length>=7)
   for(const g of [...groups].reverse()){
    const p=g.find(p=>eligible(p,295));if(p){add(p,true);break}

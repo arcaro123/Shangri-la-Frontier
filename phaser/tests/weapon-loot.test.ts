@@ -4,7 +4,7 @@ import {Journey} from '../src/campaign/journey';
 import {Legacy} from '../src/narrative/history';
 import {prepareAttack} from '../src/combat/prepare';
 import {check,restore,revive,snapshot} from '../src/saves/snapshot';
-import {gearAt,fromChest,finishedDamage,finishedRecovery,finishes} from '../src/weapons/gear';
+import {gearAt,fromChest,finishedDamage,finishedRecovery,finishes,GUARDIAN_UPGRADE_FINISH} from '../src/weapons/gear';
 import {Expedition,worldFixture} from '../src/world/expedition';
 import {generateRegion} from '../src/world/generation';
 import type {Region} from '../src/world/region';
@@ -50,7 +50,7 @@ it('throws a chest weapon into reach without silently equipping it, then swaps a
 it('rolls bounded repeatable copies and applies the displayed base stats in combat',()=>{
   const id='espasa',base=catalog.f.weapons[id];
   const items=Array.from({length:120},(_,i)=>fromChest(id,1731,0,i*32,96));
-  expect(new Set(items.map(item=>item.finish)).size).toBe(finishes.length);
+  expect(new Set(items.map(item=>item.finish))).toEqual(new Set(finishes.flatMap((_,i)=>i===GUARDIAN_UPGRADE_FINISH?[]:[i])));
   for(const [i,item] of items.entries())expect(item).toEqual(fromChest(id,1731,0,i*32,96));
   const g=start(),p=g.arena.p;
   for(const finish of items.map(i=>i.finish)){

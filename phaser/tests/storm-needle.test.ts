@@ -81,8 +81,8 @@ it('includes the weapon in free play and behind a repeat-safe campaign blueprint
   expect(existing.weapons[stormNeedleId]).toBeUndefined();
   expect(lootPool(f)).toContain(stormNeedleId);
   expect(lootPool(f,home)).not.toContain(stormNeedleId);
-  expect(blueprint(home,f,stormNeedleId,129).spent).toBe(0);
-  expect(blueprint(home,f,stormNeedleId,130).spent).toBe(130);
-  expect(blueprint(home,f,stormNeedleId,130).spent).toBe(0);
+  expect(blueprint(home,f,stormNeedleId,209).spent).toBe(0);
+  expect(blueprint(home,f,stormNeedleId,210).spent).toBe(210);
+  expect(blueprint(home,f,stormNeedleId,210).spent).toBe(0);
   expect(chestWeapon(f,home,stormNeedleId,344,0,320,500)).toBe(stormNeedleId);
 });

@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import {pendulumPosition,trackHeight,type BiomeHazards,type BiomeHazard} from '../world/biome-hazards';
+import {cartInsideMouth,cartLampActive,cartLamps,pendulumPosition,trackHeight,type BiomeHazards,type BiomeHazard} from '../world/biome-hazards';
 
 type G=Phaser.GameObjects.Graphics;
 const poly=(g:G,c:number,pts:number[][],alpha=1)=>g.fillStyle(c,alpha).fillPoints(pts.map(([x,y])=>({x,y})),true);
@@ -28,7 +28,7 @@ export class BiomeHazardView{
       const visible=(x:number,y:number,f=100)=>x>=l-f&&x<=l+640+f&&y>=t-340&&y<=t+445;
       if(o.track){
         if(Math.max(o.x,o.track.end)<l-100||Math.min(o.x,o.track.end)>l+740||
-          Math.max(o.y,trackHeight(o.track,o.track.end))<t-180||o.y>t+445)continue;
+          Math.max(...o.track.ys)<t-180||Math.min(...o.track.ys)>t+445)continue;
         this.track(g,fg,o,time,visible,l);continue;
       }
       if(!visible(o.x,o.y))continue;
@@ -83,7 +83,7 @@ export class BiomeHazardView{
           g.fillStyle(0xffb95d,.26).fillEllipse(x,y-2,span*1.7,6);
         }else fg.fillStyle(0xedd289,.72).fillRect(torch-1,y-33,2,2);
       }else if(o.kind==='pendulum'){
-        const [px,py]=pendulumPosition(o,time),len=Math.hypot(px-x,py-roof);
+        const [px,py]=pendulumPosition(o),len=Math.hypot(px-x,py-roof);
         const dx=(px-x)/len,dy=(py-roof)/len;
         const at=(u:number,v:number)=>({x:Math.round(px+dy*u+dx*v),y:Math.round(py-dx*u+dy*v)});
         const shape=(c:number,points:number[][])=>poly(fg,c,points.map(([u,v])=>{const p=at(u,v);return [p.x,p.y]}));
@@ -92,6 +92,11 @@ export class BiomeHazardView{
           .fillStyle(0xa58d6f).fillRect(x-10,roof+2,3,3).fillRect(x+7,roof+2,3,3);
         fg.fillStyle(0x2a252b).fillRect(x-6,roof+3,12,9);
         fg.lineStyle(2,0xa18b72).strokeCircle(x,roof+7,4);
+        if(o.state==='warning'){
+          fg.fillStyle(0xd3764f,.22).fillEllipse(x,y-2,102,7)
+            .fillStyle(0xffbf79,.8).fillRect(x-18,y-5,36,2)
+            .fillStyle(0xffb16d).fillRect(x-2,roof+5,4,4);
+        }
         for(let i=10;i<len-11;i+=7){
           const q=at(0,i-len),wide=Math.floor((i-10)/7)%2===0;
           const pts=[at(wide?-3:-1,i-len-4),at(wide?3:1,i-len-4),at(wide?3:1,i-len+3),at(wide?-3:-1,i-len+3)];
@@ -115,7 +120,35 @@ export class BiomeHazardView{
   }
   private track(g:G,fg:G,o:BiomeHazard,time:number,visible:(x:number,y:number,f?:number)=>boolean,l:number){
     const tr=o.track!,cart=o.kind==='cart';
-    if(visible(o.x,o.y)){
+    if(tr.tunnels){
+      for(const x of [tr.start,tr.end]){
+        const y=trackHeight(tr,x);
+        if(!visible(x,y))continue;
+        // Portal faces in the wall. Timbers carry the masonry and rails run underneath.
+        masonry(g,x,y,32,63,0x76645a);
+        g.fillStyle(0x171719).fillRect(x-25,y-36,50,35)
+          .fillStyle(0x362b28).fillRect(x-27,y-39,5,39).fillRect(x+22,y-39,5,39)
+          .fillStyle(0x7d604a).fillRect(x-29,y-44,58,7)
+          .fillStyle(0x9a7858).fillRect(x-29,y-44,58,2).fillRect(x-26,y-36,2,33).fillRect(x+22,y-36,2,33)
+          .fillStyle(0x473733).fillRect(x-26,y-38,4,4).fillRect(x+21,y-38,4,4);
+        const glow=cartLampActive(o,x);
+        if(glow)g.fillStyle(0xf1853d,.19).fillEllipse(x,y-20,49,32);
+        g.fillStyle(glow?0xffbb60:0x554633).fillRect(x-4,y-56,8,4);
+      }
+      for(const x of cartLamps(tr)){
+        const y=tr.ys[Math.min(tr.ys.length-1,Math.round(Math.abs(x-tr.start)/32))];
+        if(!visible(x,y))continue;
+        const lit=cartLampActive(o,x);
+        if(lit)g.fillStyle(0xff9439,.15).fillEllipse(x,y-49,49,36)
+          .fillStyle(0xffb54d,.2).fillEllipse(x,y-48,28,21);
+        g.fillStyle(0x272327).fillRect(x-6,y-8,12,5).fillRect(x-2,y-46,4,39)
+          .fillStyle(0x695447).fillRect(x-2,y-44,1,37)
+          .fillStyle(0x252229).fillRect(x-7,y-56,14,13)
+          .fillStyle(0x8e6e52).fillRect(x-8,y-57,16,2).fillRect(x-6,y-44,12,2)
+          .fillStyle(lit?0xe88430:0x594634).fillRect(x-4,y-54,8,8);
+        if(lit)g.fillStyle(0xffdb8b).fillRect(x-2,y-53,4,6);
+      }
+    }else if(visible(o.x,o.y)){
       masonry(g,o.x,o.y,cart?28:37,cart?59:74,cart?0x4c4941:0x61434a);
       const c=o.state==='warning'?0xffd494:0xa27b56;
       g.fillStyle(0x453531).fillRect(o.x-o.dir*18,o.y-43,6,12).fillStyle(c).fillRect(o.x-o.dir*17,o.y-41,4,5);
@@ -123,62 +156,85 @@ export class BiomeHazardView{
     }
     const min=Math.min(tr.start,tr.end),max=Math.max(tr.start,tr.end);
     if(cart){
-      // A single level track from the masonry mouth through to the wall.
-      const y=trackHeight(tr,tr.start),from=Math.max(min-13,Math.floor(l-70)),to=Math.min(max+15,Math.ceil(l+710));
+      const from=Math.max(min-13,Math.floor(l-70)),to=Math.min(max+15,Math.ceil(l+710));
       if(to>from){
-        fg.fillStyle(0x322c29).fillRect(from,y-10,to-from,10);
+        // Trestles end in rock, not mid-air. Beams and both rails use the
+        // exact same profile as the wheels, including the flat approaches.
+        let prior:{x:number;y:number;floor:number}|undefined;
         for(let x=min-10;x<max+15;x+=16){
-          if(x<from-6||x>to)continue;
+          const y=trackHeight(tr,x),floor=tr.ys[Math.min(tr.ys.length-1,Math.round(Math.abs(x-tr.start)/32))];
+          if(x<from-20||x>to+20)continue;
+          if(floor-y>4){
+            fg.fillStyle(0x392d29).fillRect(x-4,y-3,8,floor-y+4)
+              .fillStyle(0x81624c).fillRect(x-3,y-3,3,floor-y+3)
+              .fillStyle(0x4c3b32).fillRect(x-7,floor-3,14,4);
+            if(prior&&prior.floor-prior.y>12)
+              fg.lineStyle(3,0x554237).lineBetween(prior.x,prior.floor-5,x,y+2);
+          }
+          prior={x,y,floor};
           fg.fillStyle(0x755441).fillRect(x,y-11,6,9)
-            .fillStyle(0xa17553).fillRect(x,y-11,6,1)
-            .fillStyle(0x3a2a27).fillRect(x+2,y-8,4,1);
+            .fillStyle(0xa17553).fillRect(x,y-11,6,1);
         }
-        fg.fillStyle(0x36383a).fillRect(from,y-9,to-from,3).fillRect(from,y-4,to-from,4)
-          .fillStyle(0x9ca49a).fillRect(from,y-9,to-from,1)
-          .fillStyle(0xb7b9aa).fillRect(from,y-4,to-from,1);
+        const path=(offset:number,width:number,color:number)=>{
+          fg.lineStyle(width,color).beginPath().moveTo(from,trackHeight(tr,from)+offset);
+          for(let x=from+4;x<to;x+=4)fg.lineTo(x,trackHeight(tr,x)+offset);
+          fg.lineTo(to,trackHeight(tr,to)+offset).strokePath();
+        };
+        path(-6,8,0x393334);
+        path(-9,2,0xa7ada4);
+        path(-3,2,0xc0c2b1);
         for(let x=min-9;x<max+12;x+=16)if(x>=from&&x<to)
-          fg.fillStyle(0x5e625e).fillRect(x,y-3,2,2);
+          fg.fillStyle(0x605e58).fillRect(x,trackHeight(tr,x)-6,2,2);
       }
+    }
+    if(tr.stop&&visible(tr.end,trackHeight(tr,tr.end))){
+      const y=trackHeight(tr,tr.end),x=tr.end+(cart?23:34)*o.dir;
+      if(cart)g.fillStyle(0x302a27).fillRect(x-11,y-15,22,15)
+        .fillStyle(0x795948).fillRect(x-9,y-14,18,4)
+        .fillStyle(0xc39561).fillRect(x-6,y-11,4,9).fillRect(x+4,y-11,4,9);
+      else g.fillStyle(0x33262b).fillRect(x-17,y-14,34,14)
+        .fillStyle(0x63494c).fillRect(x-15,y-13,30,4)
+        .fillStyle(0x8c6b65).fillRect(x-12,y-8,24,3);
     }
     if(!cart&&tr.shelf&&visible(tr.shelf.x,tr.shelf.y)){
       const {x,y}=tr.shelf;
       g.fillStyle(0xb08a61).fillRect(x-8,y-2,16,2).fillStyle(0xc39560,.7).fillRect(x-4,y-6,3,3).fillRect(x+3,y-6,3,3);
     }
     if(o.state==='spent'){
-      if(!visible(o.px,o.py))return;
+      if(tr.tunnels||!visible(o.px,o.py))return;
       for(let i=0;i<8;i++){
         const dx=(i-3.5)*6,dy=Math.max(0,14-Math.abs(dx)*.5);
         fg.fillStyle(i%2?(cart?0x977150:0x776265):0x493438).fillRect(o.px+dx-3,o.py-dy-4,5+i%3,4);
       }
       return;
     }
-    if(o.state!=='moving'||!visible(o.px,o.py))return;
+    if(o.state!=='moving'||cartInsideMouth(o)||!visible(o.px,o.py))return;
     const x=o.px,y=o.py,s=o.size;
     if(cart){
-      const axle=y-13;
-      fg.fillStyle(0x282427,.65).fillEllipse(x,y-2,55,7);
-      const shell=[[-29,-42],[28,-42],[24,-31],[18,-18],[-18,-18],[-25,-28]];
-      const body=(c:number,pts:number[][])=>poly(fg,c,pts.map(([u,v])=>[x+u*o.dir,y+v]));
-      body(0x30282b,shell);
+      const tilt=(trackHeight(tr,x+16)-trackHeight(tr,x-16))/32;
+      const at=(u:number,v:number)=>[x+u,y+v+u*tilt];
+      const body=(c:number,pts:number[][])=>poly(fg,c,pts.map(([u,v])=>at(u*o.dir,v)));
+      body(0x30282b,[[-29,-42],[28,-42],[24,-31],[18,-18],[-18,-18],[-25,-28]]);
       body(0x855b40,[[-26,-37],[25,-37],[22,-30],[17,-21],[-17,-21],[-22,-29]]);
       body(0xa67c54,[[-24,-35],[24,-35],[22,-32],[-22,-32]]);
       body(0x5b3e31,[[-22,-29],[22,-29],[20,-26],[-21,-26]]);
       body(0x34363a,[[-23,-38],[-16,-37],[-12,-20],[-17,-19]]);
       body(0x34363a,[[16,-37],[23,-38],[17,-19],[12,-20]]);
-      fg.fillStyle(0xaaa18c).fillRect(x-28,y-41,56,2).fillStyle(0x56545a).fillRect(x-28,y-39,56,3)
-        .fillStyle(0x3a3639).fillRect(x-20,y-20,40,5)
-        .fillStyle(0xb1a086).fillRect(x-20,y-36,2,2).fillRect(x+19,y-36,2,2);
+      body(0xaaa18c,[[-28,-41],[28,-41],[28,-39],[-28,-39]]);
+      body(0x56545a,[[-28,-39],[28,-39],[28,-36],[-28,-36]]);
+      body(0x3a3639,[[-20,-20],[20,-20],[20,-15],[-20,-15]]);
       for(const wx of [x-16,x+16]){
+        const axle=trackHeight(tr,wx)-17;
         fg.fillStyle(0x242428).fillCircle(wx,axle,9).fillStyle(0x8c8275).fillCircle(wx,axle,7)
           .fillStyle(0x49474b).fillCircle(wx,axle,5);
         const a=x*.15;
         fg.lineStyle(1,0xc0ad8e).lineBetween(wx-4*Math.cos(a),axle-4*Math.sin(a),wx+4*Math.cos(a),axle+4*Math.sin(a));
         fg.fillStyle(0xd1b795).fillRect(wx-1,axle-1,2,2);
       }
-      const lamp=x+24*o.dir;
-      fg.fillStyle(0xf19c52,.17).fillCircle(lamp,y-31,10)
-        .fillStyle(0x473431).fillRect(lamp-3,y-35,7,9)
-        .fillStyle(0xffcf77).fillRect(lamp-1,y-33,4,5);
+      const [lamp,ly]=at(24*o.dir,-31);
+      fg.fillStyle(0xf19c52,.17).fillCircle(lamp,ly,10)
+        .fillStyle(0x473431).fillRect(lamp-3,ly-4,7,9)
+        .fillStyle(0xffcf77).fillRect(lamp-1,ly-2,4,5);
     }else{
       const radius=s+9,cy=y-radius;
       const spin=(x-o.x)/radius;

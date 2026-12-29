@@ -5,11 +5,10 @@ import {prefs} from '../ui/preferences';
 import {fieldLight} from './field-lighting';
 import {finishOf} from '../weapons/gear';
 import {ink,brass,stoneMix} from './world-material';
-import {terrainPalette} from './terrain-tone';
-import {clueStonework,secretFooting,visibleStone,type Footing} from './secret-stonework';
+import {clueStonework,secretDressing,secretFooting,visibleStone,type Footing} from './secret-stonework';
+import {dressSecretFloor,revealedSecretThreshold,secretMaterials} from './secret-room-art';
 import type {Region} from '../world/region';
 
-const colors=[0xf1ba86,0xe29d55,0x98ce88,0xa7dfff,0xc0adff,0xffdb91,0xf2a4a4,0x8bdccf];
 type Art=Phaser.GameObjects.Graphics;
 const path=(g:Art,x:number,y:number,pts:readonly number[])=>{
   for(let i=2;i<pts.length;i+=2)g.lineBetween(x+pts[i-2],y+pts[i-1],x+pts[i],y+pts[i+1]);
@@ -93,53 +92,70 @@ export class SecretView{
   private readonly art:Art;
   private readonly light:Phaser.GameObjects.Image;
   private readonly offers:Phaser.GameObjects.Image[]=[];
+  private readonly names:Phaser.GameObjects.Text[]=[];
+  private readonly dressing=new WeakMap<Region,Footing[][]>();
+  private readonly hint:Phaser.GameObjects.Text;
   constructor(private readonly scene:Phaser.Scene){
     this.art=scene.add.graphics().setDepth(.72);
     this.light=fieldLight(scene,.70).setVisible(false);
+    this.hint=scene.add.text(0,0,'Atura’t per triar', {fontSize:'10px',fontFamily:'monospace',
+      color:'#f8eaca',backgroundColor:'#171921',padding:{x:4,y:2}}).setDepth(8).setOrigin(.5,1).setVisible(false);
   }
   draw(run:Expedition,left:number,top:number,time:number){
     const g=this.art.clear(),r=run.r,p=run.arena.p;
     this.light.setVisible(false);
-    for(const item of this.offers)item.setVisible(false);
+    this.hint.setVisible(false);
+    for(const item of [...this.offers,...this.names])item.setVisible(false);
     if(!enhancedSecret(r))return;
-    const c=colors[r.id],stone=stoneMix(terrainPalette(r.theme).shadow,terrainPalette(r.theme).rim,.30),onscreen=(x:number,y:number)=>x>=left-90&&x<=left+730&&y>=top-45&&y<=top+440;
+    const {mark:c,stone,edge:materialEdge}=secretMaterials[r.id],onscreen=(x:number,y:number)=>x>=left-90&&x<=left+730&&y>=top-45&&y<=top+440;
     const age=run.secretPulse?(run.arena.ticks-run.secretPulse.tick)/60:10;
     const pulse=prefs.reduceMotion?1:.66+.24*Math.sin(time*3.1);
-    // Tiny fractures are visible only at arm's length. No map marker or label.
+    // Before discovery, only a shallow split becomes legible near the
+    // real opening. Found entrances carry the same stone as their chamber.
+    const dress=this.dressing.get(r)??r.secrets.map((_,i)=>secretDressing(r,i));
+    this.dressing.set(r,dress);
     for(const [i,s] of r.secrets.entries()){
-      const x=s.mouth[0]*32+16,y=s.mouth[1]*32;
+      const x=s.mouth[0]*32+16,y=s.mouth[1]*32,found=run.transit.found.has(i);
+      if(found)for(const f of dress[i]){
+        if(onscreen(f.x,f.y)&&!run.secretPads.some(o=>Math.abs(o.x-f.x)<36&&Math.abs(o.y-f.y)<40))
+          dressSecretFloor(g,f,r.id);
+      }
       if(!onscreen(x,y))continue;
-      if(!run.transit.found.has(i)){
-        if(Math.abs(p.cx-x)<166&&Math.abs(p.cy-(y-24))<76){
-          g.lineStyle(1,c,.64*pulse);
-          path(g,x,y,[-10,-38,-5,-32,-7,-27,1,-21,-1,-13,6,-8]);
-          path(g,x,y,[-7,-27,-14,-25,-17,-18]);
-          g.fillStyle(c,.8*pulse).fillRect(x-9,y-38,2,3).fillRect(x+5,y-10,2,2);
-        }
-      }else if(age<1.6&&run.secretPulse?.kind==='found'&&!prefs.reduceMotion){
-        for(let j=0;j<7;j++){
+      if(found){
+        const f=secretFooting(r,x,y,15,0);
+        if(f)revealedSecretThreshold(g,f,r.id);
+        if(age<1.6&&run.secretPulse?.kind==='found'&&!prefs.reduceMotion)for(let j=0;j<7;j++){
           const dx=Math.cos(j*2.4)*age*47,dy=-age*(12+j*4);
           g.fillStyle(c,.8*(1-age/1.6)).fillRect(x+dx,y-14+dy,2,2);
         }
+      }else if(Math.abs(p.cx-x)<166&&Math.abs(p.cy-(y-24))<76&&run.arena.tiles.clear(p.cx,p.cy,x,y-28)){
+        g.lineStyle(2,ink,.88);
+        path(g,x,y,[-10,-38,-5,-32,-7,-27,1,-21,-1,-13,6,-8]);
+        g.lineStyle(1,materialEdge,.85);
+        path(g,x+1,y,[-10,-38,-5,-32,-7,-27,1,-21,-1,-13,6,-8]);
+        path(g,x,y,[-7,-27,-14,-25,-17,-18]);
+        g.fillStyle(c,.55*pulse).fillRect(x-9,y-38,2,2).fillRect(x+5,y-10,2,2);
       }
     }
     if(!run.transit.found.size)return;
     for(const o of r.objects){
       if(o.kind!=='lore'||!o.id||!onscreen(o.x,o.y))continue;
-      const {x,y}=o,dark=ink;
+      const {x,y}=o,dark=ink,close=Math.abs(p.cx-x)<=38&&Math.abs(p.cy-y+24)<=48&&
+        run.arena.tiles.clear(p.cx,p.cy,x,y-24);
       if(o.id.startsWith('stone')){
         const j=Number(o.id.slice(5)),lit=run.solved?run.r.mystery!.answer.includes(j):run.steps.includes(j);
         const foot=secretFooting(r,x,y);
         if(!foot)continue;
         // A cut standing stone with a shaded bevel. The rune is a shallow
         // engraving, not a luminous drawing inside a floating marker.
-        const base=foot.y,cap=base-34,hi=stoneMix(stone,brass,.48),edge=stoneMix(stone,ink,.5);
+        const base=foot.y,cap=base-34,hi=stoneMix(stone,materialEdge,.70),edge=stoneMix(stone,ink,.5);
         plinth(g,foot,stone,hi,7);
         g.fillStyle(edge).fillPoints([{x:x-10,y:base-6},{x:x-12,y:cap+5},{x:x-7,y:cap},
           {x:x+7,y:cap},{x:x+11,y:cap+4},{x:x+10,y:base-6}],true)
           .fillStyle(stone).fillRect(x-9,cap+6,17,base-cap-13)
           .fillStyle(hi).fillRect(x-7,cap+3,14,2).fillRect(x-9,cap+7,2,base-cap-12)
           .fillStyle(ink,.55).fillRect(x+6,cap+9,2,base-cap-17);
+        if(close)g.fillStyle(c,.72).fillRect(x-9,cap+3,18,1);
         const glyph=symbols[r.id][j],gy=cap+17;
         const carve=(dy:number)=>glyph.length?path(g,x,gy+dy,glyph):
           g.strokeCircle(x,gy+dy,5).lineBetween(x-7,gy+dy,x-9,gy+dy).lineBetween(x+7,gy+dy,x+9,gy+dy);
@@ -161,7 +177,7 @@ export class SecretView{
         g.fillStyle(dark).fillPoints([{x:x-17,y:yy-22},{x:x-12,y:yy-36},{x:x+12,y:yy-36},{x:x+17,y:yy-22}],true)
           .fillStyle(stoneMix(stone,brass,.22)).fillPoints([{x:x-14,y:yy-24},{x:x-10,y:yy-34},
             {x:x+10,y:yy-34},{x:x+14,y:yy-24}],true)
-          .fillStyle(edge).fillRect(x-13,yy-25,26,1);
+          .fillStyle(close?c:materialEdge).fillRect(x-13,yy-25,26,close?2:1);
         for(let i=0;i<3;i++){
           const z=yy-32+i*3;
           g.fillStyle(ink,.78).fillRect(x-7,z,5-i%2,1).fillRect(x+2,z,4+i%2,1);
@@ -204,8 +220,10 @@ export class SecretView{
       }
       if(o.id==='vault'){
         const glow=run.solved&&!run.secretReward&&!run.secretOffering;
-        const foot=secretFooting(r,x,y);
-        if(foot)plinth(g,foot,stone,brass,19);
+        const foot=secretFooting(r,x,o.y);
+        if(!foot)continue;
+        const y=foot.y;
+        plinth(g,foot,stone,materialEdge,19);
         g.fillStyle(dark,.98).fillRoundedRect(x-21,y-20,42,8,3).fillRoundedRect(x-13,y-42,26,28,4)
           .fillStyle(stone,.90).fillRoundedRect(x-11,y-41,22,25,4)
           .lineStyle(1.5,c,glow?1:.48).strokeRoundedRect(x-21,y-20,42,8,3)
@@ -217,12 +235,17 @@ export class SecretView{
         if(glow)this.light.setTint(c).setAlpha(.17).setDisplaySize(100,100).setPosition(x,y-37).setVisible(true);
       }
     }
+    const closest=run.secretOffering?run.secretPads.reduce((best,pad,i)=>
+      Math.abs(p.cx-pad.x)<(best<0?58:Math.abs(p.cx-run.secretPads[best].x))&&
+      Math.abs(p.y+p.h-pad.y)<28&&run.arena.tiles.clear(p.cx,p.cy,pad.x,pad.y-17)?i:best,-1):-1;
     if(run.secretOffering)run.secretPads.forEach(({x,y,gear},i)=>{
       if(!onscreen(x,y))return;
       const style=finishOf(gear),color=style.color,active=run.secretPad===i;
       const foot=secretFooting(r,x,y);
       if(!foot)return;
-      const yy=foot.y,h=yy-20,key='hud-weapon_'+gear.id,bracket=stoneMix(stone,brass,.58);
+      const yy=foot.y,h=yy-30;
+      const key=this.scene.textures.exists('held_'+gear.id)?'held_'+gear.id:'weapon_'+gear.id;
+      const bracket=stoneMix(stone,brass,.58);
       // The weapon sits inside a shallow stone cradle. No square frame,
       // suspended glyph, or orbit: the metal progress channel is in the base.
       plinth(g,foot,stone,bracket,17);
@@ -231,10 +254,20 @@ export class SecretView{
         .fillStyle(stoneMix(stone,ink,.38)).fillRect(x-9,yy-14,18,8)
         .fillStyle(bracket,.88).fillRect(x-9,yy-10,18,1)
         .fillStyle(ink).fillRect(x-9,yy-8,18,3);
-      if(active)g.fillStyle(color).fillRect(x-8,yy-7,16*run.secretMeter,1);
+      if(active)g.fillStyle(color).fillRect(x-8,yy-8,Math.max(1,Math.floor(16*run.secretMeter)),2);
+      if(closest===i){
+        g.fillStyle(color,.84).fillRect(x-13,yy-19,26,1);
+        this.hint.setText(run.secretPads.length>1?'Atura’t per triar':'Atura’t per agafar-la')
+          .setPosition(x,yy-76).setVisible(!active);
+      }
       const image=this.offers[i]??=this.scene.add.image(x,h,key).setDepth(.73);
       if(image.texture.key!==key)image.setTexture(key);
-      image.setPosition(x,h).setDisplaySize(27,27).setTint(style.tint).setVisible(true);
+      image.setPosition(x,h).setDisplaySize(44,44).setAngle(-12).clearTint().setVisible(true);
+      const name=this.names[i]??=this.scene.add.text(x,yy-60,'',{
+        fontSize:'9px',fontFamily:'monospace',color:'#f8eaca',backgroundColor:'#171921',
+        padding:{x:3,y:2},wordWrap:{width:94,useAdvancedWrap:true},align:'center',
+      }).setDepth(.74).setOrigin(.5,1);
+      name.setText(run.f.weapons[gear.id]?.name??gear.id).setPosition(x,yy-50).setVisible(true);
     });
   }
 }

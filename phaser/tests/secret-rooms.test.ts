@@ -161,6 +161,17 @@ it('gives two stable, distinct rewards on reachable pedestals in 112 generated l
     const g=boot(id,v,seed),r=g.r,anchor=r.objects.find(o=>o.id==='vault')??r.objects.find(o=>o.id==='stone1')!;
     const pads=secretPads(r,g.f,anchor);
     expect(pads,'seed '+seed+' biome '+id+' map '+v).toHaveLength(2);
+    const puzzle=r.objects.filter(o=>o.id==='clue'||o.id?.startsWith('stone')||o.id==='return')
+      .sort((a,b)=>a.x-b.x);
+    expect(puzzle).toHaveLength(5);
+    expect(new Set(puzzle.map(o=>o.y)).size).toBe(1);
+    const row=puzzle[0].y/32,left=Math.floor(puzzle[0].x/32),right=Math.floor(puzzle.at(-1)!.x/32);
+    for(let x=left;x<=right;x++){
+      expect(r.grid[row][x]).toBe('#');
+      expect([1,2,3].every(d=>r.grid[row-d][x]==='.')).toBe(true);
+    }
+    expect(new Set(pads.map(p=>p.y)).size).toBe(1);
+
     expect(pads[0].gear.id).not.toBe(pads[1].gear.id);
     expect(pads.map(p=>p.gear.finish)).toEqual([2,3]);
   }

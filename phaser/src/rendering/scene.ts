@@ -420,9 +420,12 @@ export class CombatScene extends Phaser.Scene{
     const interp=this.clock.advance(this.frameDt,()=>{if((!this.bench||this.arena.ticks<this.f.script.length)&&(!this.captureTick||this.arena.ticks<this.captureTick)){const input=this.inputForTick();
       if(this.run){
         const previous=this.arena.director;
-        const reward=this.run.secretReward,offering=this.run.secretOffering;
+        const reward=this.run.secretReward,offering=this.run.secretOffering,uses=this.journey?.blackSunAmmo;
+        const guardian=this.run.active?.kind==='boss'?this.run.encounter:-1;
         this.run.step(DT,input);
-        if(this.run.secretReward!==reward||this.run.secretOffering!==offering)this.persist();
+        if(this.run.secretReward!==reward||this.run.secretOffering!==offering||
+          guardian>=0&&this.run.cleared.has(guardian)||
+          this.journey?.blackSunAmmo!==undefined&&this.journey.blackSunAmmo<(uses??2))this.persist();
         if(this.arena.director!==previous){
           this.flow=new GuardianFlow();this.bossFrame=undefined;
           if(this.arena.director?.major&&!this.previousBoss)this.previousBoss=this.add.sprite(0,0,'player_idle',0).setDepth(.95).setVisible(false);

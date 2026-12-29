@@ -19,14 +19,18 @@ def publish(root, revision):
                    cwd=SOURCE, check=True, timeout=360)
     subprocess.run(['npm', 'install', '--no-package-lock', '--no-audit', '--no-fund'],
                    cwd=PHASER, check=True, timeout=150)
-    # Check traversal with the real guardian balance on both current maps and classic saves.
-    # The armory and transition tests require the real, key-gated portal.
-    subprocess.run([ 'npm', 'test', '--', '--minWorkers', '1', '--maxWorkers', '2', 'tests/two-maps.test.ts', 'tests/biome-identity.test.ts', 'tests/layout-snapshot.test.ts',
-                    'tests/traversal.test.ts', 'tests/boss-progression.test.ts', 'tests/boss-body.test.ts', 'tests/boss-cels.test.ts', 'tests/final-bosses.test.ts', 'tests/exit-key.test.ts', 'tests/biome-hazards.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
+    # Run the long portal traversal batch on its own so its simulation does
+    # not compete with the other map generators for worker updates.
+    subprocess.run(['npm', 'test', '--', '--pool=threads', '--minWorkers', '1', '--maxWorkers', '1',
+                    'tests/traversal.test.ts'], cwd=PHASER, check=True, timeout=360)
+    # The armory and transition tests require the real portal.
+    subprocess.run(['npm', 'test', '--', '--pool=threads', '--minWorkers', '1', '--maxWorkers', '2',
+                    'tests/two-maps.test.ts', 'tests/biome-identity.test.ts', 'tests/layout-snapshot.test.ts',
+                    'tests/boss-progression.test.ts', 'tests/boss-body.test.ts', 'tests/boss-cels.test.ts', 'tests/final-bosses.test.ts', 'tests/exit-key.test.ts', 'tests/biome-hazards.test.ts', 'tests/combat-rooms.test.ts', 'tests/weapon-loot.test.ts',
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts',
                     'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-spacing.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts', 'tests/refuge-transition.test.ts', 'tests/guardian-loot.test.ts', 'tests/secret-stonework.test.ts', 'tests/adaptive-bosses.test.ts', 'tests/boss-render-motion.test.ts', 'tests/sanctuary-condition.test.ts', 'tests/thrown-dagger.test.ts', 'tests/route-scenes.test.ts', 'tests/player-attack-flow.test.ts', 'tests/background-anchors.test.ts', 'tests/crystal-pressure.test.ts',
-                    'tests/chest-choice.test.ts', 'tests/weapon-metrics.test.ts', 'tests/weapon-portrait.test.ts'], cwd=PHASER, check=True, timeout=180)
+                    'tests/chest-choice.test.ts', 'tests/weapon-metrics.test.ts', 'tests/weapon-portrait.test.ts', 'tests/black-sun.test.ts', 'tests/refuge-movement.test.ts'], cwd=PHASER, check=True, timeout=240)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
     # Both the HTTPS shortcut and the public build are separate from the owner site.
     dist = PHASER / 'dist'

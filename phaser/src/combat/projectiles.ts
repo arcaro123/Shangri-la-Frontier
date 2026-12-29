@@ -9,7 +9,7 @@ export const fireBurstLifetime=.34;
 
 export interface Shot extends Box {
   vx:number; vy:number; dmg:number; kb:number; life:number; hostile:boolean; active:boolean;
-  kind:string; bossFx?:'breath'|'spell'; wid?:string; color?:number[]; skill?:'gel'|'granada';
+  kind:string; scenery?:boolean; bossFx?:'breath'|'spell'; wid?:string; color?:number[]; skill?:'gel'|'granada';
   grav:number; explode:number; pierce:boolean; tags:readonly string[];
   originX:number; originY:number; source?:Attack; spent:Set<string>; signature?:string;
   // Successful contacts last for the flight. A rejected hit can retry next tick.
@@ -30,7 +30,7 @@ export function shoot(a:Arena,x:number,y:number,vx:number,vy:number,dmg:number,k
   s.hits.clear();s.spent.clear();s.source=undefined;
   s.attempted.clear();
   Object.assign(s,{x,y,vx,vy,dmg,kb,hostile,w,h,life,kind,active:true,originX:x,originY:y,
-    wid:undefined,bossFx:undefined,skill:undefined,signature:undefined,color:undefined,grav:0,explode:0,pierce:false,tags:[]});
+    wid:undefined,scenery:undefined,bossFx:undefined,skill:undefined,signature:undefined,color:undefined,grav:0,explode:0,pierce:false,tags:[]});
   if(!hostile)a.shotsFired++;
   return s;
 }
@@ -91,6 +91,9 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
     case 'fire':
       s=shoot(a,p.cx+face*42,p.cy-14,vx,0,damage,w.kb,false,76,76,2.8,'giant_fire');
       break;
+    case 'black_sun':
+      s=shoot(a,p.cx+face*38,p.cy-15,vx,0,damage,w.kb,false,64,64,1.9,'black_sun');
+      break;
     case 'storm_needle':
       s=shoot(a,x,y,vx,0,damage,w.kb,false,attack.charged?40:19,attack.charged?24:9,attack.charged?.66:.48,attack.charged?'storm_lance':'storm_needle');
       break;
@@ -111,6 +114,7 @@ export function fireWeapon(a:Arena,attack:Attack,damage:number):void{
   s.pierce=w.proj==='bolt'||w.tags.includes('pierce')||!!w.arts?.includes('pierce');
   if(w.proj==='fire')s.explode=210;
   if(w.proj==='guardian_ember')s.explode=75;
+  if(w.proj==='black_sun')s.explode=198;
   if(w.arts?.includes('flare'))s.explode=w.proj==='fire'?245:106;
   if(w.arts?.includes('fan')){
     if(w.proj==='fire')s.dmg*=1.12;
@@ -138,7 +142,7 @@ export function explode(a:Arena,x:number,y:number,radius:number,damage:number,
   for(const other of a.shots){
     if(other.active&&other.hostile&&Math.hypot(other.x-x,other.y-y)<radius)other.active=false;
   }
-  a.blasts.push({x,y,radius,life:kind==='giant_fire'?fireBurstLifetime:.25,kind});
+  a.blasts.push({x,y,radius,life:kind==='giant_fire'||kind==='black_sun'?fireBurstLifetime:.25,kind});
   a.impact(x,y);
   a.cues.push('explode');
 }
@@ -183,7 +187,7 @@ function advance(a:Arena,s:Shot,dt:number){
   let playerAttempted=false;
   for(let i=1;i<=count;i++){
     s.x=x+dx*(i/count);s.y=y+dy*(i/count);
-    if(a.tiles.solid(s.x,s.y)||(s.kind==='giant_fire'&&a.tiles.solid(s.x+(s.vx>=0?1:-1)*s.w*.35,s.y))){
+    if(a.tiles.solid(s.x,s.y)||((s.kind==='giant_fire'||s.kind==='black_sun')&&a.tiles.solid(s.x+(s.vx>=0?1:-1)*s.w*.35,s.y))){
       detonate(a,s);
       return;
     }
@@ -194,7 +198,11 @@ function advance(a:Arena,s:Shot,dt:number){
         a.p.damage(s.dmg,s.x);
         if(!s.pierce){s.active=false;return}
       }
-    }else for(const e of a.enemies){
+    }
+    if(s.scenery&&a.sceneryHit(box,s.dmg*a.f.unit,s.x,s.y)){
+      s.active=false;return;
+    }
+    if(!s.hostile)for(const e of a.enemies){
       if(e.dead||s.hits.has(e)||s.attempted.has(e)||!overlap(box,e.hurtbox()))continue;
       if(s.kind==='bomb'||s.explode){detonate(a,s);return}
       s.attempted.add(e);

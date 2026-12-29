@@ -17,7 +17,7 @@ import {shotPool,shoot,fireWeapon,stepProjectiles,explode} from '../combat/proje
 export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
-export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'|'chest-curse'};
+export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;sceneryHits?:WeakSet<Enemy>;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'|'chest-curse'};
 export class Arena{
   /** Opt in for gameplay. The unmodified mode is used by native comparison traces. */
   enemyPolish=false;
@@ -115,6 +115,17 @@ export class Arena{
     this.impact(e.cx,e.cy);
     return true;
   }
+  /** Scenery can hit field enemies, never a guardian or its sealed fight.
+   * Keep the normal death pipeline (loot, saves, bestiary), not weapon credit. */
+  sceneryHit(box:Box,damage:number,x:number,y:number,gate:(e:Enemy)=>boolean=()=>true){
+    let hit=false;
+    for(const e of this.enemies){
+      if(e.dead||e.spec.boss||e.encounterBounds||!overlap(box,e.hurtbox())||!this.tiles.clear(x,y,e.cx,e.cy)||!gate(e))continue;
+      e.lastWeapon=null;
+      hit=this.hit(e,damage,Math.sign(e.cx-x)||1,85,['guard_break'])||hit;
+    }
+    return hit;
+  }
   attack(a:Attack,prev:number){
     const p=this.p,w=a.weapon,c=this.f.classInfo;
     const damage=attackDamage(a,c.dmg,c.combo,c.spell,p.brut,p.tact,p.dmgLvl);
@@ -197,6 +208,14 @@ export class Arena{
       if(h.life<=0){this.hazards.splice(i,1);continue}
       const box=h.box();
       if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2);
+      if(h.visual==='chest-curse'){
+        h.sceneryHits??=new WeakSet();
+        const touched=h.sceneryHits;
+        this.sceneryHit(box,h.dmg*this.f.unit,box.x+box.w/2,box.y+box.h/2,e=>{
+          if(touched.has(e))return false;
+          touched.add(e);return true;
+        });
+      }
     }
     this.skills.step(dt);
     // Pygame also updates newly defeated actors on the projectile impact tick.

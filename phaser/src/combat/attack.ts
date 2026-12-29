@@ -11,7 +11,7 @@ export function contact(a:Attack,box:Box,id:string,target:Box){if(a.hit.has(id)|
 // Match the installed Vortex native substep wrapper. Contact and preparation
 // are sampled at 120 Hz, completed recovery at 60 Hz. Render rate is irrelevant.
 export function advanceAttack(a:Attack,dt:number,rate:number,onSlice:(a:Attack,previous:number)=>void):boolean{
-  let remaining=dt;const speed=Math.max(1,rate),mult=Math.max(.5,Math.min(a.weapon.id==='bacul_foc'?1:1.5,rate));
+  let remaining=dt;const speed=Math.max(1,rate),mult=Math.max(.5,Math.min(a.weapon.id==='bacul_foc'||a.weapon.ammo?.[1]===0?1:1.5,rate));
   while(remaining>1e-8){
     const w=a.weapon;
     const recovering=a.t>w.startup+w.active+1/120&&(w.kind==='melee'||a.fired);
@@ -34,7 +34,7 @@ export function attackDamage(a:Attack,classDamage:number,comboBonus:number,spell
 export function attackCue(w:Weapon){
   if(w.kind==='magic'){
     switch(w.proj){
-      case 'guardian_ember':case 'fire':return 'magic_fire';
+      case 'black_sun':case 'guardian_ember':case 'fire':return 'magic_fire';
       case 'ice':return 'magic_ice';
       case 'storm_needle':case 'lightning':return 'magic_lightning';
       default:return 'spell';

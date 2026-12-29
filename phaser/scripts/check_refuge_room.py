@@ -67,6 +67,24 @@ with sync_playwright() as pw:
     if output:
         stem=Path(output)
         page.screenshot(path=str(stem)+'-desktop.png')
+    # The player uses the in-game pose cells, accelerated movement, an
+    # actual arc followed by landing, and the same C/Maj dodge aliases.
+    sprite=room.locator('.traveler')
+    def pose(name):
+        return f"document.querySelector('.traveler').style.backgroundImage.includes('player_{name}.png')"
+    page.keyboard.down('Space')
+    page.wait_for_function(pose('jump')+" && parseFloat(document.querySelector('.traveler').style.getPropertyValue('--lift'))>25")
+    if output:page.screenshot(path=str(stem)+'-salt.png')
+    page.keyboard.up('Space')
+    page.wait_for_function("parseFloat(document.querySelector('.traveler').style.getPropertyValue('--lift'))===0")
+    x=sprite.evaluate('el=>parseFloat(el.style.left)')
+    page.keyboard.press('c')
+    page.wait_for_function(pose('roll')+f" && parseFloat(document.querySelector('.traveler').style.left)>{x}+2")
+    if output:page.screenshot(path=str(stem)+'-voltereta.png')
+    page.wait_for_function("!("+pose('roll')+")")
+    page.keyboard.down('a')
+    page.wait_for_function("parseFloat(document.querySelector('.traveler').style.left)<7")
+    page.keyboard.up('a')
     # Keyboard movement + G opens a station. Mouse controls and service-close
     # callbacks are then checked separately for every other station.
     page.keyboard.down('d')
@@ -91,5 +109,5 @@ with sync_playwright() as pw:
     assert room.count()==0
     assert page.evaluate('window.refugeSaves')>=2
     assert not failures,failures
-    print('Portal route, six grounded stations, narrow layout, walk + G, all five service dialogs, Esc and travel verified.')
+    print('Portal route, six grounded stations, narrow layout, walk + G, jump, landed and dodge, all five service dialogs, Esc and travel verified.')
     browser.close()

@@ -50,3 +50,36 @@ export function visibleStone(r:Terrain,x:number,y:number,w:number,h:number):Ston
   }
   return out;
 }
+
+/** Bereft floor reserved for visual dressing, apart from interaction
+ * footprints, trap mouths and reward cradles. Never mounts in the passage
+ * mouth or a hall that merely overlaps the secret's bounding rectangle. */
+export function secretDressing(r:Region,index:number):Footing[]{
+  const s=r.secrets[index];
+  if(!s)return [];
+  const [col0,row0,w,h]=s.bounds;
+  const boxes=s.areas??[s.bounds];
+  const candidates:Footing[]=[];
+  for(let col=col0;col<col0+w;col++){
+    if(Math.abs(col-s.mouth[0])<4)continue;
+    const x=(col+.5)*TILE;
+    for(let row=row0+2;row<=row0+h;row++){
+      if(!boxes.some(([a,b,n,m])=>col>=a&&col<a+n&&row-1>=b&&row-1<b+m))continue;
+      const y=row*TILE;
+      if(r.objects.some(o=>Math.abs(o.x-x)<(o.id==='clue'?67:47)&&Math.abs(o.y-y)<60)||
+         r.lifts.some(l=>Math.abs(l.x-x)<56&&y>=l.high-32&&y<=l.low+32)||
+         r.climbs?.some(l=>Math.abs(l.x-x)<56&&y>=l.high-32&&y<=l.low+32))continue;
+      const f=secretFooting(r,x,y,10,0);
+      if(f?.y===y&&y-f.roof>=64)candidates.push(f);
+    }
+  }
+  // Favor the interior, not the discovery tile; keep a large visual gap.
+  candidates.sort((a,b)=>Math.abs(a.x-(s.mouth[0]+.5)*TILE)-Math.abs(b.x-(s.mouth[0]+.5)*TILE)||a.y-b.y);
+  const out:Footing[]=[];
+  for(const f of candidates){
+    if(out.some(a=>Math.abs(a.x-f.x)<106&&Math.abs(a.y-f.y)<68))continue;
+    out.push(f);
+    if(out.length>=3)break;
+  }
+  return out;
+}

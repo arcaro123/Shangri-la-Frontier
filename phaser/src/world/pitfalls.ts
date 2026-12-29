@@ -1,13 +1,14 @@
 import type Phaser from 'phaser';
 import {overlap} from '../core/types';
 import type {Body} from '../physics/tiles';
+import type {Enemy} from '../enemies/enemy';
 import type {Arena} from './arena';
 import type {Point,Region} from './region';
 
 type Graphics=Phaser.GameObjects.Graphics;
 type Trap={
   kind:'spikes'|'dart';x:number;y:number;dir:number;
-  t:number;warning:number;flash:number;
+  t:number;warning:number;flash:number;enemyHits?:WeakSet<Enemy>;
 };
 
 // The renderer and collisions sample the same local clock.
@@ -23,6 +24,7 @@ export class Pitfalls{
   // Tiles.move's embedded-body recovery point is updated even in flight.
   // Pits instead remember the last supported, spike-free place to stand.
   private checkpoint?:Point;
+  private readonly pitEnemyHits=new WeakMap<Enemy,number>();
 
   constructor(private readonly region:Region){
     for(const {kind,id,x,y,dir,phase} of region.objects){
@@ -63,7 +65,8 @@ export class Pitfalls{
     tr.flash=Math.max(0,tr.flash-dt);
     // Recheck the horizontal line of fire on release. Losing the target
     // consumes the warning, but still starts a fresh cooldown.
-    const target=Math.abs(p.cx-x)<440&&Math.abs(p.cy-y)<65&&(p.cx-x)*tr.dir>0&&tiles.clear(x,y,p.cx,y);
+    const inLane=(cx:number,cy:number)=>Math.abs(cx-x)<440&&Math.abs(cy-y)<65&&(cx-x)*tr.dir>0&&tiles.clear(x,y,cx,y);
+    const target=inLane(p.cx,p.cy)||a.enemies.some(e=>!e.dead&&!e.spec.boss&&!e.encounterBounds&&inLane(e.cx,e.cy));
     if(tr.warning>0){
       tr.warning=Math.max(0,tr.warning-dt);
       if(tr.warning>0)return;
@@ -72,7 +75,7 @@ export class Pitfalls{
       tr.flash=.25;
       a.cues.push('shoot');
       const s=a.shot(x,y,tr.dir*350,0,1.4,160,true,18,8,2,'arrow');
-      if(s)s.color=[215,215,235];
+      if(s){s.color=[215,215,235];s.scenery=true}
     }else if(tr.t>2.8&&target){
       tr.warning=.7;
       a.cues.push('trap_warning');
@@ -83,13 +86,27 @@ export class Pitfalls{
     const {p}=a,before=p.hp;
     if(before<=0)return;
     this.terrain(a);
+    for(const e of a.enemies){
+      if(e.dead||e.spec.boss||e.encounterBounds||Math.abs(e.cx-p.cx)>740||Math.abs(e.cy-p.cy)>520||
+         a.ticks<(this.pitEnemyHits.get(e)??0))continue;
+      const feet=e.y+e.h,ty=Math.floor((feet-2)/a.tiles.size),tx=Math.floor(e.cx/a.tiles.size);
+      if(a.tiles.tile(tx,ty)!=='S')continue;
+      this.pitEnemyHits.set(e,a.ticks+42);e.vy=Math.min(e.vy,-155);
+      this.hitAt(a,{x:e.x,y:e.y,w:e.w,h:e.h},2,e.cx,e.cy,t=>t===e);
+    }
     for(const tr of this.traps){
       const {x,y}=tr;
       if(Math.abs(x-p.cx)>=700||Math.abs(y-p.cy)>=500)continue;
       tr.t+=dt;
       if(tr.kind==='dart'){this.dart(tr,a,dt);continue}
-      if(stage(tr)!==2)continue;
-      if(overlap({x:x-14,y:y-22,w:28,h:24},p.hurtbox()))p.damage(1.5,x);
+      if(stage(tr)!==2){tr.enemyHits=undefined;continue}
+      const box={x:x-14,y:y-22,w:28,h:24};
+      if(overlap(box,p.hurtbox()))p.damage(1.5,x);
+      const seen=tr.enemyHits??=new WeakSet();
+      this.hitAt(a,box,1.5,x,y-11,e=>{
+        if(seen.has(e))return false;
+        seen.add(e);return true;
+      });
     }
     if(p.hp<before){
       a.cues.push('hurt');
@@ -98,11 +115,15 @@ export class Pitfalls{
     }
   }
 
+  private hitAt(a:Arena,box:{x:number;y:number;w:number;h:number},damage:number,x:number,y:number,gate:(e:Enemy)=>boolean){
+    a.sceneryHit(box,damage*a.f.unit,x,y,gate);
+  }
+
   draw(g:Graphics,left:number,top:number,_time:number){
     for(const tr of this.traps){
       const {x,y}=tr;
       if(x<=left-80||x>=left+720||y<=top-200||y>=top+480)continue;
-      if(tr.kind==='dart')rune(g,tr);
+      if(tr.kind==='dart')arrowEmbrasure(g,tr);
       else plate(g,tr);
     }
   }
@@ -112,14 +133,37 @@ function glow(g:Graphics,x:number,y:number,color:number,r:number,strength:number
   for(let i=4;i>=1;i--)g.fillStyle(color,strength*(5-i)*.035).fillCircle(x,y,r*i/4);
 }
 
-function rune(g:Graphics,tr:Trap){
-  const x=tr.x,y=tr.y-28,cx=x-tr.dir*4,left=tr.dir>0?x-12:x-4;
-  const lit=tr.warning>0||tr.flash>0,col=lit?0xffbe73:0x695879;
-  g.fillStyle(0x302c3a).fillRoundedRect(left,y-17,16,34,3)
-    .lineStyle(1,0x81747e).strokeRoundedRect(left,y-17,16,34,3)
-    .lineStyle(2,col).lineBetween(cx,y-10,cx+5,y).lineBetween(cx+5,y,cx,y+10)
-    .lineBetween(cx,y+10,cx-5,y).lineBetween(cx-5,y,cx,y-10);
-  if(lit)glow(g,x,y,col,32,.65+.2*Math.sin(tr.warning*20));
+/** Riveted firing slit set into the original wall face. The muzzle and
+ * fletching are painted on the same axis the projectile travels along. */
+function arrowEmbrasure(g:Graphics,tr:Trap){
+  const x=tr.x,y=tr.y-28,d=tr.dir,lit=tr.warning>0||tr.flash>0;
+  const rect=(color:number,a:number,b:number,w:number,h:number,alpha=1)=>
+    g.fillStyle(color,alpha).fillRect(d>0?x+a:x-a-w,y+b,w,h);
+  const led=tr.flash>0?0xffe6af:tr.warning>0?0xffbf6a:0xb2794d;
+  // Design firmly meets the terrain at its left or right edge, never
+  // a centered tile that appears to float over the surrounding masonry.
+  rect(0x1e1b22,-5,-19,18,37);
+  rect(0x514b47,-4,-17,15,34);
+  rect(0x82705f,-4,-17,13,2);
+  rect(0x302a2c,-3,14,16,3);
+  rect(0x1a161a,1,-9,12,18);
+  rect(0x9b7756,2,-9,11,2);rect(0x654b3e,2,7,11,2);
+  for(const yy of [-13,12]){
+    rect(0x382a2a,2,yy-1,4,4);
+    rect(0xa2866d,3,yy,2,2);
+  }
+  rect(0x211c20,8,-2,7,4);
+  rect(tr.flash>0?0xffe8c2:0xbfb1a5,2,-1,tr.warning>0?11:8,2);
+  if(d>0)g.fillStyle(led).fillTriangle(x+14,y,x+10,y-3,x+10,y+3);
+  else g.fillStyle(led).fillTriangle(x-14,y,x-10,y-3,x-10,y+3);
+  rect(led,7,-13,3,2);
+  if(tr.warning>0){
+    // A short, local flash on the direction of fire. No global trajectory
+    // drawn through intervening terrain, and no implication of a second slit.
+    rect(led,15,0,9,1,.62);
+    rect(led,27,0,5,1,.38);
+  }
+  if(lit)glow(g,x+d*10,y,led,27,tr.flash>0?.95:.53+.19*Math.sin(tr.warning*20));
 }
 
 function plate(g:Graphics,tr:Trap){

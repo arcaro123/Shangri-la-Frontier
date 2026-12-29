@@ -113,7 +113,9 @@ function pits(r:Room){
 function passages(r:Room,key:string,side:number,width:number){
   const [x,f]=r.points[key],indices=range(21);
   const cols=indices.map(i=>x+side*(width+i));
-  const floors=indices.map(i=>f+min(4,max(0,Math.floor((i-2)/2))));
+  // Keep the notch at the original height while putting the entire
+  // engraved chamber, not just its reward annex, on one walkable floor.
+  const floors=indices.map(i=>f+min(4,max(0,r.flatArenas?i-3:Math.floor((i-2)/2))));
   const tops=indices.map(i=>floors[i]-(i<9?3:4+round(4*sin((i-9)*PI/12))));
   r.carve('secret',cols,floors,tops);
   r.reward(cols[17],floors[17],{kind:'cells',n:r.rng.int(115,165)});

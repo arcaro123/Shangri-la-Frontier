@@ -45,9 +45,9 @@ it('requires both objectives when the boss is defeated first',()=>{
   expect(g.departure).toBe(true);
 });
 
-it('collecting the key first does not bypass the guardians',()=>{
+it('requires every guardian in later biomes, but no additional key',()=>{
   const g=fresh(5);
-  visitKey(g);
+  expect(g.r.exitKey).toBeUndefined();
   g.setPosition(g.r.portal);
   expect(g.prompt).toContain('guardians');
   expect(g.use()).toBe(false);
@@ -83,9 +83,10 @@ it('ignores legacy fire vents and still loads spike and dart traps',()=>{
   expect(new Pitfalls(r).traps.map(t=>t.kind)).toEqual(['spikes','dart']);
 });
 
-it('places a key on a reachable room floor across both layouts and eight biomes',()=>{
+it('places the key on a reachable floor exclusively in the first biome',()=>{
   for(const seed of [0,31749,31750,31751,0xffffffff])for(let n=0;n<8;n++)for(const type of [compactLayout(1),compactLayout(2),'classic'] as const){
     const r=generateRegion(rules,n,seed,undefined,type),k=r.exitKey!;
+    if(n!==0){expect(k).toBeUndefined();continue}
     expect(k).toBeDefined();
     const [tx,ty]=r.points[k.node],col=Math.floor(k.x/TILE);
     expect(r.main).toContain(k.node);

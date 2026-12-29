@@ -2,19 +2,39 @@ import type {Fixture} from '../core/types';
 import type {Legacy} from '../narrative/history';
 import {initialWeapons} from '../narrative/history';
 import {guardianRelic} from '../weapons/guardian-arms';
+import {common,GUARDIAN_UPGRADE_FINISH} from '../weapons/gear';
 import {WorldRandom} from '../world/generation/random';
 
 const prices:Record<string,number>={
-  estoc:90,ballesta:110,destral:110,llanca:115,bacul_gel:120,
-  arc_llarg:125,bacul_veri:125,katana:145,tom_llamps:145,agulla_tempesta:130,guadanya:160,gran:180
+  estoc:155,ballesta:175,destral:175,llanca:180,bacul_gel:190,
+  arc_llarg:200,bacul_veri:200,katana:235,tom_llamps:235,agulla_tempesta:210,guadanya:250,gran:275,reliquiari_sol_negre:440,
+  dent_ogre:330,buf_fornal:375,fil_reina:375,agulla_gebre:420,ressonador_quars:475,
+  tall_ombra:525,corona_invertida:650,ballesta_carmesina:525,dall_campana:575
 };
 
-export function unlockPrice(id:string){return prices[id]??120}
+export function unlockPrice(id:string){return prices[id]??195}
+
+// The previous release unlocked a specific relic on every victory. Those
+// weapons stay unlocked and count as a prior victory on older saves.
+export function guardianVictories(h:Legacy,id:string){
+  return h.guardianVictories[id]??Number(h.unlocked.includes(id));
+}
+
+export function guardianLoot(f:Fixture,h:Legacy|undefined,relic:string,seed:number){
+  const first=!h||guardianVictories(h,relic)===0;
+  if(h)h.guardianVictories[relic]=Math.min(1e9,guardianVictories(h,relic)+1);
+  if(first)return {item:common(relic),first};
+  const pool=[...new Set(lootPool(f,h))].sort();
+  if(!pool.length)return {item:undefined,first};
+  const rng=new WorldRandom((Math.imul(seed,65537)+Math.imul(h!.guardianVictories[relic],96419)
+    +Math.imul((guardianRelic(relic)?.biome??0)+1,12919)+(guardianRelic(relic)?.ordinal??0))>>>0);
+  return {item:{...common(rng.choice(pool)),finish:GUARDIAN_UPGRADE_FINISH},first};
+}
 
 export function blueprint(h:Legacy,f:Fixture,id:string,budget:number):{spent:number;error:string}{
   if(!Object.hasOwn(f.weapons,id))return {spent:0,error:'Arma desconeguda.'};
   if(h.unlocked.includes(id))return {spent:0,error:'Aquesta arma ja pot sortir als cofres.'};
-  if(guardianRelic(id))return {spent:0,error:'Has de derrotar el guardià per desbloquejar aquesta arma.'};
+  if(guardianRelic(id)&&!guardianVictories(h,id))return {spent:0,error:'Has de derrotar el guardià per desbloquejar aquesta arma.'};
   const spent=unlockPrice(id);
   if(budget<spent)return {spent:0,error:'No tens prou brases.'};
   h.unlocked.push(id);

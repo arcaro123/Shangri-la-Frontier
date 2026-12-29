@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import {wardActive} from '../enemies/variants';
 import {packIndicator} from '../enemies/social';
 import type {Arena} from '../world/arena';
-import {beginFireFrame,drawFireball,drawFireburst,drawFireCharge} from './fire-fx';
+import {beginFireFrame,drawFireball,drawFireburst,drawFireCharge,drawBlackSun,drawBlackSunBurst} from './fire-fx';
 import {drawThrownDagger} from './thrown-dagger';
 import {drawStormCharge,drawStormShot} from './storm-fx';
 
@@ -31,6 +31,7 @@ export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
     .lineBetween(p.cx+10,p.cy-24,p.cx+10,p.cy-44);
   for(const b of a.bolts)trail(g,b.points,0xffd840,Math.min(1,b.life*9));
   for(const b of a.blasts){
+    if(b.kind==='black_sun'){drawBlackSunBurst(g,b,reducedMotion);continue}
     if(b.kind==='giant_fire'){drawFireburst(g,b,reducedMotion);continue}
     const q=Math.min(1,b.life/.25);
     const tint=b.kind==='gel'||b.kind==='slam'?0x83ddff:0xff9140;
@@ -58,7 +59,8 @@ export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
   for(const s of a.shots){
     if(!s.active)continue;
     const {x,y}=s;
-    if(s.kind==='giant_fire'){
+    if(s.kind==='black_sun')drawBlackSun(g,s,t,reducedMotion);
+    else if(s.kind==='giant_fire'){
       drawFireball(g,s,t,reducedMotion);
     }else if(s.kind==='dagger'){
       drawThrownDagger(g,s,t,reducedMotion);

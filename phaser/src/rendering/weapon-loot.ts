@@ -30,15 +30,17 @@ export class WeaponLootView{
         stone.fillStyle(ink).fillPoints([{x,y:y-30},{x:x+6,y:y-24},{x,y:y-18},{x:x-6,y:y-24}],true);
         stone.fillStyle(rim).fillPoints([{x,y:y-28},{x:x+4,y:y-24},{x,y:y-20},{x:x-4,y:y-24}],true);
         if(!open)continue;
-        if(near===d)g.fillStyle(rim).fillTriangle(x-5,y-71,x+5,y-71,x,y-66);
+        if(near===d)g.fillStyle(rim).fillTriangle(x-5,y-81,x+5,y-81,x,y-76);
       }
-      const i=used++,key='weapon_'+d.gear.id,style=finishOf(d.gear);
+      const i=used++,style=finishOf(d.gear);
+      const key=pillar&&this.scene.textures.exists('held_'+d.gear.id)?'held_'+d.gear.id:'weapon_'+d.gear.id;
+      const size=pillar?55:39;
       const image=this.icons[i]??=this.scene.add.image(0,0,key).setDepth(2.56);
       image.setDepth(pillar?1.8:2.56);
       if(image.texture.key!==key)image.setTexture(key);
       const rim=stoneMix(style.color,brass,.24);
-      const v=pillar?{x:d.x,y:d.y-51,angle:-24}:prefs.reduceMotion?{x:d.x,y:d.y-7,angle:-24}:loot.visual(d);
-      image.setOrigin(.5,.62).setDisplaySize(39,39).setPosition(Math.round(v.x),Math.round(v.y)).setAngle(v.angle).setTint(style.tint).setVisible(true);
+      const v=pillar?{x:d.x,y:d.y-52,angle:-14}:prefs.reduceMotion?{x:d.x,y:d.y-7,angle:-24}:loot.visual(d);
+      image.setOrigin(.5,.62).setDisplaySize(size,size).setPosition(Math.round(v.x),Math.round(v.y)).setAngle(v.angle).setTint(pillar?0xffffff:style.tint).setVisible(true);
       if(pillar)continue;
       g.fillStyle(ink,.78).fillEllipse(d.x,d.y-1,36,8).fillStyle(ink,.43).fillEllipse(d.x,d.y-2,26,5);
       const x=Math.round(d.x),y=Math.round(d.y);

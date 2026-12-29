@@ -126,7 +126,7 @@ export function openLoadout(f:Fixture,onAccept:(id:string,kit:Kit,skills:Kit,mod
     if(w.proj==='storm_needle')info.splice(1,1,w.desc!);
     if(w.guardianGift&&w.desc)info.push(w.desc);
     if(w.combo>1)info.push('Combo de '+w.combo);
-    if(w.ammo)info.push(number.format(w.ammo[0])+' de munició base');
+    if(w.ammo)info.push(number.format(w.ammo[0])+(w.ammo[1]===0?' usos per expedició · no es recarrega':' de munició base'));
     const technique=mode==='mastery'?f.rules?.signatures[id]:mode==='legend'?f.rules?.legends[id]:undefined;
     const hint=mode==='paths'?'X per saltar a l’aire, Z per protegir-te.':
       mode==='engraved'?'Tots els gravats de cada arma estan actius.':info.join(' · ');

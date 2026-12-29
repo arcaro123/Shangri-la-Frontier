@@ -35,6 +35,7 @@ export class Legacy{
   projects:string[]=[];
   endings:string[]=[];
   unlocked=initialWeapons.slice();
+  guardianVictories:Record<string,number>={};
   emberReserve=0;
   mastery:Record<string,number>={};
   engravings:Record<string,string[]>={};

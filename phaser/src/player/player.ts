@@ -63,7 +63,8 @@ export class Player implements Body{
   hurtbox(){return{x:this.x+3,y:this.y+4,w:this.w-6,h:this.h-4}}
 
   ammoMax(id:string){
-    return (this.fixture.weapons[id].ammo?.[0]??0)*(this.fixture.classInfo.ammo_cap??1);
+    const ammo=this.fixture.weapons[id].ammo;
+    return ammo?ammo[0]*(ammo[1]===0?1:(this.fixture.classInfo.ammo_cap??1)):0;
   }
   onKill(){
     if(this.hp<=0)return 0;
@@ -189,7 +190,7 @@ export class Player implements Body{
       const ammo=f.weapons[id].ammo;
       if(ammo){
         const max=this.ammoMax(id);
-        this.ammo[id]=Math.min(max,(this.ammo[id]??max)+dt*(c.ammo_regen??1)/ammo[1]);
+        this.ammo[id]=Math.min(max,(this.ammo[id]??max)+(ammo[1]>0?dt*(c.ammo_regen??1)/ammo[1]:0));
       }
     }
     const healing=this.drink(dt,h.has('heal'));

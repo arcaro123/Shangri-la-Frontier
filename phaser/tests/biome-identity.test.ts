@@ -20,7 +20,7 @@ it('has themed terrain rather than just a new background, preserves nodes and st
     expect(art.some(v=>Math.abs(v.x-r.start[0])<32&&v.y===r.start[1]),`vista d’entrada ${id} mapa ${v} llavor ${seed}`).toBe(true);
     for(const o of r.objects.filter(x=>x.kind==='boss'||x.kind==='ambush'))
       expect(r.grid[o.y/32].slice(o.left!/32,o.right!/32)).toMatch(/^#+$/);
-    expect(r.exitKey).toBeDefined();
+    expect(!!r.exitKey).toBe(id===0);
     for(const [id,k] of [[1,'cart'],[2,'acid'],[4,'crystal'],[5,'dark'],[6,'boulder']] as const)
       if(r.id===id)expect(hazardPlan(r).some(o=>o.kind===k),`perill ${k} mapa ${v} llavor ${seed}`).toBe(true);
   }

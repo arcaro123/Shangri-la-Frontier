@@ -8,7 +8,9 @@ export const finishes=[
   {name:'Àgil',damage:.92,recovery:.90,color:0xa2d5ff,tint:0xd9eaff},
   {name:'Reforçada',damage:1.10,recovery:1.09,color:0xffcf92,tint:0xffe6c6},
   {name:'Pesant',damage:1.19,recovery:1.17,color:0xe2b2ff,tint:0xefdbff},
+  {name:'Temperada',damage:1.10,recovery:.96,color:0xffe6a1,tint:0xffefbf},
 ] as const;
+export const GUARDIAN_UPGRADE_FINISH=5;
 export type Gear={id:string;q:number;mods:string[];finish?:number};
 export type GearSlot=0|1;
 export const common=(id:string):Gear=>({id,q:0,mods:[]});
@@ -24,7 +26,7 @@ export function fromChest(id:string,seed:number,biome:number,x:number,y:number):
   for(const char of `${seed}/${biome}/${x}/${y}/${id}`)hash=Math.imul(hash^char.charCodeAt(0),0x01000193);
   hash^=hash>>>16;
   hash=Math.imul(hash,0x85ebca6b);hash^=hash>>>13;
-  return {...common(id),finish:(hash>>>0)%finishes.length};
+  return {...common(id),finish:(hash>>>0)%GUARDIAN_UPGRADE_FINISH};
 }
 export function finishedDamage(base:number,gear?:Gear){
   const multiplier=finishOf(gear).damage;

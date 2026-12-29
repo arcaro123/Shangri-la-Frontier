@@ -1,12 +1,14 @@
+import {cartRailHeight,type CartProfile} from './cart-track';
 import {clamp,overlap} from '../core/types';
+import type {Enemy} from '../enemies/enemy';
 import type {Arena} from './arena';
 import {TILE as T,type Region} from './region';
 
 export type HazardKind='cart'|'acid'|'crystal'|'dark'|'pendulum'|'boulder';
-type Track={start:number;end:number;ys:number[];shelf?:{x:number;y:number}};
+type Track=CartProfile&{stop?:boolean;tunnels?:boolean;shelf?:{x:number;y:number}};
 export type BiomeHazard={
   kind:HazardKind;x:number;y:number;span:number;roof:number;size:number;track?:Track;
-  time:number;state:'idle'|'warning'|'moving'|'spent';dir:number;px:number;py:number;used:boolean;
+  time:number;state:'idle'|'warning'|'moving'|'spent';dir:number;px:number;py:number;used:boolean;cartNextDir?:number;
 };
 type Floor={col:number;row:number;roof:number};
 const inside=(r:Region,col:number,row:number)=>r.grid[row]?.[col];
@@ -81,6 +83,15 @@ export function hazardPlan(r:Region){
     return {start,end,ys:rows.map(y=>y*T),shelf};
   };
   if(r.id===1||r.id===6){
+    if(r.mainHazard){
+      const tr=r.mainHazard,col=Math.floor(tr.start/T),row=tr.ys[0]/T;
+      const f=by.get(key(col,row))??{col,row,roof:0};
+      place(r.id===1?'cart':'boulder',f,48,r.id===1?24:29,{...tr,stop:r.id!==1,tunnels:r.id===1},tr.dir);
+      if(r.id===1){
+        const initial=(Math.imul(r.seed>>>0,2654435761)>>>30)&1;
+        out.at(-1)!.cartNextDir=initial?1:-1;
+      }
+    }
     for(const f of floors){
       if(out.filter(o=>o.kind==='cart'||o.kind==='boulder').length>=(r.id===1?4:r.biomeRooms?1:2)||!away(f,15*T))continue;
       // The new vaulted layouts need a rock-backed launch niche.
@@ -111,19 +122,41 @@ export function hazardPlan(r:Region){
   return out;
 }
 
-export const pendulumPosition=(o:BiomeHazard,t:number)=>{
-  const angle=Math.sin(t*2.7+o.x*.018)*.69,len=o.y-o.roof-26;
+export const pendulumWarning=.72;
+export const pendulumPosition=(o:BiomeHazard)=>{
+  const time=o.state==='moving'?o.time:0;
+  const angle=Math.cos(time*2.7)*.69*o.dir,len=o.y-o.roof-26;
   return [o.x+Math.sin(angle)*len,o.roof+Math.cos(angle)*len] as const;
 };
 export function trackHeight(tr:Track,x:number){
+  if(tr.rail)return cartRailHeight(tr,x);
   const i=clamp(Math.abs(x-tr.start)/T,0,tr.ys.length-1),lo=Math.floor(i),mix=i-lo;
   return tr.ys[lo]+((tr.ys[lo+1]??tr.ys[lo])-tr.ys[lo])*mix;
+}
+/** Local amber signals lead the cart, not the player. Keep a little light
+ * immediately behind the wheels so it reads as the same passing convoy. */
+export function cartLampActive(o:BiomeHazard,x:number){
+  if(o.kind!=='cart'||!o.track?.tunnels)return false;
+  const ahead=(x-o.px)*o.dir;
+  return (o.state==='warning'||o.state==='moving')&&ahead>=-28&&ahead<=310;
+}
+export function cartLamps(tr:Track){
+  const lo=Math.min(tr.start,tr.end),hi=Math.max(tr.start,tr.end),out:number[]=[];
+  for(let x=lo+78;x<=hi-68;x+=144)out.push(x);
+  return out;
+}
+/** In the main gallery both mouths swallow the cart; the masonry is an
+ * opening into the background, not an obstruction to the player. */
+export function cartInsideMouth(o:BiomeHazard){
+  return o.kind==='cart'&&o.track?.tunnels&&Math.min(Math.abs(o.px-o.track.start),Math.abs(o.px-o.track.end))<19;
 }
 export function crystalDelay(o:BiomeHazard){return o.size>=32?.48:.31}
 export class BiomeHazards{
   readonly items:BiomeHazard[];
+  private readonly impacts=new WeakMap<BiomeHazard,WeakMap<Enemy,number>>();
   clock=0;
   traction=1;
+  notice?:string;
   constructor(private readonly region:Region){this.items=hazardPlan(region)}
   /** The falling-crystal cue gets an attack window of its own. Exclude
    * traps in another gallery and leave already committed enemies alone. */
@@ -141,10 +174,20 @@ export class BiomeHazards{
   }
   step(a:Arena,dt:number,blocked=false){
     const {p,tiles}=a;
-    this.traction=1;
+    this.traction=1;this.notice=undefined;
     if(blocked||p.hp<=0){for(const o of this.items)if(o.state==='warning'||o.state==='moving'){o.state='idle';o.time=0;o.px=o.x;o.py=o.y}return}
-    const hit=(x:number,y:number,w:number,h:number,n:number)=>{
-      if(!overlap({x:x-w/2,y,w,h},p.hurtbox())||!tiles.clear(x,y+h/2,p.cx,p.cy))return false;
+    const hit=(o:BiomeHazard,x:number,y:number,w:number,h:number,n:number,enemyDamage=n)=>{
+      const box={x:x-w/2,y,w,h};
+      if(Math.abs(x-p.cx)<830&&Math.abs(y-p.cy)<550){
+        let touched=this.impacts.get(o);
+        if(!touched){touched=new WeakMap();this.impacts.set(o,touched)}
+        const cooldown=touched;
+        a.sceneryHit(box,enemyDamage*a.f.unit,x,y+h/2,e=>{
+          if(this.clock<(cooldown.get(e)??0))return false;
+          cooldown.set(e,this.clock+(o.kind==='cart'||o.kind==='boulder'||o.kind==='crystal'?10:.82));return true;
+        });
+      }
+      if(p.roll>0&&o.kind!=='acid'||!overlap(box,p.hurtbox())||!tiles.clear(x,y+h/2,p.cx,p.cy))return false;
       const before=p.hp;
       if(!p.damage(n,x))return false;
       if(p.hp<before){a.cues.push(p.hp<=0?'die':'hurt');a.label(p.cx,p.y-6,'-'+Math.round(before-p.hp),'#ff6657')}
@@ -154,25 +197,49 @@ export class BiomeHazards{
     for(const o of this.items){
       const dx=p.cx-o.x,feet=p.y+p.h,dy=feet-o.y;
       if(o.kind==='acid'){
-        if(Math.abs(dx)<o.span/2&&Math.abs(dy)<8)hit(o.x,o.y-8,o.span,10,1.3);
+        hit(o,o.x,o.y-8,o.span,10,1.3);
         continue;
       }
       if(o.kind==='pendulum'){
-        // Chains are traversable and never deal damage, even on contact.
+        if(o.state==='idle'&&Math.abs(dx)<232&&Math.abs(dy)<80&&tiles.clear(o.x,o.y-25,p.cx,p.cy)){
+          o.state='warning';o.time=0;a.cues.push('trap_warning');
+          this.notice??='Pèndol · Espera que passi o esquiva';
+        }else if(o.state==='warning'){
+          o.time+=dt;
+          if(o.time>=pendulumWarning){o.state='moving';o.time=0}
+        }else if(o.state==='moving'){
+          // The suspended chain is safe. Only the visible head can connect.
+          o.time+=dt;
+          const [x,y]=pendulumPosition(o);
+          hit(o,x,y-10,32,24,1.65);
+        }
         continue;
       }
       if(o.kind==='dark'){
         const standing=Math.abs(dx)<o.span&&Math.abs(dx+o.span-14)>25&&Math.abs(dy)<64&&tiles.clear(o.x,o.y-18,p.cx,p.cy);
         o.time=standing&&!o.used?Math.min(3,o.time+dt):Math.max(0,o.time-dt*1.6);
-        if(!o.used&&o.time>=1.15){this.traction=.68;hit(o.x,o.y-60,o.span*2,64,1)}
+        if(!o.used&&o.time>=1.15){this.traction=.68;hit(o,o.x,o.y-60,o.span*2,64,1)}
         continue;
       }
-      if(o.state==='spent'){o.time+=dt;continue}
+      if(o.state==='spent'){
+        o.time+=dt;
+        if(o.track?.tunnels&&o.time>=7){o.state='idle';o.time=0}
+        continue;
+      }
       const was=o.state;
       const tr=o.track;
       if(was==='idle'){
         let trigger=false;
-        if(tr){
+        if(tr?.tunnels){
+          const lo=Math.min(tr.start,tr.end),hi=Math.max(tr.start,tr.end);
+          trigger=p.cx>=lo-8&&p.cx<=hi+8&&Math.abs(feet-trackHeight(tr,p.cx))<76&&
+            tiles.clear(p.cx,p.cy,clamp(p.cx,lo,hi),trackHeight(tr,p.cx)-28);
+          if(trigger){
+            o.dir=o.cartNextDir??o.dir;o.cartNextDir=-o.dir;
+            o.px=o.dir>0?lo:hi;o.py=trackHeight(tr,o.px);
+            this.impacts.delete(o);
+          }
+        }else if(tr){
           const lead=dx*o.dir;
           trigger=(o.kind==='cart'||p.vx*o.dir>35)&&lead>(o.kind==='cart'?66:86)&&lead<(o.kind==='cart'?187:233)&&
             Math.abs(dy)<80&&tiles.clear(o.x+o.dir*16,o.y-32,p.cx,p.cy);
@@ -187,28 +254,33 @@ export class BiomeHazards{
             Math.abs(dy)<64&&tiles.clear(o.x,o.roof+6,o.x,o.y-10)&&tiles.clear(o.x,o.y-40,p.cx,p.cy);
           if(trigger){o.px=o.x;o.py=o.roof}
         }
-        if(trigger){o.state='warning';o.time=0;a.cues.push('trap_warning')}
+        if(trigger){
+          o.state='warning';o.time=0;a.cues.push('trap_warning');
+          this.notice??=o.kind==='cart'?'Vagoneta · Surt del rail o salta':
+            o.kind==='boulder'?'Roca en moviment · Salta al replà elevat':'Cristall a punt de caure · Frena o esquiva';
+        }
         continue;
       }
       o.time+=dt;
       if(was==='warning'){
-        if(o.time>=(tr?(o.kind==='cart'?.55:.72):crystalDelay(o))){o.time=0;o.state='moving';o.py=tr?o.y:o.roof}
+        if(o.time>=(tr?(tr.tunnels?.87:o.kind==='cart'?.55:.72):crystalDelay(o))){o.time=0;o.state='moving';o.py=tr?trackHeight(tr,o.px):o.roof}
         continue;
       }
       if(tr){
-        const speed=o.kind==='cart'?390:Math.min(475,280+o.time*142);
+        const grade=tr.rail?(trackHeight(tr,o.px+16*o.dir)-trackHeight(tr,o.px-16*o.dir))/32:0;
+        const speed=o.kind==='cart'?390+grade*125:Math.min(475,280+o.time*142);
         const next=o.px+speed*dt*o.dir;
-        const stop=tr.end+(o.kind==='cart'?6:0)*o.dir;
+        const stop=tr.tunnels?(o.dir>0?Math.max(tr.start,tr.end):Math.min(tr.start,tr.end)):tr.end+(o.kind==='cart'?6:0)*o.dir;
         o.px=o.dir>0?Math.min(next,stop):Math.max(next,stop);
         o.py=trackHeight(tr,o.px);
-        if(o.kind==='cart'||Math.abs(o.px-o.x)>o.size)
-          hit(o.px,o.py-o.size*1.8,o.size*1.8,o.size*1.8,o.kind==='cart'?3.2:p.maxHp/a.f.unit*2);
+        if(!cartInsideMouth(o)&&(o.kind==='cart'||Math.abs(o.px-o.x)>o.size))
+          hit(o,o.px,o.py-o.size*1.8,o.size*1.8,o.size*1.8,o.kind==='cart'?3.2:p.maxHp/a.f.unit*2,o.kind==='cart'?3.2:5.5);
         if(o.px===stop){o.state='spent';o.time=0}
       }else{
         const old=o.py+o.size;
         o.py=Math.min(o.y-o.size,o.roof+o.time*(o.size>=32?256:365)+o.time*o.time*810);
-        hit(o.x,old-o.size,o.size*.72,Math.max(o.size,o.py+o.size-old+o.size),o.size>=32?2.8:1.55);
-        if(o.py>=o.y-o.size){o.state='spent';o.time=0;if(o.size>=32)hit(o.x,o.y-19,54,23,1.35)}
+        hit(o,o.x,old-o.size,o.size*.72,Math.max(o.size,o.py+o.size-old+o.size),o.size>=32?2.8:1.55);
+        if(o.py>=o.y-o.size){o.state='spent';o.time=0;if(o.size>=32)hit(o,o.x,o.y-19,54,23,1.35)}
       }
     }
   }

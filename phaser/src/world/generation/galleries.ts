@@ -44,7 +44,7 @@ export function vault(r:Room){
   const {cols,floors}=r.segments.find(s=>s.kind==='secret')!;
   const end=cols[20],fy=floors[20],dir=Math.sign(end-cols[0]),roof=fy-5;
   const {mystery:m}=r;
-  const plan=[5,8,11,14,19];
+  const plan=r.flatArenas?[7,10,13,16,19]:[5,8,11,14,19];
   if(plan.every(i=>r.tile(cols[i],floors[i])==='#'&&[1,2,3].every(h=>r.tile(cols[i],floors[i]-h)==='.'))){
     plan.forEach((i,j)=>{
       const id=j===0?'clue':j===4?'return':'stone'+(j-1);

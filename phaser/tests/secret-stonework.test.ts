@@ -1,9 +1,11 @@
 import {readFileSync} from 'node:fs';
 import {expect,it} from 'vitest';
-import {clueStonework,secretFooting,visibleStone} from '../src/rendering/secret-stonework';
+import {clueStonework,secretDressing,secretFooting,visibleStone} from '../src/rendering/secret-stonework';
 import {generateRegion} from '../src/world/generation';
-import {compactLayout,type Region} from '../src/world/region';
+import {biomeLayout,compactLayout,type Region} from '../src/world/region';
 
+import {inSecret} from '../src/world/secret-room';
+import {secretMaterials} from '../src/rendering/secret-room-art';
 const rules=JSON.parse(readFileSync('public/fixture/world/rules.json','utf8'));
 const terrain=(steps:number[])=>({grid:Array.from({length:10},(_,i)=>steps.map(y=>i===0||i>=y?'#':'.').join(''))});
 const base=(r:Pick<Region,'grid'>,x:number,y:number,half:number)=>{
@@ -52,4 +54,26 @@ it('never floats the clue or the individual reliefs across 112 secret layouts',(
   }
   expect(split).toBeGreaterThan(80);
   expect(compact).toBeLessThan(32);
+},20000);
+
+
+it('grounds eight visually distinct sets of decoration within revealed secrets, away from interaction footprints',()=>{
+  let populated=0;
+  expect(new Set(secretMaterials.map(v=>v.stone)).size).toBe(8);
+  expect(new Set(secretMaterials.map(v=>v.mark)).size).toBe(8);
+  for(const seed of [0,415,31749,4294967295])for(let bio=0;bio<8;bio++)for(const type of [1,2] as const){
+    const r=generateRegion(rules,bio,seed,undefined,biomeLayout(type));
+    const s=r.secrets[0],parts=secretDressing(r,0);
+    if(parts.length)populated++;
+    expect(parts.length).toBeLessThanOrEqual(3);
+    for(const [i,p] of parts.entries()){
+      base(r,p.x,p.y,p.half);
+      expect(inSecret(s,p.x/32,p.y/32-.5)).toBe(true);
+      expect(Math.abs(Math.floor(p.x/32)-s.mouth[0])).toBeGreaterThanOrEqual(4);
+      expect(p.y-p.roof).toBeGreaterThanOrEqual(64);
+      expect(!r.objects.some(o=>Math.abs(o.x-p.x)<(o.id==='clue'?67:47)&&Math.abs(o.y-p.y)<60)).toBe(true);
+      expect(parts.slice(i+1).every(q=>Math.abs(q.x-p.x)>=106||Math.abs(q.y-p.y)>=68)).toBe(true);
+    }
+  }
+  expect(populated).toBeGreaterThan(54);
 },20000);

@@ -23,6 +23,7 @@ export class OgreController{
   idle=1;tele=0;tell=0;swing=0;time=0;actionAt=-Infinity;action:Pattern|null=null;history:Pattern[]=[];
   special={phase:1,cool:4.5,warning:0,rest:0,chain:0,cycle:0,zones:[] as number[]};
   seed:number;
+  skipLedges=false;
   constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects,readonly pace?:ReturnType<typeof bossPace>){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
   get arena():[number,number]{return this.e.spec.arena??[0,this.f.width]}
   phase(){const {hp,maxHp}=this.e;return hp>maxHp*.66?1:hp>maxHp*.33?2:3}
@@ -145,7 +146,7 @@ export class OgreController{
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
     this.tickSpecial(worldDt,p,tiles);
     this.tickScript(dt,p);
-    e.vy=Math.min(this.f.maxFall,e.vy+this.f.gravity*dt);tiles.move(e,dt);
+    e.vy=Math.min(this.f.maxFall,e.vy+this.f.gravity*dt);tiles.move(e,dt,this.skipLedges);
     const [left,right]=this.arena;e.x=clamp(e.x,left+4,right-e.w-4);
 
   }

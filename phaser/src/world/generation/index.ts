@@ -1,3 +1,4 @@
+import {mainHazardLane} from './hazard-lanes';
 import {placeWeaponPillars} from '../chest-choice';
 import {placeExitKey} from './exit-key';
 import {Journey,schedule} from '../../campaign/journey';
@@ -114,7 +115,8 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   if(routeLayout==='branched'||routeLayout==='lateral'||routeLayout==='graded'||r.compact)result.branches=r.branches;
   if(r.exterior)result.exterior=r.exterior;
   if(r.gallery)result.gallery=r.gallery;
-  result.sites?.push(...routeSites(r,result));
+  mainHazardLane(r,result);
   if(routeLayout.startsWith('compact-flat-biome'))placeWeaponPillars(result);
+  result.sites?.push(...routeSites(r,result));
   return result;
 }
