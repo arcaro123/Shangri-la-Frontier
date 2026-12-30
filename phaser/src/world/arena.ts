@@ -9,6 +9,7 @@ import {combatProfile} from '../enemies/difficulty';
 import {Attack,contact,strikeBox,activeContact,attackDamage,attackCue} from '../combat/attack';
 import {Director} from '../bosses/director';
 import {OgreController} from '../bosses/ogre';
+import type {BossPlatforms} from '../bosses/platforms';
 import type {Box,EnemySize} from '../core/types';
 import {reflect,meleeTarget,afterMelee} from '../combat/contacts';
 import {modifiedDamage,engravingContact,rewardKill} from '../combat/engravings';
@@ -22,7 +23,9 @@ export class Arena{
   /** Opt in for gameplay. The unmodified mode is used by native comparison traces. */
   enemyPolish=false;
   director?:Director;
-  onKill?:(enemy:Enemy)=>void;
+  bossPlatforms?:BossPlatforms;
+  onKill?:(enemy:Enemy,uncredited?:boolean)=>void;
+  private readonly fought=new WeakSet<Enemy>();
   hitFeature?:(box:Box,attack:Attack)=>void;
   private spawnIndex=0;
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
@@ -68,7 +71,7 @@ export class Arena{
   }
   impact(x:number,y:number){if(this.lights.length<8)this.lights.push({x,y,life:.18});for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
   label(x:number,y:number,text:string,color:string){if(this.labels.length>=32)this.labels.shift();this.labels.push({x,y,text,color,life:.8})}
-  private defeated(e:Enemy){
+  private defeated(e:Enemy,uncredited=false){
     if(e.spec.boss){
       this.hazards.length=0;
       for(const s of this.shots)if(s.hostile)s.active=false;
@@ -85,15 +88,15 @@ export class Arena{
       if(this.tiles.clear(witness.cx,witness.cy,e.cx,e.cy)&&witness.enrage(this.p.cx))
         this.cues.push('heavy');
     }
-    rewardKill(this,e.lastWeapon);
-    this.onKill?.(e);
+    if(!uncredited)rewardKill(this,e.lastWeapon);
+    this.onKill?.(e,uncredited);
     this.cues.push(e.spec.boss?'die':'hit');
-    if(!e.spec.boss){
+    if(!e.spec.boss&&!uncredited){
       const gain=this.p.onKill();
       if(gain>0)this.label(this.p.cx,this.p.y-6,'+'+Math.trunc(gain),'#6eff8c');
     }
   }
-  hit(e:Enemy,dmg:number,face:number,kb:number,tags:readonly string[]=[],spent?:Set<string>){
+  hit(e:Enemy,dmg:number,face:number,kb:number,tags:readonly string[]=[],spent?:Set<string>,scenery=false){
     const before=e.hp;
     if(e.lastWeapon)dmg=modifiedDamage(this,e,e.lastWeapon,dmg);
     if(!e.dead&&this.director?.e===e&&this.director.block&&e.face===-face&&
@@ -104,25 +107,26 @@ export class Arena{
     }
     if(!e.hit(dmg,face,kb,tags,this))return false;
     if(e.hp<before){
+      if(!scenery)this.fought.add(e);
       this.contacts++;
       this.damageDealt+=before-e.hp;
       const amount=before-e.hp;
       this.label(e.cx,e.y-4,String(Math.trunc(amount+1e-8)),amount>=20?'#ffeca0':'#ffffff');
     }
     this.cues.push(e.armor?'hit_armor':'hit');
-    if(e.dead)this.defeated(e);
+    if(e.dead)this.defeated(e,scenery&&!this.fought.has(e));
     if(e.lastWeapon)engravingContact(this,e,e.lastWeapon,spent);
     this.impact(e.cx,e.cy);
     return true;
   }
   /** Scenery can hit field enemies, never a guardian or its sealed fight.
-   * Keep the normal death pipeline (loot, saves, bestiary), not weapon credit. */
+   * Trap-only deaths are saved, but never pay embers, healing or mastery. */
   sceneryHit(box:Box,damage:number,x:number,y:number,gate:(e:Enemy)=>boolean=()=>true){
     let hit=false;
     for(const e of this.enemies){
       if(e.dead||e.spec.boss||e.encounterBounds||!overlap(box,e.hurtbox())||!this.tiles.clear(x,y,e.cx,e.cy)||!gate(e))continue;
       e.lastWeapon=null;
-      hit=this.hit(e,damage,Math.sign(e.cx-x)||1,85,['guard_break'])||hit;
+      hit=this.hit(e,damage,Math.sign(e.cx-x)||1,85,['guard_break'],undefined,true)||hit;
     }
     return hit;
   }
@@ -172,6 +176,7 @@ export class Arena{
     if(this.p.hp>0)this.liveTicks++;
     if(this.firstAttackInput===null&&inp.held.has('attack'))this.firstAttackInput=tick;
     const hp=this.p.hp;
+    if(this.bossPlatforms)this.tiles.setEncounterSurfaces(this.p,this.bossPlatforms.live);
     this.ticks++;this.p.step(dt,inp,this.tiles,(a,t)=>this.attack(a,t),
       ()=>this.skills.input(inp,dt),
       (x,y,r,dmg)=>explode(this,x,y,r,dmg,['explosion'],undefined,'slam'));
@@ -184,9 +189,13 @@ export class Arena{
       if(this.f.exploring&&!e.spec.boss&&(Math.abs(e.cx-this.p.cx)>=1150||Math.abs(e.cy-this.p.cy)>=800))continue;
       const alive=!e.dead;
       if(this.director&&e===this.director.e){
-        this.director.step(alive?e.advanceEffects(dt):dt,dt);
+        const local=alive?e.advanceEffects(dt):dt;
+        const held=this.bossPlatforms?.step(this,this.director,dt)??false;
+        this.director.step(local,dt,held);
       }else if(this.guardian&&e===this.guardian.e){
-        this.guardian.step(alive?e.advanceEffects(dt):dt,this.p,this.tiles,dt);
+        const local=alive?e.advanceEffects(dt):dt;
+        const held=this.bossPlatforms?.step(this,this.guardian,dt)??false;
+        this.guardian.step(local,this.p,this.tiles,dt,held);
       }else{
         const crystalField=crystalWindow&&!e.encounterBounds&&e.spec.id.startsWith('field-');
         const nearby=this.enemies.filter(x=>x!==e&&!x.spec.boss&&(x.state==='windup'||x.state==='attack'||x.state==='charge'||x.state==='air'||x.state==='leap'||x.state==='slam'||x.state==='drop'||x.state==='land_attack')

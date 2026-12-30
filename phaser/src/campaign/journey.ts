@@ -20,6 +20,8 @@ export interface Campaign{
 // No campaign data is read from the URL or the player's existing save.
 export class Journey{
   home?:Legacy;
+  free?:true;
+  freeArrivalHp?:number;
   scrolls:[number,number,number]=[0,0,0];
   damage=0;
   maxFlasks=0;

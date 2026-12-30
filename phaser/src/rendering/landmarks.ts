@@ -195,7 +195,7 @@ export class Landmarks{
     for(let i=0;i<r.objects.length;i++){
       const o=r.objects[i],{x,y}=o;
       if(x<left-150||x>right+150||y<top-150||y>bottom+210)continue;
-      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush')continue;
+      if(o.kind==='retired-cache'||o.kind==='trap'||o.kind==='boss'||o.kind==='ambush')continue;
       if(r.secrets.some((s,j)=>!transit.found.has(j)&&inSecret(s,x/TILE,(y-1)/TILE)))continue;
       switch(o.kind){
         case 'chest':this.chest(o,i,time,cleared.has(i));break;

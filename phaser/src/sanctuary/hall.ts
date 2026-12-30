@@ -1,6 +1,6 @@
 import type Phaser from 'phaser';
 import {imageURL} from '../core/fixture';
-import type {Legacy} from '../narrative/history';
+import {sanctuaryWallColumn,type Legacy} from '../narrative/history';
 import {clamp,overlap,type Box} from '../core/types';
 import {contact} from '../combat/attack';
 import {brass,ink,stoneMix} from '../rendering/world-material';
@@ -161,6 +161,7 @@ export class Hall{
         }
       }
     });
+    paintWestWall(wall,this.top,h.book.bays[0][2]*32,h.restoration);
     this.marks.forEach(m=>m.setAlpha(Math.abs(px-m.x)<65?1:.72));
     this.reactions();this.kit.clear();this.warning.clear();
     let task='';
@@ -206,4 +207,28 @@ export class Hall{
     guildMenu(this.run,action,this.travel,close,this.options,this.h.book.people[action]?action:undefined);
   }
   exit(close:()=>void){close()}
+}
+
+/** An ashlar end wall with a real collision line, painted over the empty
+ * strip before the first chamber, down into the existing foundation. */
+function paintWestWall(g:Phaser.GameObjects.Graphics,top:number,floor:number,restoration:number){
+  const edge=sanctuaryWallColumn*32,left=edge-112;
+  const repaired=restoration>=2;
+  g.fillStyle(repaired?0x303139:0x21232a).fillRect(left,top,edge-left,Math.max(390,floor-top+56));
+  const stone=repaired?[0x484850,0x44434b,0x53515a]:[0x39383e,0x313139,0x3e3a40];
+  for(let y=top,row=0;y<floor+48;y+=16,row++){
+    for(let x=left-20+(row%2)*18;x<edge-13;x+=36){
+      const start=Math.max(left,x),width=Math.min(edge-13,x+34)-start;
+      if(width<1)continue;
+      const shade=(row+Math.floor(x/36))%3;
+      g.fillStyle(stone[shade]).fillRect(start,y+1,width,14)
+        .fillStyle(0x5d5558,repaired?.56:.35).fillRect(start,y+1,width,1)
+        .fillStyle(ink,.3).fillRect(start,y+13,width,2);
+    }
+    g.fillStyle(row%3===0?0x5c5350:0x454148).fillRect(edge-13,y+1,13,14)
+      .fillStyle(repaired?0x8c7d68:0x706058).fillRect(edge-2,y+2,2,12)
+      .fillStyle(ink,.53).fillRect(edge-13,y+14,13,2);
+  }
+  g.fillStyle(0x484147).fillRect(edge-17,floor-8,17,8)
+    .fillStyle(0x83745e).fillRect(edge-17,floor-8,17,2);
 }

@@ -34,6 +34,17 @@ export function describe(j:Journey,k:string,biome:number):Encounter{
   if(k==='library'&&j.records.size){
     e.title='Arxiu dels caminants';e.description='Alguns símbols coincideixen amb els records de les cambres secretes.';
   }
+  if(j.free){
+    if(k==='merchant'||k==='market')
+      e.choices[1]={label:'Demana indicacions',detail:'Descobreix els voltants'};
+    for(const choice of e.choices){
+      if(choice.effect==='flask')Object.assign(choice,{label:'Demana indicacions',detail:'Descobreix els voltants',effect:'reveal',amount:8,cost:0});
+      if(choice.effect==='trade'||choice.effect==='forge')Object.assign(choice,{label:'Negocia amb el caminant',detail:'+12 brases per al viatge',effect:'cells',amount:12,cost:0});
+      if(choice.effect==='delivery')choice.detail='Brases en passar al següent nivell.';
+      if(choice.effect==='garden')choice.detail='Comparteix les llavors · Recupera un 10 % de vida';
+    }
+    if(k==='traveler'||k==='missing')e.choices[1].detail='Aconsegueix 25 brases en passar al següent nivell.';
+  }
   if(k==='memorial'&&j.memorials.has(biome))e.choices[1].detail='Aquest testimoni ja està restaurat';
   return e;
 }
@@ -73,6 +84,7 @@ export function resolveEvent(g:Expedition,o:FieldObject,index:0|1,guarded:boolea
     message=option.detail;
   }else switch(k){
     case 'merchant':case 'market':{
+      if(j.free&&index===1){reveal(8);break}
       const cost=price(j,(k==='merchant'?[18,30]:[12,22])[index]);
       if(g.cells<cost)return need;
       if(index===0&&p.hp>=p.maxHp)return full;
@@ -85,7 +97,7 @@ export function resolveEvent(g:Expedition,o:FieldObject,index:0|1,guarded:boolea
     case 'traveler':case 'missing':
       if(index){
         if(j.benefits[k])return pending;
-        j.benefits[k]=25;message='Promesa acceptada · Arriba al refugi';
+        j.benefits[k]=25;message=j.free?'Promesa acceptada · Passa al següent nivell':'Promesa acceptada · Arriba al refugi';
       }else reveal(k==='traveler'?10:8);
       break;
     case 'altar':

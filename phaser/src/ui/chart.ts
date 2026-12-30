@@ -9,7 +9,6 @@ type Controls={
   campaign?:boolean;
   close:()=>void;
   travel:(id:number,seed:number,variant:MapVariant)=>void;
-  arena:()=>void;
   cleared:Set<number>;
   hasExitKey?:boolean;
 };
@@ -174,7 +173,6 @@ export class Chart{
         <datalist id="vx-seeds"></datalist>
         <button class="randomize" title="Tria una llavor aleatòria">A l’atzar</button>
         <button class="travel" title="Comença una exploració nova">Explora</button>
-        <button class="arena">Sala de combat</button>
       </footer>`;
     const get=<T extends HTMLElement=HTMLElement>(s:string)=>dialog.querySelector<T>(s)!;
     if(options.campaign)get('footer').style.display='none';
@@ -314,7 +312,6 @@ export class Chart{
       }
       finish=()=>options.travel(Number(level.value),next,variant.value==='2'?2:1);dialog.close();
     };
-    get('.arena').onclick=()=>{finish=options.arena;dialog.close()};
     dialog.onclose=()=>{observer.disconnect();dialog.remove();finish()};
     document.body.append(dialog);dialog.showModal();observer.observe(canvas);canvas.focus();draw();
   }

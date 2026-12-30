@@ -15,6 +15,10 @@ export interface Book{
   start:Point;grid:string[];fixtures:[string,number,number][];
 }
 export const initialWeapons=['espasa','daga','maca','escut','arc','fuet','bacul_foc','daga_llancadissa'];
+// The painted first bay starts right of the invisible outer collision
+// wall in the legacy map. Align its doorway jamb and the walking boundary.
+export const sanctuaryWallColumn=9;
+
 export class Legacy{
   intro=false;
   restoration=0;
@@ -111,7 +115,8 @@ export class Legacy{
     return ending;
   }
   region():Region{
-    const {grid,start}=this.book;
+    const {start}=this.book;
+    const grid=this.book.grid.map(row=>'#'.repeat(sanctuaryWallColumn)+row.slice(sanctuaryWallColumn));
     return {id:-1,name:'Santuari',theme:'hall',w:grid[0].length,h:grid.length,seed:this.seed,grid,
       start,portal:start,next:[],main:['start','hall'],points:{start:[16,33],hall:[28,33]},edges:[],
       objects:[],enemies:[],torches:[],decor:[],lifts:[],secrets:[]};

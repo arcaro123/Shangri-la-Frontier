@@ -1,8 +1,10 @@
+import {SkillLootView} from './skill-loot';
 import {BiomeHazardView} from './biome-hazard-view';
 import {aerialHeadroom} from '../animations/boss-body';
 import {SecretView} from './secret-view';
 import {MiniMap} from '../ui/minimap';
 import {Refuge} from '../campaign/refuge';
+import {leaveFree} from '../campaign/free';
 import {openRefugeRoom} from '../ui/refuge-room';
 import refugeStyles from '../ui/refuge-room.css?inline';
 import type Phaser from 'phaser';
@@ -30,6 +32,7 @@ export class FieldView{
   private tone:TerrainTone;
   private lead=0;
   private featureView:FeatureView;
+  private skillLootView:SkillLootView;
   private weaponLootView:WeaponLootView;
   private overlay:Phaser.GameObjects.Graphics;
   private zoneArt:Phaser.GameObjects.Graphics;
@@ -51,6 +54,7 @@ export class FieldView{
     this.marks=new Landmarks(scene,r);
     this.secrets=new SecretView(scene);
     this.featureView=new FeatureView(scene,run);
+    this.skillLootView=new SkillLootView(scene);
     this.weaponLootView=new WeaponLootView(scene);
     this.map=new Chart(r);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
@@ -127,6 +131,7 @@ export class FieldView{
     this.shade.setPosition(left,top);
     const g=this.overlay.clear();
     this.weaponLootView.draw(run.weaponLoot,left,top);
+    this.skillLootView.draw(run,left,top);
     for(const o of run.rewards.shards){
       const y=o.y+(prefs.reduceMotion?0:Math.sin(3*t)*2);
       g.fillStyle(0x9f87ec,.15).fillCircle(o.x,y,13);
@@ -161,8 +166,7 @@ export class FieldView{
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;
     this.map.open(p.cx,p.cy,transit.found,{
-      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant)),
-      arena:()=>location.replace(travelURL(location.href))
+      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant))
     });
   }
   exit(close:()=>void,save:()=>void){
@@ -190,6 +194,12 @@ export class FieldView{
     let next:number|undefined;
     if(run.routes.length){
       for(const id of run.routes)button(run.f.difficultyRules!.names[id],()=>{next=id;dialog.close()});
+    }else if(run.journey?.free){
+      button('Completa l’expedició lliure',()=>{
+        dialog.onclose=null;dialog.remove();
+        this.travel(location.pathname);
+      });
+      button('Continua explorant',()=>dialog.close());
     }else if(run.journey?.home){
       const j=run.journey,h=j.home!;
       button('Travessa el portal de la llum',()=>{
@@ -205,13 +215,17 @@ export class FieldView{
       });
       button('Continua explorant',()=>dialog.close());
     }else{
-      button('Sala de combat',()=>location.replace(travelURL(location.href)));
+      button('Menú principal',()=>location.replace(location.pathname));
       button('Continua explorant',()=>dialog.close());
     }
     dialog.onkeydown=e=>e.stopPropagation();
     dialog.onclose=()=>{
       dialog.remove();
-      if(next!==undefined){enter(new Refuge(run,next));return}
+      if(next!==undefined){
+        if(!run.journey?.free){enter(new Refuge(run,next));return}
+        const url=leaveFree(run,next,location.href);
+        if(url){this.travel(url);return}
+      }
       run.departure=false;close();
     };
     document.body.append(dialog);dialog.showModal();

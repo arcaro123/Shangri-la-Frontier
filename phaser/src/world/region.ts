@@ -20,7 +20,7 @@ export type Climb={x:number;high:number;low:number;decks:Point[];bend?:number;ro
 export type Lift={x:number;high:number;low:number;stops:number[];ladder?:boolean};
 export type SecretBounds=[number,number,number,number];
 export type Secret={mouth:Point;bounds:SecretBounds;areas?:SecretBounds[]};
-export type Landmark={kind:'chest'|'bench'|'heart'|'trap'|'boss'|'portal'|'lore'|'ambush';x:number;y:number;id?:string;name?:string;left?:number;right?:number;ceiling?:number;phase?:number;dir?:number;wave?:Spawn[];reward?:{kind:string;n?:number;id?:string;curse?:boolean;pillars?:{y:number;xs:[number,number,number]};vortex_gallery?:boolean;vortex_annex?:boolean;vault_guard?:number;guard?:Point}};
+export type Landmark={kind:'chest'|'retired-cache'|'bench'|'heart'|'trap'|'boss'|'portal'|'lore'|'ambush';x:number;y:number;inactive?:true;id?:string;name?:string;left?:number;right?:number;ceiling?:number;phase?:number;dir?:number;wave?:Spawn[];reward?:{kind:string;n?:number;bonusEmbers?:number;expeditionCache?:true;id?:string;curse?:boolean;pillars?:{y:number;xs:[number,number,number]};vortex_gallery?:boolean;vortex_annex?:boolean;vault_guard?:number;guard?:Point}};
 export type Spawn={id:string;x:number;y:number;size:EnemySize;elite:boolean;level:number;key?:number;w?:number;h?:number;variant?:Exceptional;neutral?:true};
 export type Ruin={kind:string;name:string;biomes:number[];color:[number,number,number];description:string;lore:string;label:string;cost:number};
 export type Discipline={id:'valor'|'arcana'|'ritme'|'guarda'|'flux';name:string;text:string};
@@ -30,6 +30,8 @@ export type ExitKey={x:number;y:number;node:string};
 export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
   exitKey?:ExitKey;
+  /** Appended cache and optional encounter slots, for checkpoint indexes predating the new budget. */
+  extraCacheSlots?:number;
   biomeRooms?:BiomeRoom[];
   mainHazard?:{start:number;end:number;ys:number[];dir:number;rail?:number[];shelf?:{x:number;y:number}};
   start:Point;portal:Point;next:number[];lifts:Lift[];secrets:Secret[];

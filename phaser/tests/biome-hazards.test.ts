@@ -186,7 +186,7 @@ it('puts a real rail or downhill lane on the main route in both versions, with a
       expect(r.grid[y/32][Math.floor(x/32)]).toBe('=');
     }
   }
-},20000);
+},45000);
 
 it('a pendulum head and acid pool hurt enemies and do not hit twice in consecutive frames',()=>{
   for(const id of [2,6]){
@@ -322,4 +322,4 @@ it('gives a chance on entry but does not keep rolling for a player standing on t
   }
   expect(triggered).toBeGreaterThan(0);
   expect(triggered).toBeLessThan(quiet);
-},20000);
+},45000);

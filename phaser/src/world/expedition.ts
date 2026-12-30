@@ -1,6 +1,7 @@
 import {chestChoice,curseChest,equippedSkills,type ChestChoice,type SkillSlot} from './chest-choice';
 import {guardianReward} from '../weapons/guardian-arms';
 import {bossPace,campaignBoss} from '../bosses/progression';
+import {BossPlatforms,largeGuardian} from '../bosses/platforms';
 import {Rewards} from '../progression/rewards';
 import {chestWeapon,guardianLoot,lootPool} from '../progression/armory';
 import {applyLegacy} from '../progression/guild';
@@ -74,7 +75,7 @@ export function worldFixture(base:Fixture,r:Region,q:URLSearchParams):Fixture{
   for(const actor of actors)if(actor.variant){
     for(const [role,count] of Object.entries(f.clips[actor.sheet]))art['motion/rare_'+actor.sheet+'_'+role]=count;
   }
-  return {...f,player,actors,grid:r.grid,seed:r.seed,art,exploring:true,torches:[],ambient:null};
+  return {...f,player,actors,grid:r.grid,seed:r.seed,art,exploring:true,enemyTactics:Math.max(0,r.id),torches:[],ambient:null};
 }
 
 export function advanceSeal(m:NonNullable<Region['mystery']>,steps:number[],index:number){
@@ -93,17 +94,28 @@ const idle:Input={held:new Set(),pressed:new Set()};
 export class Expedition{
   readonly rewards:Rewards;
   readonly weaponLoot=new WeaponLoot(this);
+  readonly skillsOnGround:ChestChoice[]=[];
   pendingChest?:ChestChoice;
+  nearbySkill(){
+    const {p,tiles}=this.arena;
+    let nearest:ChestChoice|undefined,score=Infinity;
+    for(const d of this.skillsOnGround){
+      const dx=Math.abs(d.x-p.cx),dy=Math.abs(d.y-17-p.cy);
+      if(dx>48||dy>44||dx+dy>=score||!tiles.clear(p.cx,p.cy,d.x,d.y-17))continue;
+      score=dx+dy;nearest=d;
+    }
+    return nearest;
+  }
   cancelChest(){this.pendingChest=undefined}
   claimChest(selection:SkillSlot){
     const offer=this.pendingChest,a=this.arena,o=offer&&this.r.objects[offer.index];
-    if(!offer||!o||this.cleared.has(offer.index)||a.p.hp<=0||this.active||this.departure)return false;
+    if(!offer||!o||!this.skillsOnGround.includes(offer)||a.p.hp<=0||this.active||this.departure)return false;
     const skill=this.f.skills?.[offer.skill],slots=equippedSkills(this);
     if(!skill||slots.includes(offer.skill))return false;
     slots[selection]=offer.skill;
     this.f.classInfo={...this.f.classInfo,skills:slots};
     this.say('Habilitat equipada · '+skill.name);
-    this.cleared.add(offer.index);
+    this.skillsOnGround.splice(this.skillsOnGround.indexOf(offer),1);
     this.cancelChest();
     a.cues.push('chest');
     return true;
@@ -179,12 +191,16 @@ export class Expedition{
     }
     this.initial=f.actors;
     this.arena=new Arena(f);
+    if(journey?.freeArrivalHp!==undefined){
+      const p=this.arena.p;p.hp=p.shownHp=Math.min(p.maxHp,journey.freeArrivalHp);
+      delete journey.freeArrivalHp;
+    }
     if(journey?.blackSunAmmo!==undefined&&f.weapons[blackSunId])this.arena.p.ammo[blackSunId]=journey.blackSunAmmo;
     this.weaponLoot.preparePillars();
     this.transit=new Transit(r,walkableCabins);
     this.pitfalls=new Pitfalls(r);
     this.hazards=new BiomeHazards(r);
-    this.sites=new Sites(r,f.fracture??0);
+    this.sites=new Sites(r,f.fracture??0,!!journey?.free);
     this.features=new Features(this);
     this.rewards=new Rewards(this);
     this.checkpoint=r.start;
@@ -255,14 +271,15 @@ export class Expedition{
     const pace=bossPace(this.r.id,ordinal);
     const tier=this.f.difficultyRules?.tiers[this.r.id]??0;
     const factor=this.f.practice&&this.f.modifiers?.ascension&&base.sheet!=='dragon'&&base.sheet!=='king'?1+.3*tier:1;
-    const spec=campaignBoss(base,combatProfile(this.f,base),pace,factor);
+    const spec=largeGuardian(campaignBoss(base,combatProfile(this.f,base),pace,factor),o.id!);
     if(this.features.seal){spec.hp*=.88;spec.maxHp*=.88}
-    const feet=o.y+spec.y+spec.h-288;
+    const feet=o.y+base.y+base.h-288;
     const x=clamp(o.x,o.left!+spec.w/2,o.right!-spec.w/2);
     const e=new Enemy({...spec,x:x-spec.w/2,y:feet-spec.h,arena:[o.left!,o.right!],
       home:[x,feet-spec.h/2],face:a.p.cx<x?-1:1},this.f.seed);
     this.f.guardianId=o.id;this.f.floor=o.y;
     a.enemies.push(e);a.bindGuardian(e,pace);
+    a.bossPlatforms=new BossPlatforms(e,a.tiles,o.id!,o.left!,o.right!,o.y,!!pace.rematch,this.r.id);
     // The lower City arena in old compact layouts still has descent
     // ledges overhead. Its ogre must return to the floor after a pounce.
     if(a.guardian&&this.r.id===7&&(this.r.routeLayout==='compact'||this.r.routeLayout==='compact-alt'))
@@ -274,7 +291,7 @@ export class Expedition{
     if(!this.active){
       if(this.transit.riding)return;
       const i=this.r.objects.findIndex((o,index)=>
-        (o.kind==='boss'||o.kind==='ambush')&&!this.cleared.has(index)&&
+        (o.kind==='boss'||o.kind==='ambush')&&!o.inactive&&!this.cleared.has(index)&&
         p.cx>o.left!+52&&p.cx<o.right!-52&&p.cy>o.y-290&&p.cy<o.y+32&&
         // Let the player finish the last ledge of a bent approach before
         // locking the arena; its ceiling is not part of the fight.
@@ -295,7 +312,7 @@ export class Expedition{
       }
       if(o.kind==='ambush'&&o.reward){
         this.addAmbushChest(this.r.objects.indexOf(o));
-        p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
+        if(!this.journey?.free)p.flasks=Math.min(p.maxFlasks,p.flasks+1);a.cues.push('pickup');
         this.say('Emboscada superada · Obre el cofre de recompensa');
       }else if(o.kind==='boss'){
         const ordinal=this.r.objects.slice(0,index).filter(o=>o.kind==='boss').length;
@@ -307,7 +324,7 @@ export class Expedition{
         const loot=reward?.item
           ? (reward.first?'Arma del guardià':'Botí temperat')+' · '+this.f.weapons[reward.item.id].name
           : 'Guardià derrotat';
-        this.say([loot,reward?.first&&h?'Plànol disponible per comprar':'',gate].filter(Boolean).join(' · '),4);
+        this.say([loot,reward?.first&&h&&!this.journey?.free?'Plànol disponible per comprar':'',gate].filter(Boolean).join(' · '),4);
       }
     }else{
       p.x=clamp(p.x,o.left!,o.right!-p.w);
@@ -325,7 +342,7 @@ export class Expedition{
     const {p,tiles}=this.arena;
     let best=-1,score=Infinity;
     for(const [i,o] of this.r.objects.entries()){
-      if(o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||o.reward?.pillars||this.cleared.has(i))continue;
+      if(o.kind==='retired-cache'||o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||o.reward?.pillars||this.cleared.has(i))continue;
       if(o.kind==='lore'&&(!this.transit.found.size||(!this.solved&&(o.id==='return'||o.id==='vault'))))continue;
       const dx=Math.abs(p.cx-o.x),dy=Math.abs(p.cy-o.y+24);
       if(dx>(o.kind==='lore'?38:55)||dy>48||dx+dy>=score||!tiles.clear(p.cx,p.cy,o.x,o.y-24))continue;
@@ -347,6 +364,8 @@ export class Expedition{
     if(this.nearExitKey())return keyName('KeyG')+'   Agafa la clau del bioma';
     const nearby=this.weaponLoot.nearest();
     if(nearby)return keyName('KeyG')+'   '+(nearby.pillar===undefined?'Compara les armes':this.f.weapons[nearby.gear.id].name+' · Compara');
+    const skill=this.nearbySkill();
+    if(skill)return keyName('KeyG')+'   '+(this.f.skills?.[skill.skill]?.name??'Habilitat')+' · Compara';
     const o=this.r.objects[this.nearest()];
     const l=this.transit.near(p);
     if(l&&o?.kind!=='chest'){
@@ -363,7 +382,6 @@ export class Expedition{
       if(this.guarded(o))return 'Cofre tancat · Derrota el guardià de la cambra';
       const key=keyName('KeyG')+'   ';
       if(o.reward?.curse)return key+'Obre el cofre trampa · Esquiva el pols';
-      if(o.reward?.kind==='skill')return key+'Compara l’habilitat';
       return key+'Obre el cofre'+(o.reward?.kind==='weapon'?'':' · '+o.name);
     }
     return 'G   '+(o.name??'Cor de vida');
@@ -424,6 +442,8 @@ export class Expedition{
       }
       const drop=this.weaponLoot.nearest();
       if(drop){this.weaponLoot.choose(drop);return true}
+      const skill=this.nearbySkill();
+      if(skill){this.pendingChest=skill;return true}
       if(this.hazards.light(a))return true;
     }
     const i=this.nearest(),o=this.r.objects[i];
@@ -433,7 +453,10 @@ export class Expedition{
     if(o.kind==='bench'){
       if(!this.rested&&this.journey?.equipped.has('seed')){this.cells+=10;this.rested=true}
       this.checkpoint=[o.x,o.y];p.hp=p.maxHp;
-      p.flasks=Math.max(1,p.maxFlasks-((this.f.fracture??0)>=2?1:0));this.say('Foguera activada · Vida i flascons recuperats');
+      if(this.journey?.free)this.say('Punt de desament · Vida recuperada, sense recarregar flascons');
+      else{
+        p.flasks=Math.max(1,p.maxFlasks-((this.f.fracture??0)>=2?1:0));this.say('Foguera activada · Vida i flascons recuperats');
+      }
     }else if(o.kind==='heart'){
       this.hearts++;p.maxHp+=20;p.hp=Math.min(p.maxHp,p.hp+40);this.cleared.add(i);this.say('Vida màxima +20');
     }else if(o.kind==='portal'){
@@ -446,9 +469,10 @@ export class Expedition{
         return false;
       }
       const offer=chestChoice(this,i);
-      if(offer){this.pendingChest=offer;return true}
+      if(offer)this.skillsOnGround.push(offer);
+      if(item?.bonusEmbers)this.rewards.earn(o.x,o.y-19,item.bonusEmbers,true);
       if(item?.kind==='cells')this.rewards.earn(o.x,o.y-19,item.n??0,true);
-      let found=o.name;
+      let found=offer?this.f.skills?.[offer.skill]?.name:o.name;
       if(item?.id&&item.kind==='weapon'){
         const id=chestWeapon(this.f,this.journey?.home,item.id,this.r.seed,this.r.id,o.x,o.y);
         if(id&&Object.hasOwn(this.f.weapons,id)){this.weaponLoot.spawn(o,id);found=this.f.weapons[id].name}

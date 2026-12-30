@@ -1,7 +1,7 @@
 import type {Expedition} from './expedition';
 import {TILE,type Landmark,type Region} from './region';
 
-export type ChestChoice={index:number;skill:string};
+export type ChestChoice={index:number;skill:string;x:number;y:number;at?:number};
 export type SkillSlot=0|1;
 
 /** Reserve three positions on the same walkable floor without changing save indices. */
@@ -50,7 +50,11 @@ export function chestChoice(run:Expedition,index:number):ChestChoice|undefined {
   if(!o||!item||!wanted||!pool.includes(wanted))return;
   const equipped=equippedSkills(run),start=pool.indexOf(wanted);
   const skill=pool.slice(start).concat(pool.slice(0,start)).find(id=>!equipped.includes(id))??wanted;
-  return {index,skill};
+  const {p,tiles}=run.arena,{x,y}=o,sign=p.cx<x?1:-1;
+  const drop=[40,-40,26,-26].map(n=>x+n*sign).find(xx=>
+    '#='.includes(tiles.tile(Math.floor(xx/tiles.size),Math.floor((y+1)/tiles.size)))&&
+    !tiles.solid(xx-8,y-15)&&!tiles.solid(xx+8,y-15)&&tiles.clear(x,y-20,xx,y-20));
+  return {index,skill,x:drop??x,y,at:run.arena.ticks};
 }
 
 export const curseDelay=.90,curseLife=.23;

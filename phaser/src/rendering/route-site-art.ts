@@ -122,7 +122,7 @@ export function paintAid(g:Graphics,s:View,kind:Support,time:number){
   }
 }
 
-function tell(g:Graphics,x:number,y:number,span:number,phase:Mood,progress:number){
+function tell(g:Graphics,x:number,y:number,span:number,phase:Mood,progress:number,soft=false){
   const active=phase==='active',warning=phase==='warning';
   if(!active&&!warning)return;
   const color=active?red:amber;
@@ -130,8 +130,15 @@ function tell(g:Graphics,x:number,y:number,span:number,phase:Mood,progress:numbe
   // illuminates grouted markers along the floor, not a floating HUD bar.
   for(const side of [-1,1]){
     const xx=x+side*span;
-    line(g,color,xx,y-1,xx,y-8,.96);
-    line(g,color,xx,y-1,xx-5*side,y-1,.96);
+    if(!soft){
+      line(g,color,xx,y-1,xx,y-8,.96);
+      line(g,color,xx,y-1,xx-5*side,y-1,.96);
+    }else{
+      // Embedded broken warning stones rather than floating screen-like
+      // corners. The pale edge stays visible on both moss and dark rock.
+      shape(g,dark,[[xx-5,y],[xx-3,y-6],[xx+2,y-7],[xx+5,y]]);
+      line(g,color,xx-3,y-5,xx+2,y-6,.89);
+    }
   }
   for(let i=0;i<8;i++){
     const xx=x-span+8+i*(span*2-16)/7;
@@ -222,16 +229,33 @@ export function paintThreat(g:Graphics,s:View,kind:Threat,time:number,span:numbe
         line(g,c.edge,xx+1,y-h,xx+5,y-h+8,.90);
         rect(g,c.light,xx+1,y-h-4,2,2,.68);
       }else{
-        // Dust rises from fissures and spore bulbs in broken pixel clusters, never as a rectangle.
-        const alpha=kind==='spores'?.44:.29;
-        g.fillStyle(cue,alpha).fillEllipse(n(xx),y-h+7,16+j%3*3,11+j%2*4);
-        rect(g,c.light,xx+4,y-h+4,2,2,.76);
-        rect(g,c.edge,xx-5,y-4,9,3,.58);
+        // Coloured gas rises from a continuous fissure. Broad stacked
+        // vapour silhouettes are rooted in rock, with irregular pixel
+        // motes at the edges instead of evenly floating green circles.
+        const lean=(j%3-1)*6;
+        fracture(g,xx,y,7+j%2,c);
+        shape(g,c.ink,[[xx-8,y],[xx-7,y-7],[xx+6,y-8],[xx+10,y]],.88);
+        shape(g,cue,[[xx-5,y-3],[xx-7,y-h*.28],[xx-5+lean,y-h*.6],[xx+lean,y-h],
+          [xx+7+lean,y-h*.68],[xx+8,y-h*.29],[xx+6,y-2]],.2);
+        shape(g,c.base,[[xx-6,y-2],[xx-5,y-h*.37],[xx-3+lean,y-h*.66],
+          [xx+3+lean,y-h*.81],[xx+6,y-h*.34],[xx+6,y-2]],.38);
+        rect(g,cue,xx+lean-2,y-h+5,3,2,.56);
+        rect(g,c.light,xx+lean+4,y-h+1,2,2,.60);
+        rect(g,cue,xx-7-lean,y-h*.63,2,2,.47);
+        rect(g,c.light,xx-3,y-5,5,2,.74);
       }
     }
   }
-  tell(g,x,y,span,phase,Math.max(0,Math.min(1,1-t/Math.max(.01,s.warning))));
-  if(phase==='open'&&!s.claimed)
+  if(phase==='warning'&&(kind==='fumes'||kind==='spores')){
+    for(const i of [-1,0,1]){
+      const xx=x+i*span*.55,ht=7+4*Math.sin(time*5+i);
+      fracture(g,xx,y,9,c);
+      shape(g,cue,[[xx-5,y-2],[xx-3,y-ht],[xx+1,y-ht-2],[xx+5,y-2]],.38);
+      rect(g,c.light,xx-1,y-4,2,1,.65);
+    }
+  }
+  tell(g,x,y,span,phase,Math.max(0,Math.min(1,1-t/Math.max(.01,s.warning))),kind==='fumes'||kind==='spores');
+  if(!s.mechanic&&phase==='open'&&!s.claimed)
     for(const i of [-1,0,1])rect(g,0xffd18c,x+i*4-1,y-8-Math.abs(i)*2,2,2,.90);
 }
 
@@ -251,7 +275,6 @@ export function paintLegacySite(g:Graphics,s:View,time:number,radius:number){
       rect(g,0xffce81,px+3,y-20-p*18,2,2,.65);
     }
     tell(g,x,y,radius,phase,Math.max(0,Math.min(1,1-t/Math.max(.01,s.warning))));
-    if(phase==='open'&&!s.claimed)rect(g,c.light,x-3,y-17,6,2,.90);
     return;
   }
   if(theme==='mines'){

@@ -22,7 +22,7 @@ function setup(index=0,fracture=0){
   const base:Site={x:100,y:320,theme,warning,active,open,slow,reward,name:'test',delay:2,key:'0',color:[1,2,3]};
   const r={sites:[base,{...base,x:900,key:'1'},{...base,x:1600,key:'2'}]} as unknown as Region;
   const sites=new Sites(r,fracture);
-  const a={p:{cx:100,cy:288,roll:0,hp:100}} as Arena;
+  const a={p:{cx:100,cy:288,roll:0,hp:100},tiles:{clear:()=>true}} as unknown as Arena;
   return {a,sites,base,s:sites.states[0]};
 }
 

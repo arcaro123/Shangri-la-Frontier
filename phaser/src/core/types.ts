@@ -38,6 +38,7 @@ export interface Fixture{
   movementProfile?:'agile';
   weaponFootwork?:boolean;
   exploring?:boolean;
+  enemyTactics?:number;
   difficultyRules?:{tiers:number[];names:string[];trialHealth:number[];trialNames:string[];fractureNames:string[]};
   practice?:{level:number|null;returning:boolean;trial:number;fracture:number};
   roster?:Record<string,ProfileGroup>;

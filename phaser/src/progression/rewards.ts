@@ -34,9 +34,10 @@ export class Rewards{
   bind(){
     const {journey:j,arena:a,r}=this.run,h=j?.home;
     if(r.id<0)return;
-    a.onKill=e=>{
+    a.onKill=(e,uncredited)=>{
       if(this.defeated.has(e.spec.id))return;
       this.defeated.add(e.spec.id);
+      if(uncredited)return;
       if(h){
         h.kills++;h.defeated[e.spec.sheet]=(h.defeated[e.spec.sheet]??0)+1;
         const guardian=e.spec.boss?a.f.guardianId:undefined;

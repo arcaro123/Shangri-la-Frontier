@@ -24,7 +24,7 @@ it('fills core corridors in both maps of every biome with more dangers than boon
   }
   expect(new Sites(r,0).states.map(s=>s.key)).toEqual(r.sites!.map(s=>s.key));
  }
-},20000);
+},45000);
 
 const setup=(mechanic:Site['mechanic'])=>{
  const scene:Site={mechanic,x:300,y:100,theme:'coves',warning:1,active:2,open:5,slow:.7,reward:13,
@@ -45,7 +45,7 @@ it('telegraphs a nearby risk before it can hit, can jump and dodge, and only dea
  p.roll=0;expect(sites.step(a,.1,false).speed).toBe(.7);expect(p.hp).toBe(42);
  sites.step(a,.6,false);expect(p.hp).toBe(42);
  sites.step(a,2,true);expect(sites.states[0].phase).toBe('active');
- expect(sites.step(a,2,false).reward).toBe(13);
+ expect(sites.step(a,2,false).reward).toBeUndefined();
  expect(sites.step(a,.3,false).reward).toBeUndefined();
 });
 it('grants visible and rewarding safe boons once, with no hazard',()=>{

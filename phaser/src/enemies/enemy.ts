@@ -3,6 +3,7 @@ import {guardDamage,defenderAI} from './defenders';
 import {heavyAI,heavyCrush} from './heavy';
 import {jumperAI} from './jumpers';
 import {rareArcher,variantTick} from './variants';
+import {defensiveStep,fieldAim} from './field-tactics';
 import {social} from './social';
 import {ActorSpec,Fixture,approach,clamp,overlap} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
@@ -179,7 +180,8 @@ export class Enemy implements Body{
     const mobile=!settling&&(this.state==='idle'||this.state==='chase');
     if(this.stun>0||!mobile)this.pursuit.reset();
     const visible=p.hp>0&&this.blind<=0&&Math.abs(dx)<480&&Math.abs(dy)<240&&tiles.clear(this.cx,this.cy,p.cx,p.cy);
-    const tactic=!!a&&!settling&&!this.flying&&social(this,a,dt,visible,budget);
+    const tactic=!!a&&!settling&&!this.flying&&(social(this,a,dt,visible,budget)||
+      defensiveStep(this,p,tiles,f.enemyTactics??0,visible));
     const pursuing=!tactic&&this.stun<=0&&mobile&&!this.flying&&this.pursuit.update(this,tiles,f,p,this.time,dt,archer||name==='mage',this.blind>0?{remaining:0}:budget);
     const reach=name==='ogre'?360:name==='golem'?420:name==='knight'?340:Infinity;
     const approachTarget=visible&&!tactic&&!pursuing&&this.stun<=0&&mobile&&this.ground&&Math.abs(dx)>reach
@@ -228,7 +230,7 @@ export class Enemy implements Body{
       const eligible=archer?(Math.abs(dx)>=118||!tiles.safeStep(this,-this.face)):bat?Math.abs(dy)<120:boss?Math.abs(dx)<170:Math.abs(dx)<70&&Math.abs(dy)<60;
       if(seen&&eligible&&this.cool<=0&&(boss||canStart)){this.enter('windup',boss?.65:archer?.55:bat?.45:.5);if(!archer&&!bat)this.vx=0;this.tx=p.cx;this.ty=p.cy;if(archer&&a?.enemyPolish)this.vx=0}
     }else if(this.state==='windup'){
-      this.timer-=dt;this.vx=0;if(bat)this.vy=0;if(archer){if(a?.enemyPolish)this.trackAim(p.cx,p.cy);else this.face=dx<0?-1:1;}
+      this.timer-=dt;this.vx=0;if(bat)this.vy=0;if(archer){if(a?.enemyPolish)fieldAim(this,p,tiles,f.enemyTactics??0,.20);else this.face=dx<0?-1:1;}
       if(this.timer<=0){
         if(archer){const tx=a?.enemyPolish?this.tx:p.cx,ty=a?.enemyPolish?this.ty:p.cy;if(Math.abs(tx-this.cx)<540&&Math.abs(ty-this.cy)<120&&tiles.clear(this.cx,this.cy,tx,ty)){shoot(this);this.shotAt=this.time;this.shotFace=this.face;this.cool=2.2}else this.cool=.8;this.enter('idle',0)}
         else{this.enter('attack',boss?.20:bat?.6:.16);

@@ -1,5 +1,5 @@
 /** A single explicit step between a failed run and the sanctuary. */
-export function deathScreen(returnToSanctuary:()=>void){
+export function deathScreen(returnToSanctuary:()=>void,label='Torna al santuari'){
   const dialog=document.createElement('dialog');
   dialog.className='vx-death';
   dialog.setAttribute('aria-labelledby','vx-death-title');
@@ -17,7 +17,7 @@ export function deathScreen(returnToSanctuary:()=>void){
     </style>
     <div class="ember" aria-hidden="true">✦</div><h2 id="vx-death-title">Has caigut</h2>
     <button type="button" autofocus>Torna al santuari</button>`;
-  const button=dialog.querySelector('button')!;
+  const button=dialog.querySelector('button')!;button.textContent=label;
   dialog.oncancel=ev=>ev.preventDefault();
   dialog.onkeydown=ev=>ev.stopPropagation();
   button.onclick=()=>{

@@ -8,6 +8,11 @@ export type MovingSurface={left:number;right:number;y:number};
 const EPS=.01;
 export class Tiles{
   private readonly surfaces=new WeakMap<Body,readonly MovingSurface[]>();
+  private readonly encounterSurfaces=new WeakMap<Body,readonly MovingSurface[]>();
+  setEncounterSurfaces(body:Body,surfaces:readonly MovingSurface[]){
+    if(surfaces.length)this.encounterSurfaces.set(body,surfaces);
+    else this.encounterSurfaces.delete(body);
+  }
   setMovingSurfaces(body:Body,surfaces:readonly MovingSurface[]){
     if(surfaces.length)this.surfaces.set(body,surfaces);
     else this.surfaces.delete(body);
@@ -31,7 +36,8 @@ export class Tiles{
     // Native Body.move: closest collision face, one-way platforms, one-tile
     // step-up, embedded-position recovery, and a final support probe.
     // Differential fixtures are generated from the fully patched Python.
-    const t=this.size,platforms=this.surfaces.get(b)??[];
+    const t=this.size,transit=this.surfaces.get(b),arena=!drop&&!b.flying?this.encounterSurfaces.get(b):undefined;
+    const platforms=transit?(arena?[...transit,...arena]:transit):arena??[];
     const above=(p:MovingSurface)=>b.x+b.w>p.left+EPS&&b.x<p.right-EPS;
     const cells=(x:number,y:number)=>{const a:[number,number][]=[];for(let ty=Math.floor(y/t);ty<=Math.floor((y+b.h-EPS)/t);ty++)for(let tx=Math.floor(x/t);tx<=Math.floor((x+b.w-EPS)/t);tx++)a.push([tx,ty]);return a};
     const solids=(x:number,y:number)=>cells(x,y).filter(([tx,ty])=>this.tile(tx,ty)==='#');

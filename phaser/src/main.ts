@@ -1,4 +1,4 @@
-import {resources,sessions,slot,Slots,Session} from './saves/slots';
+import {freeSlot,resources,sessions,slot,Slots,Session} from './saves/slots';
 import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
 import {generateRegion} from './world/generation';
 import {prefs} from './ui/preferences';
@@ -6,6 +6,7 @@ import {titleScreen} from './ui/title';
 import {hideLoading,showLoading} from './ui/loading';
 import {Legacy} from './narrative/history';
 import {Journey} from './campaign/journey';
+import {freeClass,startFree} from './campaign/free';
 import Phaser from 'phaser';
 import {campaignVariant,biomeLayout,readRegion,regionChoice} from './world/region';
 import {worldFixture} from './world/expedition';
@@ -49,13 +50,19 @@ async function start(journey?:Journey){
     if(!privateLab&&!query.has('bench')){
       for(const key of ['duel','guardia','mida','aspecte','elit','parella','fase','pols','lab'])query.delete(key);
     }
-    if(privateLab)query.delete('campanya');
+    if(privateLab){query.delete('campanya');query.delete('lliure')}
+    const free=!offline&&!query.has('bench')&&query.get('lliure')==='1';
     const campaign=!offline&&!query.has('bench')&&query.get('campanya')==='1';
-    if(campaign&&!journey){
-      const c=await resources(base),slots=new Slots(c),session=new Session(slots);
+    if((free||campaign)&&!journey){
+      const c=await resources(base),keys=free?freeSlot:slot,slots=new Slots(c,undefined,keys),session=new Session(slots);
       let stored;
-      try{stored=slots.read()}catch{
-        for(const key of [slot.backup,slot.protected]){
+      try{
+        stored=slots.read();
+        if(free&&!stored)for(const key of [keys.backup,keys.protected]){
+          try{stored=slots.read(key);if(stored)break}catch{/* continue with the other free slot */}
+        }
+      }catch{
+        for(const key of [keys.backup,keys.protected]){
           try{stored=slots.read(key);if(stored)break}catch{/* try the next automatic restore point */}
         }
         if(!stored){
@@ -68,7 +75,14 @@ async function start(journey?:Journey){
       }
       if(stored){
         journey=revive(stored,c);session.checkpoint=stored.run;
+        if(journey.free)journey.home!.unlocked=Object.keys(c.f.weapons);
         query=resumeQuery(stored);
+      }else if(free){
+        const role=query.get('nova');
+        if(!freeClass(role)){location.replace(location.pathname);return}
+        const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+        journey=startFree(c,role,seed);
+        query=new URLSearchParams({lliure:'1',mon:'0',llavor:String(seed),classe:role});
       }else{
         journey=new Journey(c.data);journey.home=new Legacy(c.book);
         query=new URLSearchParams({campanya:'1'});
@@ -83,9 +97,12 @@ async function start(journey?:Journey){
     showLoading('Preparant el mapa…');
     const choice=offline?undefined:regionChoice(query);
     const session=journey&&sessions.get(journey);
+    const generation=journey&&session?.checkpoint?.events?new Journey(journey.data):journey;
+    if(generation&&journey?.free)generation.free=true;
     const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
-      session.checkpoint?.events?new Journey(journey.data):journey,
-      session.checkpoint?(session.checkpoint.routeLayout??'classic'):biomeLayout(campaignVariant(choice.seed,choice.id)))}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
+      generation,
+      session.checkpoint?(session.checkpoint.routeLayout??'classic'):biomeLayout(campaignVariant(choice.seed,choice.id)),
+      {stage:journey.completed.size,events:session.checkpoint?.events})}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
       journey?.home?{region:journey.home.region(),path:journey}:undefined;
     const region=world?.region;
     if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
@@ -103,7 +120,12 @@ async function start(journey?:Journey){
       showLoading('Travessant el portal…');
       window.vortexPreview=undefined;
       const path=world!.path;
-      if(session&&!new URL(url).searchParams.has('mon'))session.save(path);
+      if(path.free&&!new URL(url,location.href).searchParams.has('lliure')){
+        session?.slots.clearFree();
+        location.assign(url);
+        return;
+      }
+      if(session&&!new URL(url,location.href).searchParams.has('mon'))session.save(path);
       const gl=(game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl;
       game.events.once(Phaser.Core.Events.DESTROY,()=>setTimeout(()=>{
         gl.getExtension('WEBGL_lose_context')?.loseContext();

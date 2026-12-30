@@ -1,7 +1,10 @@
 import {readFileSync} from 'node:fs';
-import {describe,expect,it,vi} from 'vitest';
+import {describe,expect,it} from 'vitest';
 import type {Fixture} from '../src/core/types';
 import {Arena} from '../src/world/arena';
+import {stepProjectiles} from '../src/combat/projectiles';
+import {Expedition} from '../src/world/expedition';
+import {Enemy} from '../src/enemies/enemy';
 import {Pitfalls} from '../src/world/pitfalls';
 import type {Landmark,Region} from '../src/world/region';
 
@@ -17,44 +20,67 @@ function setup(objects:Landmark[]=[]){
   const hazards=new Pitfalls(region);
   function put(x:number,y:number,ch:string){grid[y]=grid[y].slice(0,x)+ch+grid[y].slice(x+1)}
   function tick(n=1){for(let i=0;i<n;i++)hazards.step(a,dt)}
-  return {a,hazards,put,tick,p:a.p};
+  return {a,hazards,put,tick,p:a.p,region};
 }
 
 describe('Generated biome traps',()=>{
-  // Reference contact intervals sampled from entities.py with a stationary
-  // player, phase=0 and dt=1/60. Keep fractional-time boundaries intact.
-  for(const [id,dmg,intervals] of [
-    ['spikes',1.5,[[145,181],[325,361],[505,540]]]
-  ] as const)it(id+' attempts contact on the native frames',()=>{
-    const {p,tick}=setup([{kind:'trap',id,x:198,y:288}]);
-    const hit=vi.spyOn(p,'damage').mockReturnValue(false);
-    const actual:number[]=[];
-    for(let i=1;i<=541;i++){
-      tick();
-      if(hit.mock.calls.length){
-        actual.push(i);expect(hit).toHaveBeenCalledWith(dmg,198);
-        hit.mockClear();
-      }
-    }
-    expect(actual).toEqual(intervals.flatMap(([l,r])=>Array.from({length:r-l},(_,i)=>l+i)));
+  it('does not deploy from monster proximity alone; it warns, hits both, and rearms',()=>{
+    const {p,tick,a,hazards}=setup([{kind:'trap',id:'spikes',x:198,y:288}]);
+    const e=new Enemy({...base.actors[0],x:184,y:244,h:44,w:30,id:'trap-test',boss:false},31749);
+    a.enemies.push(e);
+    const hp=e.hp;
+    const plate=hazards.traps[0];
+    p.x=317;tick(300);
+    expect(plate.phase).toBe('ready');expect(a.cues).toEqual([]);expect(e.hp).toBe(hp);
+    p.x=184;tick();
+    expect(plate.phase).toBe('warning');expect(a.cues).toEqual(['trap_warning']);
+    tick(26);expect(e.hp).toBe(hp);expect(p.hp).toBe(p.maxHp);
+    tick(4);
+    expect(plate.phase).toBe('active');
+    expect(e.hp).toBeLessThan(hp);expect(p.hp).toBeCloseTo(p.maxHp-1.5*base.unit);
+    const once=e.hp;tick(20);expect(e.hp).toBe(once);
+    p.x=317;tick(120);expect(plate.phase).toBe('ready');
+    p.x=184;tick();expect(plate.phase).toBe('warning');
   });
 
-  it('pauses distant traps, retains authored offsets and respects player invulnerability',()=>{
-    const {hazards,tick,a,p}=setup([{kind:'trap',id:'spikes',x:192,y:288,phase:2.6}]);
-    p.x+=700;tick(50);
-    expect(hazards.traps[0].t).toBe(2.6);
-    p.x-=700;tick(4);
-    expect(p.hp).toBeCloseTo(p.maxHp-1.5*base.unit);
-    expect(a.cues).toEqual(['hurt']);
-    expect(a.labels[0].text).toBe('-18');
-  });
-
-  it('respects the exact horizontal boundary of a spike plate',()=>{
-    const {p,tick}=setup([{kind:'trap',id:'spikes',x:192,y:288,phase:2.5}]);
+  it('uses the exact arm height and plate width for collision',()=>{
+    const {p,tick,hazards}=setup([{kind:'trap',id:'spikes',x:192,y:288}]);
     p.x=192+14-3;
+    hazards.traps[0].phase='active';
     tick();expect(p.hp).toBe(p.maxHp);
     p.x-=.1;
     tick();expect(p.hp).toBe(p.maxHp-1.5*base.unit);
+  });
+
+  it('cannot arm a dart with just a monster, but an armed dart can fire after the player leaves',()=>{
+    const {a,p,tick}=setup([{kind:'trap',id:'dart',x:96,y:288,dir:1}]);
+    const e=new Enemy({...base.actors[0],x:184,y:244,w:30,h:44,id:'trap-dart-target',boss:false},31749);
+    a.enemies.push(e);
+    p.x=59;tick(212);expect(a.cues).toEqual([]);
+    p.x=184;tick();expect(a.cues).toEqual(['trap_warning']);
+    p.x=59;tick(42);expect(a.cues).toEqual(['trap_warning','shoot']);
+    const hp=e.hp;
+    for(let i=0;i<30;i++)stepProjectiles(a,dt);
+    expect(e.hp).toBeLessThan(hp);
+  });
+
+  it('saves trap-only kills without embers, while a player-assisted kill gets normal credit',()=>{
+    const {region}=setup(),run=new Expedition({...base,actors:[],grid:region.grid},region),a=run.arena;
+    const enemy=(id:string)=>new Enemy({...base.actors[0],x:191,y:244,w:28,h:44,id,boss:false,cells:10},31749);
+    const e=enemy('direct'),assisted=enemy('assisted'),credits:([string,boolean|undefined])[]=[];
+    const original=a.onKill;
+    a.onKill=(victim,uncredited)=>{original?.(victim,uncredited);credits.push([victim.spec.id,uncredited])};
+    a.enemies.push(e);
+    const box={x:170,y:240,w:94,h:48};
+    a.sceneryHit(box,99999,200,270);
+    expect(e.dead).toBe(true);
+    expect(run.rewards.defeated.has('direct')).toBe(true);
+    expect(run.rewards.drops).toHaveLength(0);
+    a.enemies.push(assisted);
+    a.hit(assisted,1,1,0,['guard_break']);
+    a.sceneryHit(box,99999,200,270);
+    expect(run.rewards.drops).toMatchObject([{value:10}]);
+    expect(credits).toEqual([['direct',true],['assisted',false]]);
   });
 
   it('launches native arrows on the 211th and 422nd ticks after warning',()=>{

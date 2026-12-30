@@ -22,7 +22,7 @@ export function chooseChestReward(run:Expedition,close:()=>void){
   const label='Habilitat trobada';
   title(label);dialog.setAttribute('aria-label',label);
   nav.hidden=true;cancel.textContent='Conserva l’equip';
-  status.textContent='Esc · El premi es queda al cofre';
+  status.textContent='Esc · L’habilitat es queda a terra';
   let closed=false;
   const dismiss=()=>{
     if(closed)return;

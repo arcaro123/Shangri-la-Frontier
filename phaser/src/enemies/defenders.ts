@@ -1,3 +1,4 @@
+import {fieldAim} from './field-tactics';
 import {overlap} from '../core/types';
 import type {Enemy} from './enemy';
 import type {Arena} from '../world/arena';
@@ -146,11 +147,11 @@ function mage(e:Enemy,a:Arena,dt:number,canStart:boolean){
     if(e.blind<=0&&visible(e,a,520,220)){
       e.alert=3;e.face=dx>=0?1:-1;
       if(Math.abs(dx)<120&&e.cool<1.6)e.enter('fade',.3);
-      else if(e.cool<=0&&canStart){e.enter('windup',.6);if(a.enemyPolish)e.trackAim(a.p.cx,a.p.cy,.23)}
+      else if(e.cool<=0&&canStart){e.enter('windup',.6);if(a.enemyPolish)fieldAim(e,a.p,a.tiles,Math.max(0,(a.f.enemyTactics??0)-1),.23)}
     }
   }else if(e.state==='windup'){
     e.vx=0;e.timer-=dt;
-    if(a.enemyPolish)e.trackAim(a.p.cx,a.p.cy,.23);else e.face=dx>=0?1:-1;
+    if(a.enemyPolish)fieldAim(e,a.p,a.tiles,Math.max(0,(a.f.enemyTactics??0)-1),.23);else e.face=dx>=0?1:-1;
     if(e.timer>0)return;
     e.enter('idle',0);
     const aimX=a.enemyPolish?e.tx:a.p.cx,aimY=a.enemyPolish?e.ty:a.p.cy;

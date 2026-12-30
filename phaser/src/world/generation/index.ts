@@ -1,9 +1,10 @@
+import {fitSpikePlate,staggerRepeatedDecks} from './hazard-clearance';
 import {mainHazardLane} from './hazard-lanes';
 import {placeWeaponPillars} from '../chest-choice';
 import {placeExitKey} from './exit-key';
 import {Journey,schedule} from '../../campaign/journey';
 import {finishFeatures,placeFeatures} from './features';
-import type {Landmark,Point,Region,RouteLayout,Spawn} from '../region';
+import {hasBiomeShape,type Feature,type Landmark,type Point,type Region,type RouteLayout,type Spawn} from '../region';
 import type {Site} from '../sites';
 import {anchor,galleries,vault} from './galleries';
 import {layout} from './layout';
@@ -12,6 +13,7 @@ import {populate} from './populate';
 import {Room,important,px,range,tile,type Rules} from './room';
 import {WorldRandom} from './random';
 import {markTerritorial} from './territory';
+import {ambushBudget,treasureBudget} from './treasure-budget';
 import {routeSites} from './route-sites';
 
 const {abs,min}=Math;
@@ -76,7 +78,9 @@ function sites(r:Room,objects:Landmark[]){
 
 export const maxSeed=0xffffffff;
 export const spawnKeys=new WeakMap<Landmark,number>();
-export function generateRegion(rules:Rules,id:number,seed:number,journey=new Journey(rules.campaign),routeLayout:RouteLayout='classic'):Region{
+type RegionProgress={stage?:number;events?:{kind:string;x:number;y:number;prop:string}[]};
+export function generateRegion(rules:Rules,id:number,seed:number,journey=new Journey(rules.campaign),routeLayout:RouteLayout='classic',
+  progress:RegionProgress={}):Region{
   if(!Number.isInteger(id)||!rules.charts[id]||!Number.isInteger(seed)||seed<0||seed>maxSeed)
     throw Error('Bioma o llavor fora de rang');
   const r=new Room(rules,id,seed,routeLayout);
@@ -85,9 +89,34 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   anchor(r);
   vault(r);
   const plan=placeFeatures(r);
-  const events=schedule(seed,id,journey,plan.storySpots,plan.candidates,plan.features);
+  const events=progress.events
+    ?progress.events.map(o=>({...o,key:o.kind+':0',effect:'event',name:journey.data.scenes[o.kind].title}))
+    :schedule(seed,id,journey,plan.storySpots,plan.candidates,plan.features);
+  if(journey.free&&!progress.events){
+    // Put a real travelling NPC on a navigable main corridor, never on a
+    // side-route reward or the chest/arena footprints already reserved.
+    const extra=plan.candidates.filter(([x,y])=>r.paths.some(p=>p.kind==='tunnel'&&!p.optional&&
+      p.cols.some((col,i)=>col===tile(x)&&p.floors[i]===tile(y))))
+      .filter(([x,y])=>[...plan.features,...events].every(o=>abs(o.x-x)>170||abs(o.y-y)>100));
+    const middle=(r.start[0]+r.portal[0])/2;
+    const point=extra.sort((a,b)=>abs(a[0]-middle)-abs(b[0]-middle))[0]??plan.storySpots[0]??
+      plan.candidates.find(([x,y])=>plan.features.every(o=>abs(o.x-x)>170||abs(o.y-y)>100));
+    if(point){
+      const walkers=Object.keys(journey.data.scenes).filter(k=>journey.data.scenes[k].npc);
+      const kind=walkers[(seed+id)%walkers.length];
+      if(kind){
+        const [x,y]=point,where=events.findIndex(o=>o.x===x&&o.y===y);
+        const npc:Feature={x,y,kind,key:kind+':0',name:journey.data.scenes[kind].title,prop:'grave',effect:'event'};
+        const same=events.findIndex(o=>o.kind===kind);
+        if(same>=0&&same!==where)events.splice(same,1);
+        const exact=events.findIndex(o=>o.x===x&&o.y===y);
+        if(exact>=0)events[exact]=npc;else events.unshift(npc);
+      }
+    }
+  }
   galleries(r);
   if(routeLayout==='branched'||routeLayout==='lateral'||routeLayout==='graded'||r.compact)addLoops(r);
+  staggerRepeatedDecks(r);
   for(const prop of r.decor)prop[4]=r.theme(tile(prop[1]));
   flora(r);
 
@@ -97,7 +126,8 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
       const actor=r.fit(m.monster,m.x,m.y);
       if(actor)enemies.push({...actor,key});
     }else{
-      const object=m.kind==='trap'&&m.id==='dart'?mount(r,m,used):m;
+      const object=m.kind==='trap'&&m.id==='dart'?mount(r,m,used):
+        m.kind==='trap'&&m.id==='spikes'&&hasBiomeShape(r.routeLayout)?fitSpikePlate(r,m):m;
       spawnKeys.set(object,key);objects.push(object);
     }
   });
@@ -116,7 +146,10 @@ export function generateRegion(rules:Rules,id:number,seed:number,journey=new Jou
   if(r.exterior)result.exterior=r.exterior;
   if(r.gallery)result.gallery=r.gallery;
   mainHazardLane(r,result);
-  if(routeLayout.startsWith('compact-flat-biome'))placeWeaponPillars(result);
+  if(routeLayout.startsWith('compact-flat-biome')){
+    const stage=progress.stage??(journey.home?journey.completed.size:undefined);
+    ambushBudget(r,result,stage);placeWeaponPillars(result);treasureBudget(r,result,stage);
+  }
   result.sites?.push(...routeSites(r,result));
   return result;
 }

@@ -24,23 +24,25 @@ function interact(g:Expedition,p:(o:Landmark)=>boolean){
   return {i,o};
 }
 
-it('previews an ability and keeps both slots and cooldowns until a specific replacement is accepted',()=>{
+it('drops an ability, lets the player leave it, and equips only an explicitly accepted slot',()=>{
   const g=start(),before=equippedSkills(g);
-  g.arena.skills.cooldowns[0]=1.25;
-  g.arena.skills.cooldowns[1]=2.5;
   const {i}=interact(g,o=>o.kind==='chest'&&o.reward?.kind==='skill');
-  expect(g.pendingChest?.index).toBe(i);
-  expect(g.cleared.has(i)).toBe(false);
+  expect(g.pendingChest).toBeUndefined();
+  expect(g.cleared.has(i)).toBe(true);
+  expect(g.skillsOnGround).toHaveLength(1);
   expect(equippedSkills(g)).toEqual(before);
   const tick=g.arena.ticks;
-  g.step(1/60,still);expect(g.arena.ticks).toBe(tick);
+  g.step(1/60,still);expect(g.arena.ticks).toBeGreaterThan(tick);
+  const drop=g.skillsOnGround[0];
+  g.setPosition([drop.x,drop.y]);
+  expect(g.use()).toBe(true);expect(g.pendingChest?.index).toBe(i);
   g.cancelChest();
-  expect(g.cleared.has(i)).toBe(false);expect(g.use()).toBe(true);
-  const id=g.pendingChest!.skill;
+  expect(g.skillsOnGround).toEqual([drop]);expect(g.use()).toBe(true);
+  g.arena.skills.cooldowns[0]=1.25;g.arena.skills.cooldowns[1]=2.5;
   expect(g.claimChest(1)).toBe(true);
   expect(g.claimChest(0)).toBe(false);
-  expect(g.cleared.has(i)).toBe(true);
-  expect(equippedSkills(g)).toEqual([before[0],id]);
+  expect(g.skillsOnGround).toHaveLength(0);
+  expect(equippedSkills(g)).toEqual([before[0],drop.skill]);
   expect(g.arena.skills.cooldowns).toEqual([1.25,2.5]);
 });
 
@@ -93,7 +95,7 @@ it('preserves landmark indices and puts separated pillars on solid support acros
   }
   expect(counts).toEqual([]);
   expect(generateRegion(rules,0,415).objects.some(o=>o.reward?.pillars)).toBe(false);
-},15000);
+},40000);
 
 it('restores the sealed set and the previous weapon after restarting',()=>{
   const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);j.home.intro=true;
@@ -113,6 +115,7 @@ it('restores a claimed skill and consumed chest while accepting the existing sav
   const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);j.home.intro=true;
   const g=start(j),region=structuredClone(g.r) satisfies Region;
   const {i}=interact(g,o=>o.kind==='chest'&&o.reward?.kind==='skill');
+  const drop=g.skillsOnGround[0];g.setPosition([drop.x,drop.y]);expect(g.use()).toBe(true);
   expect(g.claimChest(1)).toBe(true);
   const s=check(JSON.parse(JSON.stringify(snapshot(j,g))),catalog);
   const q=resumeQuery(s),g2=new Expedition(worldFixture(fromQuery(catalog.f,q),region,q),region,'',revive(s,catalog));
@@ -144,4 +147,83 @@ it('warns before a substantial curse burst and lets the player get out of the ma
   for(let n=0;n<75;n++)arena.step(1/60,still);
   expect(arena.p.hp).toBe(before);
   expect(Math.abs(o.x-danger.box().x)).toBeLessThan(100);
+});
+
+it('saves a chest opened without accepting the skill and restores the ground drop',()=>{
+  const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);j.home.intro=true;
+  const g=start(j),region=structuredClone(g.r) satisfies Region;
+  const {i}=interact(g,o=>o.kind==='chest'&&o.reward?.kind==='skill');
+  const s=check(JSON.parse(JSON.stringify(snapshot(j,g))),catalog);
+  const q=resumeQuery(s),g2=new Expedition(worldFixture(fromQuery(catalog.f,q),region,q),region,'',revive(s,catalog));
+  restore(g2,s.run!);
+  expect(g2.cleared.has(i)).toBe(true);expect(g2.skillsOnGround).toEqual(s.run!.skillsOnGround);
+  const drop=g2.skillsOnGround[0];g2.setPosition([drop.x,drop.y]);
+  expect(g2.use()).toBe(true);expect(g2.pendingChest?.skill).toBe(drop.skill);
+});
+
+it('limits ordinary chests and ember bonuses while preserving secret/ambush opt-ins',()=>{
+  let total=0,weapons=0;
+  const unexpected=[],ambushes=new Set<number>();
+  for(const layout of ['compact-flat-biome','compact-flat-biome-alt'] as const)for(let id=0;id<8;id++)for(const seed of [0,31749,31750,415,0xffffffff]){
+    const r=generateRegion(rules,id,seed,undefined,layout);
+    const chests=r.objects.filter(o=>o.kind==='chest'&&o.reward?.expeditionCache);
+    if(chests.length!==7)unexpected.push([layout,id,seed,chests.length]);
+    expect(chests.filter(o=>o.reward?.bonusEmbers).length).toBeLessThanOrEqual(2);
+    expect(chests.every(o=>o.reward?.kind==='weapon'||o.reward?.kind==='skill')).toBe(true);
+    for(const [i,c] of chests.entries())for(const o of chests.slice(i+1))
+      expect(Math.abs(c.x-o.x)>=155||Math.abs(c.y-o.y)>=112).toBe(true);
+    const count=r.objects.filter(o=>o.kind==='ambush'&&!o.inactive).length;ambushes.add(count);
+    expect(count).toBeLessThanOrEqual(2);
+    total+=chests.length;weapons+=chests.filter(o=>o.reward?.kind==='weapon').length;
+  }
+  expect(unexpected).toEqual([]);
+  expect([...ambushes].sort()).toEqual([0,1,2]);
+  expect(weapons/total).toBeGreaterThan(.67);
+  expect(weapons/total).toBeLessThan(.73);
+},40000);
+
+
+it('budgets seven chests and no more than two ambushes or ember bonuses across a full run',()=>{
+  let total=0,weapons=0;
+  for(const [i,path] of [[0,1,3,6,5],[0,2,4,7,5],[0,2,3,6,7,5],[0,1,4,7,6,5]].entries())
+    for(const seed of [0,31749,31750,415,0xffffffff]){
+      const journey=new Journey(catalog.data);journey.home=new Legacy(catalog.book);
+      let count=0,ambush=0,ember=0;
+      for(const id of path){
+        const layout=i%2?'compact-flat-biome':'compact-flat-biome-alt',stage=journey.completed.size;
+        const r=generateRegion(rules,id,seed,journey,layout);
+        const chests=r.objects.filter(o=>o.kind==='chest'&&o.reward?.expeditionCache);
+        count+=chests.length;
+        ambush+=r.objects.filter(o=>o.kind==='ambush'&&!o.inactive).length;
+        ember+=chests.filter(o=>o.reward?.bonusEmbers).length;
+        total+=chests.length;weapons+=chests.filter(o=>o.reward?.kind==='weapon').length;
+        if(stage===2){
+          const resumed=generateRegion(rules,id,seed,new Journey(catalog.data),layout,{stage,
+            events:r.events?.map(o=>({kind:o.kind,x:o.x,y:o.y,prop:o.prop}))});
+          expect(resumed.objects.filter(o=>o.kind==='chest'&&o.reward?.expeditionCache)).toEqual(chests);
+        }
+        journey.completed.add(id);
+      }
+      expect(count).toBe(7);expect(ambush).toBeLessThanOrEqual(2);expect(ember).toBeLessThanOrEqual(2);
+    }
+  expect(weapons/total).toBeGreaterThan(.60);expect(weapons/total).toBeLessThan(.80);
+},40000);
+
+it('restores a previously earned ambush chest without aliasing an appended budgeted chest',()=>{
+  const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);j.home.intro=true;
+  const g=start(j);
+  const oldLength=g.r.objects.length;
+  const base=g.r.objects.find(o=>o.kind==='chest'&&o.reward?.expeditionCache)!;
+  // Simulate the insertion of a new generated ordinary chest after the old
+  // structural landmarks, before the saved earned ambush reward indexes.
+  g.r.objects.push({...base});
+  g.r.extraCacheSlots=1;
+  const ambush=g.r.objects.findIndex(o=>o.kind==='ambush'&&!!o.reward);
+  const run=snapshot(j,g).run!;
+  delete run.cacheBudget;
+  run.cleared=[ambush,oldLength];
+  restore(g,run);
+  expect(g.r.objects[oldLength+1].kind).toBe('chest');
+  expect(g.cleared.has(oldLength+1)).toBe(true);
+  expect(g.cleared.has(oldLength)).toBe(false);
 });

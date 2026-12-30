@@ -30,11 +30,14 @@ const next={warning:'active',active:'open',open:'rest',rest:'warning'} as const;
 export class Sites{
   readonly states:State[];
   private readonly regionId:number;
-  constructor(r:Region,private readonly fracture:number){
+  constructor(r:Region,private readonly fracture:number,free=false){
     this.regionId=r.id;
     const all=r.sites??[];
     // Keep indexes of existing snapshots (new sites were appended).
-    this.states=(all.some(s=>s.mechanic)?all:all.slice(0,fracture>=4?3:2)).map(s=>({...s,phase:'dormant',t:0,claimed:false,hit:false}));
+    this.states=(all.some(s=>s.mechanic)?all:all.slice(0,fracture>=4?3:2)).map(s=>({
+      ...s,...(free&&s.mechanic==='supply'?{mechanic:'restorative' as const,name:'Fongs curatius'}:{}),
+      phase:'dormant',t:0,claimed:false,hit:false
+    }));
   }
 
   step(a:Arena,dt:number,locked:boolean):Result{
@@ -44,8 +47,9 @@ export class Sites{
       if(s.mechanic){this.scene(s,s.mechanic,a,dt,result);continue}
       const dx=Math.abs(p.cx-s.x);
       const level=Math.abs(p.cy-s.y+32)<84;
+      const nearby=level&&dx<270&&a.tiles.clear(s.x,s.y-19,p.cx,p.cy);
       if(s.phase==='dormant'){
-        if(level&&dx<270){
+        if(nearby){
           s.delay-=dt;
           if(s.delay<=0){
             s.phase='warning';s.t=s.warning;s.hit=false;
@@ -56,9 +60,13 @@ export class Sites{
       }
       s.t-=dt;
       if(s.t<=0){
+        if(s.phase==='rest'&&!nearby){s.phase='dormant';s.delay=.12;continue}
         s.phase=next[s.phase];
         s.t=s.phase==='rest'?9:s[s.phase];
-        if(s.phase==='warning')s.hit=false;
+        if(s.phase==='warning'){
+          s.hit=false;
+          if(this.regionId===6){a.cues.push('trap_warning');result.message='La fornal s’encén · Salta o esquiva';result.duration=2}
+        }
         if(s.phase==='active'&&this.fracture>=4)s.t*=1.25;
       }
       if(s.phase!=='active')s.enemyHits=undefined;
@@ -77,7 +85,7 @@ export class Sites{
           a.tiles.clear(s.x,s.y-19,p.cx,p.cy)&&!s.hit&&p.damage(1.2,s.x)){
           s.hit=true;a.cues.push(p.hp<=0?'die':'hurt');
         }
-      } else if(s.phase==='open'&&dx<40&&!s.claimed){
+      } else if(!isForn&&s.phase==='open'&&dx<40&&!s.claimed){
         s.claimed=true;result.reward=s.reward;
       }
     }
@@ -86,8 +94,9 @@ export class Sites{
 
   private scene(s:State,kind:SceneKind,a:Arena,dt:number,result:Result){
     const p=a.p,dx=Math.abs(p.cx-s.x),feet=p.y+p.h,dy=s.y-feet;
-    if(dx>290||Math.abs(dy)>130)return;
-    const visible=a.tiles.clear(s.x,s.y-22,p.cx,p.cy);
+    const near=dx<=290&&Math.abs(dy)<=130;
+    if(!near&&(s.phase==='dormant'||!risky(kind)))return;
+    const visible=near&&a.tiles.clear(s.x,s.y-22,p.cx,p.cy);
     if(!risky(kind)){
       if(s.claimed||!visible||dx>36||Math.abs(dy)>42)return;
       // Leave useful supplies in place until the player actually needs them.
@@ -127,9 +136,6 @@ export class Sites{
       });
     }
     if(!visible)return;
-    if(s.phase==='open'&&dx<34&&Math.abs(dy)<36&&!s.claimed){
-      s.claimed=true;result.reward=(result.reward??0)+s.reward;return;
-    }
     if(s.phase!=='active'||dx>=range||dy< -9||dy>=height||p.roll>0)return;
     result.speed=Math.min(result.speed,s.slow);
     if(!s.hit&&p.damage(damage,s.x)){

@@ -9,6 +9,7 @@ import {Refuge} from '../campaign/refuge';
 import {blackSunId} from '../weapons/black-sun';
 import {guardianRelic} from '../weapons/guardian-arms';
 import {finishes} from '../weapons/gear';
+import {freeClass} from '../campaign/free';
 
 const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
 const id=z.string().regex(/^[A-Za-z0-9_:.-]{1,96}$/).refine(k=>!Object.hasOwn(Object.prototype,k));
@@ -37,10 +38,12 @@ const checkpoint=z.object({
   neutralRage:dict(num).optional(),
   refuge:z.object({destination:level,reward:count,offers:z.array(z.object({item:gear,price:count,sold:z.boolean()})).max(3),
     left:z.array(gear).max(6),serial:count.max(6),renewed:z.boolean(),confirmed:z.boolean()}).optional(),
+  cacheBudget:z.literal(true).optional(),
+  skillsOnGround:z.array(z.object({index:count,skill:id,x:num,y:num})).max(512).optional(),
   weaponsOnGround:z.array(z.object({x:num,y:num,gear})).max(512).optional()
 });
 const schema=z.object({
-  format:z.literal('vortex.phaser'),version:z.literal(1),home:history,run:checkpoint.optional(),
+  format:z.literal('vortex.phaser'),version:z.literal(1),home:history,run:checkpoint.optional(),free:z.literal(true).optional(),
   cells:count,fragments:count,maxHp:num,ranks:dict(count.max(3)),altars:levels,restored:ids,
   records:levels,guardians:levels,memorials:levels,deliveries:ids,aid:ids,discoveries:ids,owned:ids,
   equipped:ids.max(2),trust:dict(z.number().int().min(-10).max(10)),benefits:dict(num),
@@ -71,6 +74,7 @@ export function check(value:unknown,{f,book,data}:Catalog){
   require(Object.keys(h.decisions).every(k=>Object.hasOwn(book.decisions,k)));
   require(Object.entries(h.engravings).every(([key,v])=>v.every(n=>book.books[key]?.some(x=>x.effect===n))));
   require(!h.fracture||!h.trial);
+  if(s.free)require(freeClass(h.role)&&!r?.refuge&&!h.fracture&&!h.trial&&!!r);
   if(r){
     require(r.kit.every(w=>Object.hasOwn(f.weapons,w))&&r.kit[0]!==r.kit[1]);
     require(r.skills.every(k=>Object.hasOwn(f.skills!,k))&&r.skills[0]!==r.skills[1]);
@@ -79,6 +83,7 @@ export function check(value:unknown,{f,book,data}:Catalog){
     const validGear=(item:z.infer<typeof gear>)=>Object.hasOwn(f.weapons,item.id)&&item.mods.every(k=>data.compatible[item.id]?.includes(k));
     require(!s.gear||s.gear.every((item,i)=>item.id===r.kit[i]&&validGear(item)));
     require(!r.refuge||((r.level!==0||r.exitKey)&&r.refuge.destination!==r.level&&s.gear&&r.refuge.offers.every(o=>validGear(o.item))&&r.refuge.left.every(validGear)));
+    require(!r.skillsOnGround||r.skillsOnGround.every(o=>Object.hasOwn(f.skills!,o.skill)));
     require(!r.weaponsOnGround||r.weaponsOnGround.every(o=>validGear(o.gear)));
   }
   return s;
@@ -112,6 +117,8 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
       exitDiscovered:map?.exitDiscovered?true:undefined,
       sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops,
       neutralRage:Object.fromEntries(active.arena.enemies.filter(e=>e.enraged&&!e.dead).map(e=>[e.spec.id,e.hp])),
+      cacheBudget:active.r.routeLayout?.startsWith('compact-flat-biome')?true:undefined,
+      skillsOnGround:active.skillsOnGround,
       weaponsOnGround:active.weaponLoot.drops
     }:undefined};
   for(const name of collections)Object.assign(saved,{[name]:[...j[name]]});
@@ -119,7 +126,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
 }
 
 export function resumeQuery(s:Snapshot){
-  const h=s.home,r=s.run,q=new URLSearchParams({campanya:'1',classe:h.role});
+  const h=s.home,r=s.run,q=new URLSearchParams({[s.free?'lliure':'campanya']:'1',classe:h.role});
   if(r){
     q.set('mon',String(r.level));q.set('llavor',String(h.seed));q.set('ruta',s.completed.join(','));
     q.set('prova',String(h.trial));q.set('fractura',String(h.fracture));q.set('retorn',h.wins?'1':'0');
@@ -142,8 +149,10 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   a.skills.cooldowns[0]=s.cooldowns[0];a.skills.cooldowns[1]=s.cooldowns[1];
   // Cleared ambushes were recorded in encounter order, the same order used
   // to append their chests. Restore them before marking opened chests.
-  for(const i of new Set(s.cleared))g.addAmbushChest(i);
-  for(const i of s.cleared)if(r.objects[i]&&['chest','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
+  const shifted=s.cacheBudget?0:r.extraCacheSlots??0,originalLength=r.objects.length-shifted;
+  const cleared=s.cleared.map(i=>i>=originalLength?i+shifted:i);
+  for(const i of new Set(cleared))g.addAmbushChest(i);
+  for(const i of cleared)if(r.objects[i]&&['chest','retired-cache','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
   for(const k of s.dead)g.rewards.defeated.add(k);
   for(const e of a.enemies){
     if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
@@ -156,6 +165,7 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   for(const i of s.found)if(r.secrets[i])g.transit.found.add(i);
   for(const i of s.sites)if(g.sites.states[i])g.sites.states[i].claimed=true;
   g.rewards.drops.push(...s.drops);
+  g.skillsOnGround.push(...(s.skillsOnGround??[]).filter(o=>r.objects[o.index]?.kind==='chest'&&g.cleared.has(o.index)));
   g.weaponLoot.drops.push(...(s.weaponsOnGround??[]));
   if(s.refuge&&g.unlocked&&g.routes.includes(s.refuge.destination)&&g.journey?.gear){
     g.setPosition(r.portal);g.departure=true;

@@ -195,14 +195,13 @@ export class Director{
 
   // Arena advances status effects first. Slow scales the actor's local clock,
   // while arena formations and their recovery continue in world time.
-  step(dt:number,worldDt=dt){
+  step(dt:number,worldDt=dt,hold=false){
     const {e,a}=this;
     e.age+=dt;e.time+=dt;
     e.flash=Math.max(0,e.flash-dt);
     e.cool=Math.max(0,e.cool-dt);
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
-    this.special.tick(this,worldDt);
-    this.tickScript(dt);
+    if(!hold){this.special.tick(this,worldDt);this.tickScript(dt)}
     if(!e.flying)e.vy=Math.min(a.f.maxFall,e.vy+a.f.gravity*dt);
     a.tiles.move(e,dt);
     const [left,right]=this.arena;

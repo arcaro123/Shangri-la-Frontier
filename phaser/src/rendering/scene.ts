@@ -2,6 +2,7 @@ import {hideLoading} from '../ui/loading';
 import {bossContactY} from '../animations/boss-rig';
 import {bossContactEffects,bossProjectileEffect} from './boss-contact-effects';
 import {BossCels} from './boss-cels';
+import {drawBossPlatforms} from './boss-platform-view';
 import {bossBody,type BossBodyInput} from '../animations/boss-body';
 import {bossTick} from '../animations/boss-frames';
 import {BossRootFlow,bossRootTarget,rotatedBossFoot} from '../animations/boss-render-motion';
@@ -76,6 +77,7 @@ export class CombatScene extends Phaser.Scene{
   }
   private flow=new GuardianFlow();
   private bossFrame?:GuardianFrame;
+  private bossArchitecture?:Phaser.GameObjects.Graphics;
   private bossCels?:BossCels;
   private bossRoots=new WeakMap<object,BossRootFlow>();
   private bossHeld=new WeakMap<object,{tick:number;pose:Pose;face:number}>();
@@ -159,8 +161,9 @@ export class CombatScene extends Phaser.Scene{
     }
     if(this.run&&this.region&&this.region.id>=0&&!this.journey?.home&&!privateLab){
       const previous=this.arena.onKill;
-      this.arena.onKill=e=>{
-        previous?.(e);
+      this.arena.onKill=(e,uncredited)=>{
+        previous?.(e,uncredited);
+        if(uncredited)return;
         const key=e.spec.boss?this.arena.f.guardianId:beastKey(e.spec.sheet);
         if(key)recordFree(key);
       };
@@ -316,7 +319,7 @@ export class CombatScene extends Phaser.Scene{
     const j=this.journey;
     this.persist();
     options({tab,arena:this.arena,run:this.run,update:()=>{this.audio.applyVolume();this.hud.bindings()},
-      done:()=>this.resumeGame(),leave:j?.home&&this.run&&this.field instanceof FieldView?()=>{
+      done:()=>this.resumeGame(),leave:j?.home&&!j.free&&this.run&&this.field instanceof FieldView?()=>{
         j.fragments=this.run!.features.fragments;j.reset();this.depart(travelURL(location.href));
       }:undefined});
   }
@@ -368,6 +371,7 @@ export class CombatScene extends Phaser.Scene{
   }
   private returnAfterDeath(){
     const j=this.journey;
+    if(j?.free){location.assign(location.pathname);return}
     if(j?.home&&this.run){
       j.home.defeats++;
       j.fragments=this.run.features.fragments;
@@ -487,6 +491,11 @@ export class CombatScene extends Phaser.Scene{
       this.shadows.push(this.add.ellipse(0,0,Math.floor(e.w*1.15/4)*4||8,8,ink,.55));
       this.sprites.push(this.add.sprite(0,0,'player_idle',0).setDepth(1));
     }
+    const platforms=this.arena.bossPlatforms;
+    if(platforms){
+      this.bossArchitecture??=this.add.graphics().setDepth(.94);
+      drawBossPlatforms(this.bossArchitecture.clear(),this.effects,platforms,this.theme(),prefs.reduceMotion);
+    }else this.bossArchitecture?.clear();
     const ogre=this.arena.guardian,director=this.arena.director;
     for(let i=this.arena.enemies.length;i<this.warnings.length;i++){
       this.sprites[i+1].setVisible(false);this.shadows[i].setVisible(false);this.warnings[i].setVisible(false);
@@ -604,7 +613,9 @@ export class CombatScene extends Phaser.Scene{
     if(boss){
       const special=boss.special,active=special.phase===boss.phase();
       let status='',progress:number|null=null,color=director?.special.color??0xd79e67;
-      if(!boss.e.dead&&this.bench){
+      if(!boss.e.dead&&platforms?.strike?.phase==='tell'){
+        status=platforms.profile.name;progress=platforms.progress;color=platforms.profile.color;
+      }else if(!boss.e.dead&&this.bench){
         if(director&&director.phaseChange>0){status='Canvi de fase';progress=director.phaseChange/.95}
         else if(active&&special.warning>0){status=director?.special.label??'Resplendor del gegant';progress=special.warning/(director?.special.tell??1.10)}
         else if(active&&special.chain>0)status='Segona pulsació';
@@ -615,7 +626,7 @@ export class CombatScene extends Phaser.Scene{
       // Solo fights have a dedicated warning area next to the phase bar.
       // Keep damage numbers and the silhouettes clear even for flying bosses.
       const solo=!!this.f.guardianId;
-      const sy=solo?top+42:Math.round(boss.e.y-36);
+      const sy=platforms?.strike?.phase==='tell'?top+105:solo?top+42:Math.round(boss.e.y-36);
       const visible=!!status&&(solo||(sy>=0&&sy<this.f.height&&boss.e.cx>=0&&boss.e.cx<this.f.width));
       this.statusPlate.clear();this.bossStatus.setVisible(visible);
       if(visible){
@@ -623,7 +634,7 @@ export class CombatScene extends Phaser.Scene{
         const textColor='#'+color.toString(16).padStart(6,'0');
         if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
         const w=Math.max(90,Math.ceil(this.bossStatus.width)+16);
-        const x=solo?left+this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
+        const x=platforms?.strike?.phase==='tell'?left+this.f.width/2:solo?left+this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
         this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
         if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
         this.bossStatus.setPosition(x,sy+2);
@@ -673,10 +684,14 @@ export class CombatScene extends Phaser.Scene{
     }
     this.hud.update(this.arena,left,top);
     if(!this.bench&&p.hp<=0){
+      if(this.diedAt===undefined&&this.journey?.free){
+        const session=sessions.get(this.journey);
+        if(session){session.stopped=true;session.slots.clearFree()}
+      }
       this.diedAt??=now;
       if(prefs.reduceMotion||now-this.diedAt>=410){
         this.choosing=true;this.resetCombatInput();
-        deathScreen(()=>this.returnAfterDeath());
+        deathScreen(()=>this.returnAfterDeath(),this.journey?.free?'Torna al menú principal':undefined);
         return;
       }
     }

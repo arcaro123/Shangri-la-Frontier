@@ -20,7 +20,7 @@ export class WeaponLoot{
     const {r,f,journey}=this.run;
     for(const [index,o] of r.objects.entries()){
       if(!o.reward?.pillars)continue;
-      const available=[...new Set(lootPool(f,journey?.home).filter(id=>!guardianRelic(id)))];
+      const available=[...new Set(lootPool(f,journey?.home).filter(id=>journey?.free||!guardianRelic(id)))];
       // The starting armory already has at least three eligible weapons.
       const random=new WorldRandom(r.seed*12919+r.id*1291+index);
       const pool=random.shuffle(available);

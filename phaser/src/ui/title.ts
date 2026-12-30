@@ -1,9 +1,10 @@
 import {assetURL} from '../core/assets';
 import {hasSave} from '../saves/slots';
+import {openFreeSetup} from './free-setup';
 import {imageURL} from '../core/fixture';
 import {options} from './options';
 import {prefs} from './preferences';
-import {privateLabEntry} from './private-launcher';
+import './private-launcher';
 
 export function titleScreen(){
   const title=document.createElement('section');
@@ -25,20 +26,16 @@ export function titleScreen(){
   function button(text:string,click:()=>void){
     const b=document.createElement('button');b.textContent=text;b.onclick=click;nav.append(b);
   }
-  const settings=()=>options({done:()=>nav.querySelector('button')!.focus(),update:volume,tab:'So i pantalla'});
+  const settings=()=>options({done:()=>nav.querySelector('button')!.focus(),update:volume,tab:'So i pantalla',mainMenu:true});
   button(hasSave()?'Continua la campanya':'Campanya',()=>location.assign('?campanya=1'));
-  button('Sala de combat',()=>location.assign('?sala=1'));
-  button('Exploració lliure',()=>location.assign('?mon=0'));
+  button('Expedició lliure',()=>openFreeSetup(()=>Array.from(nav.querySelectorAll('button')).find(b=>b.textContent==='Expedició lliure')?.focus()));
   button('Opcions',settings);
-  const lab=privateLabEntry('title');
-  if(lab)title.append(lab);
   document.body.append(title);
   const items=Array.from(nav.querySelectorAll('button'));
   items[0].focus();
   document.addEventListener('keydown',ev=>{
     if(document.querySelector('dialog[open]'))return;
     if(ev.code==='F2'){ev.preventDefault();settings()}
-    if(lab?.contains(document.activeElement))return;
     if(ev.code==='ArrowDown'||ev.code==='ArrowUp'){
       ev.preventDefault();const step=ev.code==='ArrowUp'?-1:1;
       items[(items.indexOf(document.activeElement as HTMLButtonElement)+items.length+step)%items.length].focus();

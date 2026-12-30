@@ -9,13 +9,10 @@ type Graphics=Phaser.GameObjects.Graphics;
 type Trap={
   kind:'spikes'|'dart';x:number;y:number;dir:number;
   t:number;warning:number;flash:number;enemyHits?:WeakSet<Enemy>;
+  phase:'ready'|'warning'|'active'|'rearming';
 };
 
-// The renderer and collisions sample the same local clock.
-function stage(tr:Trap){
-  const k=tr.t%3;
-  return k<1.9?0:k<2.4?1:2;
-}
+const spikeWarning=.48,spikeActive=.55,spikeRearm=1.6;
 
 /** Generated level hazards. Call after the arena advances projectiles, so a
  * newly launched dart is still at the muzzle on its first rendered frame. */
@@ -27,9 +24,9 @@ export class Pitfalls{
   private readonly pitEnemyHits=new WeakMap<Enemy,number>();
 
   constructor(private readonly region:Region){
-    for(const {kind,id,x,y,dir,phase} of region.objects){
+    for(const {kind,id,x,y,dir} of region.objects){
       if(kind!=='trap'||(id!=='spikes'&&id!=='dart'))continue;
-      this.traps.push({kind:id,x,y,dir:dir===-1?-1:1,t:id==='dart'?0:phase??0,warning:0,flash:0});
+      this.traps.push({kind:id,x,y,dir:dir===-1?-1:1,t:0,warning:0,flash:0,phase:'ready'});
     }
   }
 
@@ -63,15 +60,15 @@ export class Pitfalls{
   private dart(tr:Trap,a:Arena,dt:number){
     const {p,tiles}=a,x=tr.x+tr.dir*13,y=tr.y-28;
     tr.flash=Math.max(0,tr.flash-dt);
-    // Recheck the horizontal line of fire on release. Losing the target
-    // consumes the warning, but still starts a fresh cooldown.
-    const inLane=(cx:number,cy:number)=>Math.abs(cx-x)<440&&Math.abs(cy-y)<65&&(cx-x)*tr.dir>0&&tiles.clear(x,y,cx,y);
-    const target=inLane(p.cx,p.cy)||a.enemies.some(e=>!e.dead&&!e.spec.boss&&!e.encounterBounds&&inLane(e.cx,e.cy));
+    // The player starts the warning. Fire even if they leave the lane,
+    // unless a wall closes across the original line of fire.
+    const aligned=Math.abs(p.cx-x)<440&&Math.abs(p.cy-y)<65&&(p.cx-x)*tr.dir>0;
+    const target=aligned&&tiles.clear(x,y,p.cx,y);
     if(tr.warning>0){
       tr.warning=Math.max(0,tr.warning-dt);
       if(tr.warning>0)return;
       tr.t=0;
-      if(!target)return;
+      if(aligned&&!target)return;
       tr.flash=.25;
       a.cues.push('shoot');
       const s=a.shot(x,y,tr.dir*350,0,1.4,160,true,18,8,2,'arrow');
@@ -96,10 +93,30 @@ export class Pitfalls{
     }
     for(const tr of this.traps){
       const {x,y}=tr;
-      if(Math.abs(x-p.cx)>=700||Math.abs(y-p.cy)>=500)continue;
+      const far=Math.abs(x-p.cx)>=700||Math.abs(y-p.cy)>=500;
+      if(far&&(tr.kind==='dart'?tr.warning<=0:tr.phase==='ready'))continue;
       tr.t+=dt;
       if(tr.kind==='dart'){this.dart(tr,a,dt);continue}
-      if(stage(tr)!==2){tr.enemyHits=undefined;continue}
+      // A plate is inert until the player steps close. Once armed, it
+      // finishes the cycle even if the player backs off and a foe walks in.
+      if(tr.phase==='ready'){
+        const feet=p.y+p.h;
+        if(Math.abs(x-p.cx)<=66&&feet>=y-54&&feet<=y+6&&a.tiles.clear(x,y-11,p.cx,p.cy)){
+          tr.phase='warning';tr.t=0;
+          a.cues.push('trap_warning');
+        }
+        continue;
+      }
+      if(tr.phase==='warning'){
+        if(tr.t<spikeWarning)continue;
+        tr.phase='active';tr.t=0;tr.enemyHits=undefined;
+      }else if(tr.phase==='rearming'){
+        if(tr.t>=spikeRearm){tr.phase='ready';tr.t=0}
+        continue;
+      }else if(tr.t>=spikeActive){
+        tr.phase='rearming';tr.t=0;tr.enemyHits=undefined;
+        continue;
+      }
       const box={x:x-14,y:y-22,w:28,h:24};
       if(overlap(box,p.hurtbox()))p.damage(1.5,x);
       const seen=tr.enemyHits??=new WeakSet();
@@ -167,10 +184,13 @@ function arrowEmbrasure(g:Graphics,tr:Trap){
 }
 
 function plate(g:Graphics,tr:Trap){
-  const {x,y,t}=tr,st=stage(tr);
-  g.fillStyle(0x4a4448).fillRoundedRect(x-16,y-8,32,7,2)
-    .lineStyle(1,0x887a76).strokeRoundedRect(x-16,y-8,32,7,2)
-    .lineStyle(1,0x2a262c).lineBetween(x-13,y-5,x+13,y-5);
+  const {x,y,t}=tr,st=tr.phase==='warning'?1:tr.phase==='active'?2:0;
+  // Sunk into the walking surface with a visible recessed mechanism.
+  g.fillStyle(0x1e2228).fillRect(x-18,y-5,36,6)
+    .fillStyle(0x6a6e69).fillRect(x-16,y-6,32,2)
+    .fillStyle(0x333a3d).fillRect(x-14,y-4,28,4)
+    .fillStyle(st===1?0xffbe5a:st===2?0xe48e61:0x938271)
+    .fillRect(x-17,y-5,2,2).fillRect(x+15,y-5,2,2);
   for(let i=0;i<4;i++){
     const cx=x-9+6*i;
     if(!st)g.lineStyle(2,0x9e9492).lineBetween(cx,y-7,cx,y-3);
