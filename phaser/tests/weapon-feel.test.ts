@@ -1,7 +1,7 @@
 import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
 import {createAttack} from '../src/combat/attack';
-import {attackFootwork,attackPhase,weaponGesture,weaponMotion} from '../src/combat/weapon-motion';
+import {attackFootwork,attackPhase,recoveryMove,weaponGesture,weaponMotion} from '../src/combat/weapon-motion';
 import {attackSilhouette,drawWeaponFx,portraitGrip} from '../src/rendering/weapon-fx';
 import type {Fixture} from '../src/core/types';
 
@@ -59,4 +59,20 @@ describe('Interactive attack style profiles',()=>{
     expect(new Set(ids.map(id=>JSON.stringify(shape(id,false)))).size).toBe(ids.length);
     for(const id of ['estoc','escut','ballesta','bacul_gel'])expect(shape(id,true).length).toBeLessThan(shape(id,false).length);
   });
+});
+
+it('eases steering back after a hit window, sooner for quick cuts than heavy blows',()=>{
+  for(const id of ['daga','maca','espasa','arc']){
+    const a=active(id),w=a.weapon,edge=w.startup+w.active;
+    expect(recoveryMove(a)).toBe(w.move);
+    a.t=edge;
+    expect(recoveryMove(a)).toBe(w.move);
+    const at=(ratio:number)=>{a.t=edge+w.recovery*ratio;return recoveryMove(a)};
+    const locked=at(.49);a.fired=true;
+    if(id==='arc')expect(locked).toBe(w.move);
+    if(id==='maca')expect(locked).toBe(w.move);
+    if(id==='daga')expect(locked).toBeGreaterThan(w.move);
+    expect(at(.85)).toBeGreaterThan(locked);
+    expect(at(1)).toBeCloseTo(1);
+  }
 });

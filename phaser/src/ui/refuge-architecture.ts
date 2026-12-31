@@ -24,11 +24,31 @@ const pillar=(x:number)=>`<g transform="translate(${x} 0)">`
   +path('#5b5447','M4 73h26v3H4zm6 12h3v193h-3zM4 282h26v3H4z')
   +path('#7c694e','M12 167h10v3H12zm2 3h7v11h-7zm2-6h4v6h-4z')
   +path('#e5a56d','M15 160h5v7h-5z')+path('#ffe1a5','M16 161h2v4h-2z')+'</g>';
+/** Carved voussoirs follow the arch rather than sitting across its opening.
+ * Variants repeat structurally, with tool marks varying across each bay. */
+const cut=(x:number,n:number)=>{
+  const left=[[[9,163,9,1],[9,180,9,1]],[[11,147,10,1],[19,128,9,1]],[[24,114,10,1],[42,98,8,1]]];
+  const set=left[n%left.length];
+  const lines=set.flatMap(([dx,dy,w,h])=>[[dx,dy,w,h],[184-dx-w,dy+2,w,h]]);
+  return '<g transform="translate('+x+' 0)">'
+    +lines.map(([dx,dy,w,h])=>path('#201e22',`M${dx} ${dy}h${w}v${h}h-${w}z`)
+      +path('#665a4d',`M${dx+2} ${dy+1}h${w-3}v1h-${w-3}z`)).join('')
+    +path('#5b5347','M68 79h18v2H68zm34 0h14v2h-14zm-64 23h10v2H38zm99 0h9v2h-9z')
+    +path('#28292b','M87 73h10v3h4v11h-4v3H87v-3h-4V76h4z')
+    +path('#8b7259','M90 76h4v4h4v3h-4v4h-4v-4h-4v-3h4z')
+    +'</g>';
+};
+const conduit=(x:number)=>`<g transform="translate(${x} 0)">`
+  +path('#24292a','M1 264h29v7H1zm-2 17h33v11H-1zM14 189h4v64h-4z')
+  +path('#4b4239','M2 263h27v3H2zM0 281h31v2H0zM14 204h4v2h-4zm0 28h4v2h-4z')
+  +path('#b1865e','M15 265h2v3h-2zm0 18h2v3h-2z')
+  +'</g>';
 const trim=path('#1e2529','M0 52h1200v23H0zM0 285h1200v7H0z')
   +path('#45443a','M0 53h1200v3H0zm0 15h1200v2H0zm0 219h1200v2H0z')
   +path('#2d3431','M0 57h1200v3H0zm0 9h1200v2H0z');
 export const refugeArchitecture=`<svg viewBox="0 0 1200 292" preserveAspectRatio="none" shape-rendering="crispEdges">`
   +trim+[61,237,423,603,783,963].map((x,i)=>arch(x,i%2===0)).join('')
-  +[31,226,408,589,770,951,1142].map(pillar).join('')
+  +[61,237,423,603,783,963].map(cut).join('')
+  +[31,226,408,589,770,951,1142].map(x=>pillar(x)+conduit(x)).join('')
   +path('#43563d','M0 289h16v-4h18v-4h14v4h22v4h-19v3H0zm1102 3v-3h16v-4h22v-3h13v4h14v3h33v3z')
   +'</svg>';

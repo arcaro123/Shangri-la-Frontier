@@ -39,3 +39,21 @@ export function overviewFrame(w:number,h:number,b:Bounds|undefined,fallback:Poin
   // magnification so finding a single room doesn't fill the entire screen.
   return {x:(b.x0+b.x1)/2,y:(b.y0+b.y1)/2,scale:Math.min(5,w*.81/Math.max(1,ww),h*.77/Math.max(1,hh))};
 }
+
+/** Keep a reachable island of the chart on screen even after a huge drag.
+ * Unknown land never extends the panning limits. */
+export function clampChartCenter([x,y]:Point,b:Bounds|undefined,fallback:Point):Point{
+  if(!b)return fallback;
+  return [Math.max(b.x0,Math.min(x,b.x1)),Math.max(b.y0,Math.min(y,b.y1))];
+}
+
+/** Screen-only offset; the tether still points at the exact map cell. */
+export function separatePin([x,y]:Point,occupied:readonly Point[],w:number,h:number,important:boolean):Point|undefined{
+  const open=(a:number,b:number)=>occupied.every(([px,py])=>(a-px)**2+(b-py)**2>=17**2);
+  if(open(x,y))return [x,y];
+  if(!important)return;
+  for(const [dx,dy] of [[21,0],[-21,0],[0,21],[0,-21],[16,16],[-16,16],[16,-16],[-16,-16]]){
+    const a=x+dx,b=y+dy;
+    if(a>=10&&a<=w-10&&b>=10&&b<=h-10&&open(a,b))return [a,b];
+  }
+}

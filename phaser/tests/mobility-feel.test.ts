@@ -11,7 +11,7 @@ function actor(options:{native?:boolean;doubleJump?:boolean;airborne?:boolean;ti
  const {native=false,doubleJump=true,airborne=false,tiles=flat}=options;
  const spec={x:256,y:airborne?100:228,w:18,h:28,hp:100,maxHp:100,face:1,ground:!airborne} as ActorSpec;
  const f={
-  classInfo:{atk_speed:1,speed:1,dmg:1,combo:1},kit:['test','test'],weapons:{test:{id:'test'}},
+  classInfo:{atk_speed:1,speed:1,dmg:1,combo:1},kit:['test','test'],weapons:{test:{id:'test',kind:'melee',style:'slash',startup:.10,active:.09,recovery:.18,combo:3,move:.7,tags:[]}},
   modifiers:{doubleJump},camera:[0,0],maxFall:900,gravity:1900,unit:10,
   movementProfile:native?undefined:'agile',
  } as unknown as Fixture;
@@ -97,4 +97,34 @@ describe('VORTEX platform mobility',()=>{
   expect([npc.x,npc.y,npc.vy,npc.hitCeiling]).toEqual([93,64,0,true]);
   expect([center.x,center.y,center.vy,center.hitCeiling]).toEqual([68,64,0,true]);
  });
+});
+
+it('cancels queued commands on focus loss without stopping the current roll',()=>{
+  const {p,step}=actor();
+  step(['right'],['dash']);
+  for(let i=0;i<14;i++)step();
+  step([],['jump']);
+  expect(p.jumpBuffer).toBeGreaterThan(0);
+  p.attackBuffer=.1;p.dashBuffer=.1;p.healT=.3;p.stormCharge={slot:0,seconds:.5};
+  const roll=p.roll;
+  p.clearInputIntent();
+  expect(p.roll).toBe(roll);
+  expect([p.jumpBuffer,p.attackBuffer,p.dashBuffer,p.healT,p.stormCharge]).toEqual([0,0,0,0,null]);
+  for(let i=0;i<14;i++)step();
+  expect([p.jumps,p.rolls]).toEqual([0,1]);
+});
+
+it('retains a tap at dodge entry and aims the first attack from the exit stance',()=>{
+  const {p,step}=actor();
+  step(['right'],['dash','attack']);
+  for(let i=0;i<24&&!p.attack;i++){
+    expect(p.attacks).toBe(0);
+    step(['left']);
+  }
+  expect(p.rolls).toBe(1);
+  expect(p.attacks).toBe(1);
+  expect(p.attack?.face).toBe(-1);
+  expect(p.roll).toBe(0);
+  for(let i=0;i<36;i++)step();
+  expect(p.attacks).toBe(1);
 });

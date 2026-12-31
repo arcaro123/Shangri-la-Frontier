@@ -1,3 +1,4 @@
+import {surfacePatina} from './vista-materials';
 import {wallCourses} from './wall-surface';
 import {ScenerySpacing} from './scenery-spacing';
 import {biomeVistas,paintVista,prepareFortressBays,prepareFortressPiers,spaceVista,underVista,type Vista} from './biome-vistas';
@@ -195,6 +196,11 @@ export class TerrainBackdrop{
   draw(tx:number,ty:number){
     const {r,p,g}=this;
     g.clear();
+    const patina={
+      box:(c:number,x:number,y:number,w:number,h:number,alpha?:number)=>g.fillStyle(c,alpha).fillRect(x,y,w,h),
+      shape:(c:number,xy:number[],alpha?:number)=>g.fillStyle(c,alpha)
+        .fillPoints(Array.from({length:xy.length/2},(_,i)=>({x:xy[i*2],y:xy[i*2+1]})),true)
+    };
     // Floor/ceiling recession and wall grain follow each column instead of
     // sliding like the distant sky. Leave actual open-air sections untouched.
     for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
@@ -211,13 +217,24 @@ export class TerrainBackdrop{
       // tall chambers show more of the far cavern. Changes follow the roof.
       const close=roof>0&&floor>0?Math.max(0,1-(roof+floor)/16):0;
       const wall=stoneMix(p.wall,p.face,close*.51);
-      g.fillStyle(wall,built?.96:mine?.91:.58+close*.27).fillRect(X,Y,TILE,TILE);
+      // Close shafts keep their timber; broad galleries look through it
+      // into the newly painted workings. The beam placements stay solid.
+      const mineWood=.26+.74*close;
+      const stoneFace=.45+.45*close;
+      g.fillStyle(wall,built?stoneFace:mine?.10+.36*mineWood:.23+close*.44).fillRect(X,Y,TILE,TILE);
       if(built){
-        wallCourses(g,p,X,Y,TILE,TILE);
+        wallCourses(g,p,X,Y,TILE,TILE,.25+.75*close);
       }else if(mine){
-        const seam=4+(x*7%13);
-        g.fillStyle(p.shade,.53).fillRect(X+seam,Y,2,32).fillRect(X+seam+18,Y,1,32)
-          .fillStyle(p.edge,.27).fillRect(X+seam+2,Y,1,32);
+        const seam=4+(x*7%13),board=hash(x,73),tone=stoneMix(p.wall,p.face,(board%17)/32);
+        g.fillStyle(tone,.49*mineWood).fillRect(X,Y,TILE,TILE)
+          .fillStyle(p.shade,.57*mineWood).fillRect(X+seam,Y,2,32).fillRect(X+seam+14,Y,1,32)
+          .fillStyle(p.edge,.31*mineWood).fillRect(X+seam+2,Y,2,32)
+          .fillStyle(p.shade,.18*mineWood).fillRect(X+seam+4,Y,4,32);
+        // Long, intermittent grain wraps across the same board but never
+        // juts out enough to look like a nail the player can interact with.
+        const gy=4+n%8,gx=seam+7+(board>>>13)%4;
+        if(n%3!==0)g.fillStyle(p.edge,.38*mineWood).fillRect(X+gx,Y+gy,1,11+n%9)
+          .fillStyle(p.shade,.42*mineWood).fillRect(X+gx+1,Y+gy+5,1,8+n%6);
       }else if(natural){
         // Sparse strata tie in to the slope at the closest ceiling/floor.
         // Deep gaps leave the parallax geology visible instead of painting a grid.
@@ -272,6 +289,7 @@ export class TerrainBackdrop{
       // Small stone beds run across tile seams in built biomes; in
       // organic areas the same detail breaks into chipped strata.
       const grain=n%4;
+      if((n%11===2||(high||low)&&n%9===1)&&!hidden(r,x,y))surfacePatina(patina,r.theme,X,Y,n);
       if(built||grain<2){
         const off=12+(y%3)*3;
         const gx=(n>>>12)%13,gw=built?17+grain*3:9+grain*5;

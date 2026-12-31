@@ -121,10 +121,17 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
       // Contact is decisive; paws, tail and cape then carry momentum instead
       // of holding the same extended pose and snapping back to rest.
       const arc=blend(q((beatT-.16)/.84));
+      const lag=(start:number,end:number)=>Math.sin(Math.PI*q((arc-start)/(end-start)));
+      // Separate weight transfer: near forelimb brakes first, the rear limb
+      // follows, and the light wing tip / mantle catches up last.
       const follow: Deltas=d
-        ? {...settle,wing:[(settle.wing?.[0]??0)+4*Math.sin(arc*Math.PI),(settle.wing?.[1]??0)+11*Math.sin(arc*Math.PI)],
-            tailTip:[(settle.tailTip?.[0]??0)-8*Math.sin(arc*Math.PI),settle.tailTip?.[1]??0]}
-        : {...settle,capeTip:[(settle.capeTip?.[0]??0)-8*Math.sin(arc*Math.PI),(settle.capeTip?.[1]??0)+6*Math.sin(arc*Math.PI)]};
+        ? {...settle,wing:[(settle.wing?.[0]??0)+6*lag(.12,.77),(settle.wing?.[1]??0)+12*lag(.11,.88)],
+            tip:[(settle.tip?.[0]??0)+5*lag(.31,.98),(settle.tip?.[1]??0)+11*lag(.25,1)],
+            tailTip:[(settle.tailTip?.[0]??0)-11*lag(.21,1),(settle.tailTip?.[1]??0)+6*lag(.31,1)],
+            rearPaw:alternate?[(settle.rearPaw?.[0]??0)+14*lag(.08,.75),(settle.rearPaw?.[1]??0)-9*lag(.09,.74)]:settle.rearPaw??[0,0]}
+        : {...settle,cape:[(settle.cape?.[0]??0)-5*lag(.08,.78),(settle.cape?.[1]??0)+3*lag(.12,.82)],
+            capeTip:[(settle.capeTip?.[0]??0)-12*lag(.24,1),(settle.capeTip?.[1]??0)+10*lag(.24,1)],
+            staffHand:[(settle.staffHand?.[0]??0)+3*lag(.07,.75),(settle.staffHand?.[1]??0)-4*lag(.09,.76)]};
       const pulse=mix(attack,follow,arc);
       return drawing(s.action+':hit',pulse,s.action==='combo'?(alternate?-10:11)*(1-beatT):0);
     }

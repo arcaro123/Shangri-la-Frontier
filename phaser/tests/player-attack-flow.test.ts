@@ -96,3 +96,35 @@ it('keeps new starter silhouettes gripped through their attack instead of revert
   }
   expect(starterHeldArt('arc',true)).not.toBe(starterHeldArt('arc'));
 });
+
+it('records material detail only for confirmed interactive contact without changing damage, loot or cues',()=>{
+  const specimen={...f.actors[0],boss:false,sheet:'skeleton',hp:70,maxHp:70,vulnerability:1,armor:false};
+  const reference=new Arena({...f,actors:[specimen]});
+  const revised=new Arena({...f,actors:[specimen]});
+  revised.enemyPolish=true;
+  const shoot=(a:Arena)=>{
+    const target=a.enemies[0];target.lastWeapon='espasa';
+    expect(a.hit(target,7,1,80)).toBe(true);
+    return {hp:target.hp,contacts:a.contacts,damage:a.damageDealt,cues:a.cues};
+  };
+  expect(revised.materialImpacts).toHaveLength(0);
+  expect(shoot(revised)).toEqual(shoot(reference));
+  expect(reference.materialImpacts).toHaveLength(0);
+  expect(revised.materialImpacts).toHaveLength(1);
+  expect(revised.materialImpacts[0]).toMatchObject({material:'bone',face:1,born:0});
+  expect(revised.materialImpacts[0].x).toBeLessThan(revised.enemies[0].cx);
+  const target=revised.enemies[0];target.lastWeapon=null;
+  expect(revised.hit(target,4,1,80,[],undefined,true)).toBe(true);
+  expect(revised.materialImpacts).toHaveLength(1);
+});
+
+it('uses a short cross-body cut for the dagger and a loaded overhead pose for the mace',()=>{
+  const p=new Arena(f).p;
+  for(const [id,sheet,index] of [['daga','player_light',6],['maca','player_heavy',3]] as const){
+    const a=createAttack(f.weapons[id],0,1);p.attack=a;
+    a.t=a.weapon.startup;
+    const pose=playerPose(f,p,undefined,true);
+    expect([pose.sheet,pose.index]).toEqual([sheet,index]);
+    expect(weaponFrame(f,p,pose,200,300,true).grip).not.toBeNull();
+  }
+});

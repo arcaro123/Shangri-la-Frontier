@@ -24,10 +24,10 @@ function waves(b:Director,speed:number,color:number[]){
   }
 }
 
-function* jump(b:Director,vy:number,flight:number){
+function* jump(b:Director,vy:number,flight:number,target=b.a.p.cx){
   const {e}=b;
   e.vy=vy;
-  e.vx=clamp((b.a.p.cx-e.cx)/flight,-460,460);
+  e.vx=clamp((target-e.cx)/flight,-460,460);
   e.ground=false;
   yield .15;
   yield ()=>e.ground;
@@ -98,10 +98,15 @@ export const ground:Record<string,BossKit>={
       },
       *pounce(b){
         b.face();
+        const aim=b.a.p.cx;
         yield b.warn(.45);
-        yield* jump(b,-560,.75);
+        yield* jump(b,-560,.75,b.pace?aim:undefined);
         waves(b,300,[200,200,230]);
-        yield .5;
+        if(b.pace){
+          yield .18; // Let the two crests move away from the contact point.
+          b.showOpening('La reina es refà',.32);
+          yield .32;
+        }else yield .5;
       },
       *summon(b){
         yield b.warn(.6);

@@ -43,7 +43,11 @@ export class Director{
   tele=0;tell=0;swing=0;
   actionAt=-Infinity;
   alpha=255;fadeIn=false;
-  castUntil=0;landUntil=0;recoverUntil=0;
+  castUntil=0;landUntil=0;recoverUntil=0;breathRecoverUntil=0;
+  opening?:{label:string;until:number;duration:number};
+  showOpening(label:string,duration:number){
+    this.opening={label,duration,until:this.time+duration};
+  }
   motion?:MotionBeat;
   markMotion(kind:MotionKind,duration:number,accent=0){
     this.motion={kind,start:this.time,duration,accent};
@@ -90,7 +94,7 @@ export class Director{
   begin(key:string){
     if(!Object.hasOwn(this.kit.actions,key))throw new Error(this.kind+' no té cap atac '+key);
     const action=this.kit.actions[key];
-    this.action=key;this.motion=undefined;
+    this.action=key;this.motion=undefined;this.opening=undefined;this.breathRecoverUntil=0;
     this.history=[...this.history,key].slice(-3);
     if(this.major)this.variant=!this.variant;
     this.script=action(this);
@@ -133,9 +137,9 @@ export class Director{
   }
 
   private changePhase(phase:number){
-    this.visualPhase=phase;this.motion=undefined;
+    this.visualPhase=phase;this.motion=undefined;this.opening=undefined;
     this.phaseChange=.95;
-    this.castUntil=this.landUntil=this.recoverUntil=0;
+    this.castUntil=this.landUntil=this.recoverUntil=this.breathRecoverUntil=0;
     this.script=this.condition=null;
     this.wait=this.tele=this.swing=0;
     this.e.vx=this.e.vy=0;
@@ -170,7 +174,7 @@ export class Director{
     if(this.wait>0)return;
     const next=this.script.next();
     if(next.done){
-      this.script=null;this.auto=true;
+      this.script=null;this.opening=undefined;this.auto=true;
       let rest=this.kit.rest(this);
       if(this.major){rest*=this.range(.88,1.22);this.recoverUntil=this.time+.32}
       else if(this.kind==='BlackKnight'&&this.pace?.guardOpen)this.recoverUntil=this.time+this.pace.guardOpen;

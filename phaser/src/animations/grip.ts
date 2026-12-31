@@ -1,3 +1,4 @@
+import {airStepHands,airStepKey} from './air-step';
 import type {Pose} from './poses';
 import type {Fixture,Weapon} from '../core/types';
 import type {Player} from '../player/player';
@@ -25,7 +26,7 @@ function snapAngle(degrees:number){
 export function weaponGrip(pose:Pose,x:number,bottom:number,face:number,base:Weapon,a:Attack|null,fixed:boolean,animated=false,corrected=animated){
  const w=a?.weapon??base;
  if(w.id==='bacul_foc')return null; // staffless fire spell
- let hand=hands[pose.sheet]?.[pose.index];
+ let hand:readonly number[]|undefined=pose.sheet===airStepKey?airStepHands[pose.index]:hands[pose.sheet]?.[pose.index];
  // Opening/closing cells are unarmed; the in-between slash cells already
  // include a painted blade. Do not lose the weapon on either bookend.
  if(corrected&&/^player_atac_(espasa|petita|katana)$/.test(pose.sheet)&&(pose.index===0||pose.index===12))

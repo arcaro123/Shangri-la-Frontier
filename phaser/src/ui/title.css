@@ -1,0 +1,30 @@
+#app{display:none}
+.vx-title{width:min(100vw,177.77dvh);aspect-ratio:16/9;position:absolute;inset:0;margin:auto;overflow:hidden;isolation:isolate;container-type:size;background:#131821;color:#efe2ca}
+.vx-title-art{position:absolute;inset:0;z-index:-2;background:center/cover var(--vx-title-art);image-rendering:pixelated}
+.vx-title::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#100e17bb,transparent 39%,transparent 55%,#11111b92 72%,#10141e 100%);pointer-events:none}
+.vx-title-lockup{position:absolute;inset:4% 0 auto;text-align:center;pointer-events:none}
+.vx-title-lockup img{display:block;width:75%;margin:auto;filter:drop-shadow(0 3px #1f1220) drop-shadow(0 6px 12px #160d1e)}
+.vx-title-lockup p{width:max-content;margin:-1cqh auto 0;color:#ffe1ad;font:700 clamp(8px,2.1cqh,20px)/1.2 system-ui;letter-spacing:.28em;text-shadow:0 2px #1c1020}
+.vx-title-dock{position:absolute;inset:auto 10% 3.8%;text-align:center}
+.vx-title-guide{margin:0 0 1.65cqh;font:500 clamp(9px,2.25cqh,19px)/1.35 system-ui;color:#ffebcc;text-shadow:0 2px 3px #090b14;min-height:1.35em}
+.vx-title nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6cqh;padding:1.65cqh 1.5cqh;background:#121923e8;border-block:1px solid #9a7555;box-shadow:0 7px 25px #0b0c1399}
+.vx-title button{position:relative;min-height:8.4cqh;padding:.5cqh 1.2cqh;color:#f0dfc4;border:1px solid #674e39;
+ background:repeating-linear-gradient(180deg,#fbd88a08 0 1px,transparent 1px 5px),linear-gradient(160deg,#2c2d37,#1a202b 65%);
+ box-shadow:inset 0 0 0 2px #10141cf0,inset 0 3px #bd966141,0 2px #0b1018;
+ font:600 clamp(12px,3.8cqh,29px)/1.05 Georgia,serif;text-shadow:0 2px #111018;cursor:pointer}
+.vx-title button::after{content:"";position:absolute;bottom:.6cqh;left:40%;right:40%;height:1px;background:#a77d4e;opacity:.5}
+.vx-title button:is(:hover,:focus-visible){color:#fff3d4;border-color:#e1ad71;background:linear-gradient(155deg,#61503e,#34273a);outline:1px solid #ecbd83;outline-offset:1px}
+.vx-title button:is(:hover,:focus-visible)::after{opacity:1}
+.vx-title small{display:block;margin-top:1.7cqh;color:#e3c9a7;font:600 clamp(8px,1.9cqh,14px)/1 system-ui}
+.vx-title kbd{font:inherit;border:1px solid #8e745a;margin-right:.45em;padding:1px 4px;color:#ffe5af}
+@media (max-aspect-ratio:1/1){
+ .vx-title{width:100%;height:100dvh;aspect-ratio:auto}
+ .vx-title-art{background-position:38% center}
+ .vx-title-lockup{top:12%}
+ .vx-title-lockup img{width:96%}
+ .vx-title-lockup p{font-size:clamp(8px,2.3vw,16px);margin:0 auto}
+ .vx-title-dock{inset:auto 5% 7%}
+ .vx-title nav{grid-template-columns:1fr;gap:8px;padding:12px}
+ .vx-title button{min-height:44px;font-size:clamp(14px,4.7vw,21px)}
+ .vx-title-guide{font-size:13px}
+}

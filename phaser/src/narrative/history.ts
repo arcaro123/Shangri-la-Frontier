@@ -114,6 +114,12 @@ export class Legacy{
     }
     return ending;
   }
+  finishAtSanctuary(j:Journey,fragments:number){
+    j.fragments=fragments;
+    const ending=this.win(j);
+    j.reset();
+    return ending;
+  }
   region():Region{
     const {start}=this.book;
     const grid=this.book.grid.map(row=>'#'.repeat(sanctuaryWallColumn)+row.slice(sanctuaryWallColumn));

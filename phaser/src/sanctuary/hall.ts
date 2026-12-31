@@ -3,7 +3,7 @@ import {imageURL} from '../core/fixture';
 import {sanctuaryWallColumn,type Legacy} from '../narrative/history';
 import {clamp,overlap,type Box} from '../core/types';
 import {contact} from '../combat/attack';
-import {brass,ink,stoneMix} from '../rendering/world-material';
+import {ink,stoneMix} from '../rendering/world-material';
 import {drawMemoryFragment} from '../rendering/memory-fragment';
 import {drawAttackSignal} from '../rendering/attack-signals';
 import type {Expedition} from '../world/expedition';
@@ -13,6 +13,7 @@ import {outfits,residentSilhouette,residentWork} from './resident-art';
 import {residentJobs,residentProvocation} from './conversation';
 import {ResidentTemper,type Move} from './temper';
 import {paintSanctuaryWear,sanctuaryWear} from './condition';
+import {paintHallJoin,hallJoins} from './hall-joins';
 import {isStation,stations} from './stations';
 
 export function loadHall(scene:Phaser.Scene,h:Legacy){
@@ -40,11 +41,13 @@ export class Hall{
   private shardHUD:Phaser.GameObjects.Graphics;
   private readonly temp:Record<string,{temper:ResidentTemper;x:number;y:number;move:Move;face:number}>={};
   private lastTick=-1;
-  private readonly wear=new Map<string,ReturnType<typeof sanctuaryWear>>();
+  private readonly joins:ReturnType<typeof hallJoins>;
+  private masonryKey='';
   private reminder?:{id:string;until:number;text:string};
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,readonly travel:(url:string)=>void,readonly options:()=>void){
     const h=this.h=run.journey!.home!;
     this.masonry=scene.add.graphics().setDepth(.05);
+    this.joins=hallJoins(h.book.grid,h.book.bays);
     this.kit=scene.add.graphics().setDepth(.96);
     this.warning=scene.add.graphics().setDepth(2.4);
     this.shardHUD=scene.add.graphics().setDepth(11);
@@ -134,34 +137,23 @@ export class Hall{
       }
       if(scene.load.list.size)scene.load.start();
     }
-    const wall=this.masonry.clear();
-    h.book.bays.forEach(([id,col,floor],i)=>{
+    const bucket=Math.floor(left/64),wallKey=bucket+':'+h.restoration;
+    if(wallKey!==this.masonryKey){
+      this.masonryKey=wallKey;
+      const wall=this.masonry.clear(),lo=bucket*64-240,hi=(bucket+1)*64+880;
+      for(const join of this.joins)
+        if(join.right>lo&&join.left<hi)paintHallJoin(wall,join,h.restoration);
+      for(const [id,col,floor] of h.book.bays){
+        const center=col*32+16;
+        if(center>lo&&center<hi)paintSanctuaryWear(wall,sanctuaryWear(h.book.grid,id,col,floor,h.restoration),h.restoration);
+      }
+      if(lo<sanctuaryWallColumn*32)paintWestWall(wall,this.top,h.book.bays[0][2]*32,h.restoration);
+    }
+    h.book.bays.forEach(([id,col],i)=>{
       const key='home/'+id+'-'+h.restoration;
       if(this.rooms[i].texture.key!==key&&scene.textures.exists(key))this.rooms[i].setTexture(key);
-      const center=col*32+16,y=floor*32;
-      if(Math.abs(center-px)<=240)place=h.book.titles[id];
-      if(center>left-210&&center<left+850){
-        const stamp=id+'-'+h.restoration;
-        if(!this.wear.has(stamp))this.wear.set(stamp,sanctuaryWear(h.book.grid,id,col,floor,h.restoration));
-        paintSanctuaryWear(wall,this.wear.get(stamp)!,h.restoration);
-      }
-      // The room joins rest on their own floor heights rather than on a
-      // flat UI strip. Keep the original painted scene visible between them.
-      for(const side of [-1,1]){
-        const x=center+side*209;
-        if(x<left-18||x>left+658||h.book.grid[floor]?.[Math.floor(x/32)]!=='#')continue;
-        wall.fillStyle(ink,.55).fillRect(x-13,y-12,26,12);
-        for(let j=0;j<5;j++){
-          const by=y-19-j*11,bw=j===4?15:11;
-          if(h.restoration<2&&(j+floor+side)%5===0)continue;
-          const repaired=h.restoration>=2;
-          wall.fillStyle(ink,repaired?.7:.52).fillRect(x-8,by,bw+4,10)
-            .fillStyle(repaired?0x75796a:0x465052,repaired?.72:.46).fillRect(x-7,by,bw+2,1)
-            .fillStyle(brass,repaired?.44:.18).fillRect(x-5,by+1,2,7);
-        }
-      }
+      if(Math.abs(col*32+16-px)<=240)place=h.book.titles[id];
     });
-    paintWestWall(wall,this.top,h.book.bays[0][2]*32,h.restoration);
     this.marks.forEach(m=>m.setAlpha(Math.abs(px-m.x)<65?1:.72));
     this.reactions();this.kit.clear();this.warning.clear();
     let task='';
@@ -214,8 +206,8 @@ export class Hall{
 function paintWestWall(g:Phaser.GameObjects.Graphics,top:number,floor:number,restoration:number){
   const edge=sanctuaryWallColumn*32,left=edge-112;
   const repaired=restoration>=2;
-  g.fillStyle(repaired?0x303139:0x21232a).fillRect(left,top,edge-left,Math.max(390,floor-top+56));
-  const stone=repaired?[0x484850,0x44434b,0x53515a]:[0x39383e,0x313139,0x3e3a40];
+  g.fillStyle(repaired?0x2a292c:0x201e23).fillRect(left,top,edge-left,Math.max(390,floor-top+56));
+  const stone=repaired?[0x43403d,0x3a3938,0x48433f]:[0x302d2e,0x2b282b,0x352f30];
   for(let y=top,row=0;y<floor+48;y+=16,row++){
     for(let x=left-20+(row%2)*18;x<edge-13;x+=36){
       const start=Math.max(left,x),width=Math.min(edge-13,x+34)-start;
@@ -224,6 +216,8 @@ function paintWestWall(g:Phaser.GameObjects.Graphics,top:number,floor:number,res
       g.fillStyle(stone[shade]).fillRect(start,y+1,width,14)
         .fillStyle(0x5d5558,repaired?.56:.35).fillRect(start,y+1,width,1)
         .fillStyle(ink,.3).fillRect(start,y+13,width,2);
+      const grain=(row*59+start*7)>>>0;
+      g.fillStyle(0x736359,.15).fillRect(start+grain%Math.max(1,width-2),y+3+grain%7,Math.min(width,2),1);
     }
     g.fillStyle(row%3===0?0x5c5350:0x454148).fillRect(edge-13,y+1,13,14)
       .fillStyle(repaired?0x8c7d68:0x706058).fillRect(edge-2,y+2,2,12)

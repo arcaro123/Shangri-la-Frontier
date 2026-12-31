@@ -9,14 +9,16 @@ interface BossPace {
   damage: number;
   chain: boolean;
   rematch?: true;
+  firstOgre?: true;
+  minesDragon?: true;
   guardOpen?: number;
 }
 
 // Ordered by the campaign's biomes. Repeat archetypes keep their moves but
 // inherit the tuning of their current encounter, not their first appearance.
 const curve: ReadonlyArray<BossPace> = [
-  {health:425, damage:1.75, warning:.24, recovery:.55, chain:false},
-  {health:762, damage:2.53, warning:.16, recovery:.38, chain:false},
+  {health:425, damage:1.75, warning:.24, recovery:.55, chain:false, firstOgre:true},
+  {health:762, damage:2.53, warning:.16, recovery:.38, chain:false, minesDragon:true},
   {health:650, damage:2.20, warning:.12, recovery:.27, chain:false},
   {health:525, damage:1.70, warning:.11, recovery:.23, chain:false},
   {health:820, damage:2.12, warning:.10, recovery:.22, chain:false},

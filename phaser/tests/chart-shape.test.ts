@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {chartShape,overviewFrame} from '../src/ui/chart-shape';
+import {chartShape,clampChartCenter,overviewFrame,separatePin} from '../src/ui/chart-shape';
 
 describe('Silhouette and overview',()=>{
   it('draws discovered corridors and distinguishes real walls from fog',()=>{
@@ -26,4 +26,18 @@ describe('Silhouette and overview',()=>{
     expect(f.scale).toBeCloseTo(900*.81/230);
     expect(overviewFrame(900,480,undefined,[5,6])).toEqual({x:5,y:6,scale:1});
   });
+});
+
+it('manté el centre del mapa dintre de la zona cartografiada',()=>{
+  const b={x0:2,y0:12,x1:75,y1:30};
+  expect(clampChartCenter([-800,900],b,[34,21])).toEqual([2,30]);
+  expect(clampChartCenter([45,25],b,[34,21])).toEqual([45,25]);
+  expect(clampChartCenter([45,25],undefined,[34,21])).toEqual([34,21]);
+});
+
+it('keeps an exit or shortcut visible beside the player without shifting its anchor',()=>{
+  expect(separatePin([45,44],[[45,44]],120,110,true)).toEqual([66,44]);
+  expect(separatePin([110,44],[[110,44],[89,44]],120,110,true)).toEqual([110,65]);
+  expect(separatePin([45,44],[[45,44]],120,110,false)).toBeUndefined();
+  expect(separatePin([45,44],[],120,110,true)).toEqual([45,44]);
 });

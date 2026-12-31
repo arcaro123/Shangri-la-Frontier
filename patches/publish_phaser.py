@@ -30,6 +30,8 @@ def publish(root, revision):
                     'tests/field-visuals.test.ts', 'tests/terrain-backdrop.test.ts', 'tests/secret-rooms.test.ts', 'tests/chart.test.ts', 'tests/preferences.test.ts',
                     'tests/bestiary-record.test.ts', 'tests/neutral-territory.test.ts', 'tests/armory.test.ts', 'tests/residents.test.ts',
                     'tests/living-scenery.test.ts', 'tests/biome-ambience.test.ts', 'tests/ceiling-detail.test.ts', 'tests/biome-decor.test.ts', 'tests/story-scenery.test.ts', 'tests/scenery-craft.test.ts', 'tests/scenery-spacing.test.ts', 'tests/scenery-contact.test.ts', 'tests/fortress-masonry.test.ts', 'tests/inlaid-scenery.test.ts', 'tests/decor-readability.test.ts', 'tests/scene-engraving.test.ts', 'tests/ember-orb.test.ts', 'tests/storm-needle.test.ts', 'tests/refuge-transition.test.ts', 'tests/guardian-loot.test.ts', 'tests/secret-stonework.test.ts', 'tests/adaptive-bosses.test.ts', 'tests/boss-render-motion.test.ts', 'tests/sanctuary-condition.test.ts', 'tests/thrown-dagger.test.ts', 'tests/route-scenes.test.ts', 'tests/player-attack-flow.test.ts', 'tests/background-anchors.test.ts', 'tests/crystal-pressure.test.ts',
+                    'tests/scene-art.test.ts', 'tests/enemy-performance.test.ts', 'tests/vista-materials.test.ts', 'tests/guardian-performance.test.ts', 'tests/material-impact.test.ts',
+                    'tests/combat-input.test.ts', 'tests/campaign-cues.test.ts', 'tests/mobility-feel.test.ts', 'tests/legacy.test.ts',
                     'tests/chest-choice.test.ts', 'tests/weapon-metrics.test.ts', 'tests/weapon-portrait.test.ts', 'tests/black-sun.test.ts', 'tests/refuge-motion.test.ts', 'tests/erase-campaign.test.ts', 'tests/field-tactics.test.ts', 'tests/free-expedition.test.ts', 'tests/boss-platforms.test.ts', 'tests/hazard-clearance.test.ts', 'tests/pitfalls.test.ts', 'tests/sites.test.ts'], cwd=PHASER, check=True, timeout=240)
     subprocess.run(['npm', 'run', 'build'], cwd=PHASER, check=True, timeout=120, env={**os.environ, 'VITE_VORTEX_LAB': '0'})
     # Both the HTTPS shortcut and the public build are separate from the owner site.
@@ -107,7 +109,7 @@ def smoke(root):
             page.route('**/fixture/fixture.json', check_loading, times=1)
             page.goto(url+'?mon=0')
             page.wait_for_function('window.vortexPreview?.tick>15')
-            assert page.locator('#vortex-loading').is_hidden()
+            page.locator('#vortex-loading').wait_for(state='hidden')
             page.keyboard.press('Escape')
             no_lab_or_arena()
             page.keyboard.press('Escape')

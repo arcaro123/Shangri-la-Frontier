@@ -1,7 +1,7 @@
 import {ActorSpec,Fixture,Input,approach,clamp} from '../core/types';
 import {Body,Tiles} from '../physics/tiles';
 import {Attack,advanceAttack} from '../combat/attack';
-import {attackFootwork} from '../combat/weapon-motion';
+import {attackFootwork,recoveryMove} from '../combat/weapon-motion';
 import {prepareAttack} from '../combat/prepare';
 import {boostStormNeedle,stormNeedleId,stormChargeTime} from '../weapons/storm-needle';
 import {PlayerVisualMotion} from '../animations/player-motion';
@@ -152,6 +152,12 @@ export class Player implements Body{
 
   cancelStormCharge(){this.stormCharge=null}
 
+  clearInputIntent(){
+    this.jumpBuffer=this.dashBuffer=this.attackBuffer=this.healT=0;
+    this.dashDirection=0;
+    this.cancelStormCharge();
+  }
+
   private startAttack(slot:number,charged=false){
     this.attackBuffer=0;
     const w=this.fixture.weapons[this.kit[slot]];
@@ -204,7 +210,8 @@ export class Player implements Body{
       if(!this.ground){this.airRoll=false;this.vy=Math.min(this.vy,-150)}
       this.rolls++;this.cue?.('roll');
     }
-    if(this.roll>0){
+    const rolling=this.roll>0;
+    if(rolling){
       // Build momentum into the first half, then return it through the exit.
       // The signed curve keeps the same roll reach and invulnerability window.
       const surge=this.nativeMovement?0:Math.sin((1-this.roll/ROLL_TIME)*2*Math.PI)*58;
@@ -213,7 +220,7 @@ export class Player implements Body{
       this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt*(this.ground?1:.3));
       this.visual.recordRoll(this.cx,this.y+this.h,this.face,this.roll);
     }else{
-      const speed=healing?0:250*((c.speed??1)*(this.gifts.includes(0)?1.08:1))*(this.paths.includes('stride')?1.09:1)*(this.stormCharge&&this.ground ? .72 : this.attack&&this.ground?this.attack.weapon.move:1);
+      const speed=healing?0:250*((c.speed??1)*(this.gifts.includes(0)?1.08:1))*(this.paths.includes('stride')?1.09:1)*(this.stormCharge&&this.ground ? .72 : this.attack&&this.ground?(this.styledAttacks?recoveryMove(this.attack):this.attack.weapon.move):1);
       if(this.stun<=0){
         const reverse=dir!==0&&this.vx*dir<0;
         const acceleration=this.nativeMovement?(this.ground?(dir?3800:4400):2600):this.ground?(dir?(reverse?6800:3800):5400):(dir?(reverse?3400:2600):2100);
@@ -224,8 +231,8 @@ export class Player implements Body{
       else if(this.styledAttacks&&this.attack&&this.ground&&this.stun<=0&&!healing)this.vx=attackFootwork(this.attack,this.vx,dir,dt);
       this.vy=Math.min(f.maxFall,this.vy+f.gravity*dt);
       if(this.jumpBuffer>0&&this.stun<=0&&!healing){
-        if(this.coyote>0){this.vy=-680;this.coyote=0;this.jumpBuffer=0;this.noCut=false;this.jumpRise=this.nativeMovement?0:JUMP_RISE;this.jumps++;this.cue?.('jump');this.visual.jump=.16}
-        else if(this.airJump>0&&!this.ground){this.vy=-620;this.airJump--;this.jumpBuffer=0;this.noCut=false;this.jumpRise=this.nativeMovement?0:JUMP_RISE;this.jumps++;this.cue?.('djump');this.visual.jump=.16}
+        if(this.coyote>0){this.vy=-680;this.coyote=0;this.jumpBuffer=0;this.noCut=false;this.jumpRise=this.nativeMovement?0:JUMP_RISE;this.jumps++;this.cue?.('jump');this.visual.launch(false)}
+        else if(this.airJump>0&&!this.ground){this.vy=-620;this.airJump--;this.jumpBuffer=0;this.noCut=false;this.jumpRise=this.nativeMovement?0:JUMP_RISE;this.jumps++;this.cue?.('djump');this.visual.launch(true)}
       }
       if(this.vy<-260&&this.jumpRise<=0&&!h.has('jump')&&!this.noCut)this.vy=-260;
       if(this.vy>=0)this.noCut=false;
@@ -237,9 +244,12 @@ export class Player implements Body{
          p.has(button[1-q.slot])||p.has('dash')||h.has('heal'))this.cancelStormCharge();
     }
     if(!this.slam&&!this.stormCharge&&(p.has('attack')||p.has('attack2'))){
-      this.attackBuffer=.28;this.bufferSlot=p.has('attack')?0:1;
+      this.attackBuffer=!this.nativeMovement&&rolling?Math.max(.28,this.roll+2*dt):.28;
+      this.bufferSlot=p.has('attack')?0:1;
     }
-    if(!this.slam&&!this.slamRecovery&&!this.attack&&this.stun<=0&&this.roll<=0&&!healing&&this.fizzle<=0){
+    // Finish the final dodge tick before aiming a buffered strike. That
+    // lets the first movement tick restore facing before a new hit is committed.
+    if(!this.slam&&!this.slamRecovery&&!this.attack&&this.stun<=0&&this.roll<=0&&(!rolling||this.nativeMovement)&&!healing&&this.fizzle<=0){
       const fallback=h.has('attack')?0:h.has('attack2')?1:-1;
       const slot=this.attackBuffer>0?this.bufferSlot:fallback;
       if(!this.stormCharge&&slot>=0){

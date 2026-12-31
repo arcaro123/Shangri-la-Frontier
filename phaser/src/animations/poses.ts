@@ -1,3 +1,6 @@
+import {weaponGesture} from '../combat/weapon-motion';
+import {presentCycle} from './locomotion-flow';
+import {airStepFrame,airStepKey} from './air-step';
 import {creaturePose,creatureFacing,creatureAlpha} from './creature';
 import {guardianPose} from './guardian';
 import {Fixture,clamp} from '../core/types';
@@ -14,7 +17,7 @@ function pose(f:Fixture,name:string,role:string,index:number,height:number,prefi
   return {sheet:key,index:clamp(index|0,0,n-1),anchor:[geo.x/128,geo.y/128],scale:Math.max(1,Math.floor(128*height/geo.height))/128}
 }
 /** Pass elapsed dialogue time only during an authored social gesture. */
-export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=false):Pose{
+export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=false,airStepArt=false,alpha=1):Pose{
   const a=p.attack,h=f.player.artHeight;
   if(p.hp<=0)return pose(f,'player','death',Math.floor(p.deathAge/.78*f.clips.player.death),h);
   if(socialAge!==undefined&&p.ground&&socialAge>=0&&socialAge<1)
@@ -38,6 +41,12 @@ export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=
       const idx=stage===0?first+Math.floor(clamp(q,0,.9999)*(contact-first)):stage===1?contact+Math.floor(clamp(q,0,.9999)*(recovery-contact)):recovery+Math.floor(clamp(q,0,.9999)*(last-recovery+1));
       return {sheet:clip,index:clamp(idx,0,f.art[clip]-1),anchor:[53/128,110/128],scale:Math.max(1,Math.floor(128*h/85))/128}
     }
+    if(distinct&&weaponGesture(w)==='quick'){
+      // The short blade cuts across the silhouette, rather than borrowing
+      // the overhead wind-up and long return posture of the heavy weapons.
+      const i=stage===0?2+Math.floor(clamp(q,0,.9999)*3):stage===1?6+Math.floor(clamp(q,0,.9999)*3):9+Math.floor(clamp(q,0,.9999)*4);
+      return pose(f,'player','light',i,h);
+    }
     if(w.kind==='melee'&&w.style!=='whip'){
       const i=stage===0?Math.floor(q*3):stage===1?3+Math.floor(q*2):5+Math.floor(q*(f.clips.player.heavy-5));
       return pose(f,'player','heavy',i,h);
@@ -50,7 +59,11 @@ export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=
   if(p.throwT>0)return pose(f,'player','light',8+Math.floor(clamp(1-p.throwT/Math.max(.2,p.throwDuration),0,.9999)*5),h);
   if(p.slam&&!p.ground)return pose(f,'player','jump',10+Math.min(2,Math.floor(p.slamAge/.035)),h);
   if(p.slamRecovery>0&&p.ground)return pose(f,'player','jump',Math.floor(p.slamRecovery/.16*3-.0001),h);
-  const motion=p.visual.sample(p,f.clips.player);return pose(f,'player',motion.role,motion.index,h)
+  if(airStepArt&&!p.ground&&p.visual.airStep>0){
+    const original=pose(f,'player','jump',4,h);
+    return {...original,sheet:airStepKey,index:airStepFrame(p.visual.airStep)};
+  }
+  const motion=p.visual.sample(p,f.clips.player,alpha);return pose(f,'player',motion.role,motion.index,h)
 }
 export function enemyFacing(e:Enemy,sample:Pose){
   return creatureFacing(e,sample.sheet.endsWith('_attack')?'attack':'');
@@ -60,7 +73,7 @@ export function enemyAlpha(f:Fixture,e:Enemy){
   if(e.spec.boss&&e.dead)return guardianPose(n,f.clips[n],{time:e.time,age:e.age,dead:true}).alpha;
   return creatureAlpha(n,f.clips[n],e);
 }
-export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
+export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController,alpha=1):Pose{
   const n=e.spec.sheet,c=f.clips[n];
   // Pygame tracks state entry in world time. The guardian has a separate
   // script clock, whose origin is the actor's initial world time.
@@ -71,7 +84,10 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController):Pose{
     action:boss.action,actionAge:boss.time-boss.actionAt,swing:boss.swing,
     tele:boss.tele,tell:boss.tell,warning:boss.special.warning,
     pulse:boss.special.warning>0?1.10:0
-  }):creaturePose(n,c,e);
+  }):creaturePose(n,c,e,alpha===1?undefined:{
+    walk:presentCycle(e.walkPhaseBefore,e.walkPhase,alpha),
+    flight:presentCycle(e.flightPhaseBefore,e.flightPhase,alpha)
+  });
   const prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
   return pose(f,n,frame.role,frame.index,e.spec.artHeight,prefix);
 }

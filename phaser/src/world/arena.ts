@@ -15,6 +15,7 @@ import {reflect,meleeTarget,afterMelee} from '../combat/contacts';
 import {modifiedDamage,engravingContact,rewardKill} from '../combat/engravings';
 import {SkillSystem} from '../combat/skills';
 import {shotPool,shoot,fireWeapon,stepProjectiles,explode} from '../combat/projectiles';
+import {IMPACT_LIFE,impactMaterial,impactWeight,rememberImpact,type MaterialImpact} from '../combat/material-contact';
 export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
@@ -30,6 +31,7 @@ export class Arena{
   private spawnIndex=0;
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
   readonly labels:CombatLabel[]=[];
+  readonly materialImpacts:MaterialImpact[]=[];
   readonly shots=shotPool();
   readonly skills:SkillSystem;
   readonly bolts:{points:{x:number;y:number}[];life:number}[]=[];
@@ -69,7 +71,7 @@ export class Arena{
   shot(x:number,y:number,vx:number,vy:number,dmg:number,kb:number,hostile:boolean,w=16,h=8,life=1.2,kind='arrow'){
     return shoot(this,x,y,vx,vy,dmg,kb,hostile,w,h,life,kind);
   }
-  impact(x:number,y:number){if(this.lights.length<8)this.lights.push({x,y,life:.18});for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
+  impact(x:number,y:number,particles=true){if(this.lights.length<8)this.lights.push({x,y,life:.18});if(!particles)return;for(let i=0;i<8;i++){const s=this.sparks.find(v=>!v.active);if(!s)break;const a=(i*2.399+this.ticks*.71);Object.assign(s,{x,y,vx:Math.cos(a)*150,vy:Math.sin(a)*150,life:.26,active:true})}}
   label(x:number,y:number,text:string,color:string){if(this.labels.length>=32)this.labels.shift();this.labels.push({x,y,text,color,life:.8})}
   private defeated(e:Enemy,uncredited=false){
     if(e.spec.boss){
@@ -99,8 +101,9 @@ export class Arena{
   hit(e:Enemy,dmg:number,face:number,kb:number,tags:readonly string[]=[],spent?:Set<string>,scenery=false){
     const before=e.hp;
     if(e.lastWeapon)dmg=modifiedDamage(this,e,e.lastWeapon,dmg);
-    if(!e.dead&&this.director?.e===e&&this.director.block&&e.face===-face&&
-       !tags.some(tag=>tag==='magic'||tag==='explosion'||tag==='guard_break')){
+    const blocked=!e.dead&&this.director?.e===e&&this.director.block&&e.face===-face&&
+       !tags.some(tag=>tag==='magic'||tag==='explosion'||tag==='guard_break');
+    if(blocked){
       dmg*=.1;
       this.label(e.cx,e.y-10,'BLOQUEJAT','#c8d2e6');
       this.impact(e.cx+e.face*22,e.cy);
@@ -116,7 +119,14 @@ export class Arena{
     this.cues.push(e.armor?'hit_armor':'hit');
     if(e.dead)this.defeated(e,scenery&&!this.fought.has(e));
     if(e.lastWeapon)engravingContact(this,e,e.lastWeapon,spent);
-    this.impact(e.cx,e.cy);
+    const w=!scenery&&this.enemyPolish&&e.lastWeapon ? this.f.weapons[e.lastWeapon] : undefined;
+    if(w){
+      const d=face<0?-1:1;
+      const x=e.cx-d*Math.min(20,e.w*.34),y=e.cy;
+      rememberImpact(this.materialImpacts,{x,y,face:d,born:this.ticks,material:impactMaterial(e.spec.sheet,!!e.armor,!!blocked),
+        seed:(Math.round(x)*29+this.ticks*631)|0,weight:impactWeight(w)});
+    }
+    this.impact(e.cx,e.cy,!w);
     return true;
   }
   /** Scenery can hit field enemies, never a guardian or its sealed fight.
@@ -235,6 +245,7 @@ export class Arena{
     if(this.p.hp<hp){this.cues.push('hurt');if(this.p.hp<=0)this.cues.push('die');this.label(this.p.cx,this.p.y-6,'-'+Math.trunc(hp-this.p.hp+1e-8),'#ff5a5a')}
     for(let i=this.labels.length-1;i>=0;i--){const label=this.labels[i];label.life-=dt;label.y-=40*dt;if(label.life<=0)this.labels.splice(i,1)}
     for(let i=this.lights.length-1;i>=0;i--){this.lights[i].life-=dt;if(this.lights[i].life<=0)this.lights.splice(i,1)}
+    while(this.materialImpacts.length&&this.ticks-this.materialImpacts[0].born>=IMPACT_LIFE)this.materialImpacts.shift();
     for(const s of this.sparks){if(!s.active)continue;s.life-=dt;if(s.life<=0)s.active=false;else{s.x+=s.vx*dt;s.y+=s.vy*dt;s.vy+=280*dt}}
   }
 }

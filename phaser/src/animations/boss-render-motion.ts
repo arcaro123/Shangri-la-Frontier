@@ -1,8 +1,9 @@
 import {clamp} from '../core/types';
 import type {BossBodyInput} from './boss-body';
 import type {XY} from './boss-rig';
+import {guardFamily,guardGesture} from './guardian-performance';
 
-type MotionInput=BossBodyInput & {state:string;actionAge:number};
+type MotionInput=BossBodyInput & {state:string;actionAge:number;kind?:string};
 export type RigidPose=Readonly<{x:number;y:number;angle:number}>;
 const neutral:RigidPose=Object.freeze({x:0,y:0,angle:0});
 const sat=(x:number)=>clamp(x,0,1);
@@ -22,7 +23,13 @@ export function bossRootTarget(s:MotionInput):RigidPose{
     y=king&&Math.abs(s.vy)<100?Math.sin(s.time*3.4)*1.8:0;
   }
   if(!major&&s.ground)angle+=Math.sin(s.time*12)*speed*.75;
-  if(s.tele>0){
+  const family=guardFamily(s.kind??'');
+  const authored=family&&!major;
+  if(authored){
+    const gesture=guardGesture(family,s.action,f,s.tele,s.tell,s.actionAge,flight);
+    x+=gesture.x;y+=gesture.y;angle+=gesture.angle;
+  }
+  if(s.tele>0&&!authored){
     const load=ease(1-s.tele/Math.max(.01,s.tell,s.tele));
     const spell=(dragon&&s.action==='breath')||(king&&(s.action==='aimed'||s.action==='orbs'));
     const unpin=spell?ease((s.tele-.14)/.22):1;
@@ -51,10 +58,14 @@ export function bossRootTarget(s:MotionInput):RigidPose{
       angle+=f*rebound*(dragon?3:2);
       x-=f*rebound*4;
     }
-  }else if(!major&&s.tele<=0&&s.actionAge>=0&&s.actionAge<.55){
+  }else if(!major&&!authored&&s.tele<=0&&s.actionAge>=0&&s.actionAge<.55){
     const drive=Math.sin(Math.PI*sat(s.actionAge/.55));
     const momentum=s.state==='charge'||s.action==='dash'?1.15:1;
     x+=f*drive*6*momentum;angle+=f*drive*4*momentum;
+  }
+  if(s.ground&&s.tele<=0&&(s.recoverUntil??0)>s.time&&!b&&s.swing<=0){
+    const returnWeight=ease(((s.recoverUntil??0)-s.time)/.32);
+    x-=f*returnWeight*(major?3:2);angle-=f*returnWeight*(major?2.2:1.5);
   }
   return {x,y,angle};
 }

@@ -73,3 +73,33 @@ describe('Fog and exploration chart',()=>{
     expect(c.exitDiscovered).toBe(true);
   });
 });
+
+describe('Cartografia precisa',()=>{
+  it('no dibuixa una sala separada pel mur quan només es passa al seu costat',()=>{
+    const r={...region,w:21,h:12,grid:Array(12).fill('#'+'.'.repeat(7)+'##'+'.'.repeat(10)+'#'),secrets:[]};
+    const c=new Chart(r),found=new Set<number>();
+    c.reveal(6*32+16,6*32+16,found,6);
+    expect(c.seen(8,6)).toBe(true);
+    expect(c.seen(10,6)).toBe(false);
+    c.reveal(12*32+16,6*32+16,found,6);
+    expect(c.seen(10,6)).toBe(true);
+  });
+  it('actualitza el minimapa encara que no canviï el percentatge sencer',()=>{
+    const c=new Chart(region),found=new Set<number>();
+    c.revealArea(8*32+16,8*32+16,found,0);
+    const v=c.version;
+    expect(c.percent).toBe(0);
+    c.revealArea(9*32+16,8*32+16,found,0);
+    expect(c.version).toBe(v+1);
+    expect(c.percent).toBe(0);
+    c.revealArea(9*32+16,8*32+16,found,0);
+    expect(c.version).toBe(v+1);
+  });
+  it('torna a aplicar el radi quan augmenta sense canviar de casella',()=>{
+    const c=new Chart(region),found=new Set<number>();
+    c.reveal(...region.start,found,2);
+    expect(c.seen(39,20)).toBe(false);
+    c.reveal(...region.start,found,4);
+    expect(c.seen(39,20)).toBe(true);
+  });
+});

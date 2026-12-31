@@ -10,6 +10,7 @@ import {blackSunId} from '../weapons/black-sun';
 import {guardianRelic} from '../weapons/guardian-arms';
 import {finishes} from '../weapons/gear';
 import {freeClass} from '../campaign/free';
+import {rememberGuildHoist} from '../narrative/iora-gallery';
 
 const num=z.number().finite().min(0).max(1e9),count=num.int(),level=count.max(7);
 const id=z.string().regex(/^[A-Za-z0-9_:.-]{1,96}$/).refine(k=>!Object.hasOwn(Object.prototype,k));
@@ -33,6 +34,7 @@ const checkpoint=z.object({
   steps:z.array(count).max(20),solved:z.boolean(),secretReward:z.literal(true).optional(),secretOffering:z.literal(true).optional(),seal:z.boolean(),protected:z.boolean(),companion:z.boolean(),
   events:z.array(z.object({kind:id,x:num,y:num,prop:id})).max(32).optional(),
   exitDiscovered:z.literal(true).optional(),
+  guildHoist:z.object({open:z.boolean(),seen:count.max(3)}).optional(),
   fog:z.array(z.string().regex(/^[a-f0-9]+$/i).max(2048)).max(2048),
   sites:z.array(count),drops:z.array(z.object({x:num,y:num,value:count})).max(2000),
   neutralRage:dict(num).optional(),
@@ -115,6 +117,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
       steps:active.steps,solved:active.solved,secretReward:active.secretReward?true:undefined,secretOffering:active.secretOffering?true:undefined,seal:active.features.seal,protected:active.features.protected,
       companion:active.features.companion,events:active.r.events,fog:map?.save()??[],
       exitDiscovered:map?.exitDiscovered?true:undefined,
+      guildHoist:active.hoist&&active.hoistState.seen?active.hoistState:undefined,
       sites:active.sites.states.flatMap((s,i)=>s.claimed?[i]:[]),drops:active.rewards.drops,
       neutralRage:Object.fromEntries(active.arena.enemies.filter(e=>e.enraged&&!e.dead).map(e=>[e.spec.id,e.hp])),
       cacheBudget:active.r.routeLayout?.startsWith('compact-flat-biome')?true:undefined,
@@ -160,6 +163,10 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
       e.hp=Math.min(e.maxHp,Math.max(1,s.neutralRage[e.spec.id]));
   }
   for(const o of v.objects)if(s.used.includes(o.key))o.done=true;
+  const lift=g.hoist&&s.guildHoist;
+  const seen=lift?lift.seen:0;
+  g.hoistState={open:!!lift?.open&&!!(seen&2),seen};
+  if(g.hoistState.open)rememberGuildHoist(g.journey);
   v.seal=s.seal;v.protected=s.protected;v.companion=s.companion;
   g.solved=s.solved;g.steps=s.steps;g.secretReward=s.secretReward??false;if(s.secretOffering)g.offerSecret();
   for(const i of s.found)if(r.secrets[i])g.transit.found.add(i);

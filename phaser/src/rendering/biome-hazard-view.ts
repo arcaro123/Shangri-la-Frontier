@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import {cartInsideMouth,cartLampActive,cartLamps,pendulumPosition,trackHeight,type BiomeHazards,type BiomeHazard} from '../world/biome-hazards';
+import {cartInsideMouth,cartLampFloor,cartLampActive,cartLamps,pendulumPosition,trackHeight,type BiomeHazards,type BiomeHazard} from '../world/biome-hazards';
 
 type G=Phaser.GameObjects.Graphics;
 const poly=(g:G,c:number,pts:number[][],alpha=1)=>g.fillStyle(c,alpha).fillPoints(pts.map(([x,y])=>({x,y})),true);
@@ -136,7 +136,7 @@ export class BiomeHazardView{
         g.fillStyle(glow?0xffbb60:0x554633).fillRect(x-4,y-56,8,4);
       }
       for(const x of cartLamps(tr)){
-        const y=tr.ys[Math.min(tr.ys.length-1,Math.round(Math.abs(x-tr.start)/32))];
+        const y=cartLampFloor(tr,x);
         if(!visible(x,y))continue;
         const lit=cartLampActive(o,x);
         if(lit)g.fillStyle(0xff9439,.15).fillEllipse(x,y-49,49,36)
@@ -162,7 +162,7 @@ export class BiomeHazardView{
         // exact same profile as the wheels, including the flat approaches.
         let prior:{x:number;y:number;floor:number}|undefined;
         for(let x=min-10;x<max+15;x+=16){
-          const y=trackHeight(tr,x),floor=tr.ys[Math.min(tr.ys.length-1,Math.round(Math.abs(x-tr.start)/32))];
+          const y=trackHeight(tr,x),floor=cartLampFloor(tr,x);
           if(x<from-20||x>to+20)continue;
           if(floor-y>4){
             fg.fillStyle(0x392d29).fillRect(x-4,y-3,8,floor-y+4)
@@ -218,11 +218,31 @@ export class BiomeHazardView{
       body(0x855b40,[[-26,-37],[25,-37],[22,-30],[17,-21],[-17,-21],[-22,-29]]);
       body(0xa67c54,[[-24,-35],[24,-35],[22,-32],[-22,-32]]);
       body(0x5b3e31,[[-22,-29],[22,-29],[20,-26],[-21,-26]]);
+      // Split grain follows the planks, while the iron rims catch lantern light.
+      body(0xb78a60,[[-15,-34],[-2,-34],[-5,-33],[-16,-33]]);
+      body(0xc49b70,[[6,-34],[17,-34],[18,-33],[10,-33]]);
+      body(0x654738,[[-16,-30],[-5,-30],[-8,-29],[-16,-29]]);
+      body(0xb8845e,[[0,-26],[12,-26],[16,-25],[4,-25]]);
+      body(0x634436,[[-9,-23],[5,-23],[3,-22],[-10,-22]]);
       body(0x34363a,[[-23,-38],[-16,-37],[-12,-20],[-17,-19]]);
       body(0x34363a,[[16,-37],[23,-38],[17,-19],[12,-20]]);
       body(0xaaa18c,[[-28,-41],[28,-41],[28,-39],[-28,-39]]);
       body(0x56545a,[[-28,-39],[28,-39],[28,-36],[-28,-36]]);
       body(0x3a3639,[[-20,-20],[20,-20],[20,-15],[-20,-15]]);
+      body(0x756e63,[[-20,-20],[20,-20],[20,-19],[-20,-19]]);
+      for(const [u,v] of [[-21,-36],[-18,-29],[-16,-23],[21,-36],[18,-29],[16,-23]]){
+        const [rx,ry]=at(u*o.dir,v);
+        fg.fillStyle(0x1e1e26).fillRect(rx-1,ry-1,3,3).fillStyle(0xb6a28b).fillRect(rx-1,ry-1,1,1);
+      }
+      if(time&&Math.abs(tilt)>.16){
+        const base=trackHeight(tr,x-13*o.dir);
+        for(let i=0;i<5;i++){
+          const phase=(time*3.1+i*.22)%1;
+          if(phase>.65)continue;
+          const sx=x-o.dir*(13+phase*(18+i*2)),sy=base-8-(2+i%3)*Math.sin(phase*Math.PI)*3;
+          fg.fillStyle(i%2?0xffbe70:0xda6e46,.75*(1-phase)).fillRect(sx,sy,phase<.22?3:2,1);
+        }
+      }
       for(const wx of [x-16,x+16]){
         const axle=trackHeight(tr,wx)-17;
         fg.fillStyle(0x242428).fillCircle(wx,axle,9).fillStyle(0x8c8275).fillCircle(wx,axle,7)
@@ -232,9 +252,15 @@ export class BiomeHazardView{
         fg.fillStyle(0xd1b795).fillRect(wx-1,axle-1,2,2);
       }
       const [lamp,ly]=at(24*o.dir,-31);
-      fg.fillStyle(0xf19c52,.17).fillCircle(lamp,ly,10)
-        .fillStyle(0x473431).fillRect(lamp-3,ly-4,7,9)
-        .fillStyle(0xffcf77).fillRect(lamp-1,ly-2,4,5);
+      // The glow belongs to the carriage, below the actors. The bright
+      // glass and frame remain readable even without animated particles.
+      g.fillStyle(0xf19c52,.12).fillEllipse(lamp,ly,35,23)
+        .fillStyle(0xf9b56b,.16).fillEllipse(lamp,ly,19,14);
+      fg.fillStyle(0x453031).fillRect(lamp-4,ly-5,9,10)
+        .fillStyle(0x8c644a).fillRect(lamp-3,ly-5,7,1).fillRect(lamp-3,ly+4,7,1)
+        .fillStyle(0xee9c50).fillRect(lamp-2,ly-3,5,6)
+        .fillStyle(0xffdb8b).fillRect(lamp-1,ly-2,3,4)
+        .fillStyle(0xffedb5).fillRect(lamp,ly-1,1,2);
     }else{
       const radius=s+9,cy=y-radius;
       const spin=(x-o.x)/radius;

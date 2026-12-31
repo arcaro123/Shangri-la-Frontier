@@ -23,6 +23,16 @@ export function attackPhase(a:Attack,t=a.t):{phase:AttackPhase;q:number}{
   return {phase:'settle',q:clamp((t-startup-active)/Math.max(.001,recovery*(a.last?1.4:1)),0,1)};
 }
 
+/** Restore steering before the recovery pose ends, without changing any hit or attack timer. */
+export function recoveryMove(a:Attack){
+  const {phase,q}=attackPhase(a);
+  if(phase!=='settle'||a.weapon.kind!=='melee'&&!a.fired)return a.weapon.move;
+  const gesture=weaponGesture(a.weapon);
+  const from=gesture==='crush'||gesture==='cleave'?.50:gesture==='quick'?.20:.36;
+  const n=clamp((q-from)/(1-from),0,1),blend=n*n*(3-2*n);
+  return a.weapon.move+(1-a.weapon.move)*blend;
+}
+
 type Stance={plant:number;drive:number;settle:number;lean:number;tail:number};
 const stances:Record<WeaponGesture,Stance>={
   slash:{plant:.62,drive:145,settle:.64,lean:6,tail:.10},

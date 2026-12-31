@@ -3,6 +3,7 @@ import {wardActive} from '../enemies/variants';
 import {packIndicator} from '../enemies/social';
 import type {Arena} from '../world/arena';
 import {beginFireFrame,drawFireball,drawFireburst,drawFireCharge,drawBlackSun,drawBlackSunBurst} from './fire-fx';
+import {drawMaterialImpacts} from './material-impact';
 import {drawThrownDagger} from './thrown-dagger';
 import {drawStormCharge,drawStormShot} from './storm-fx';
 
@@ -79,6 +80,7 @@ export function drawCombatEffects(g:Graphics,a:Arena,reducedMotion=false){
        .fillStyle(ice?0xe0fbff:0xceff74).fillTriangle(x+d*10,y,x-d*8,y-6,x-d*8,y+6);
     }
   }
+  drawMaterialImpacts(g,a.materialImpacts,a.ticks,p.cx,p.cy,reducedMotion);
   for(const e of a.enemies){
     if(e.dead)continue;
     const x=e.cx,y=e.y-16,tactic=packIndicator(e);

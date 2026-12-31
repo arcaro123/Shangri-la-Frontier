@@ -17,7 +17,9 @@ def pack(dist=Path('phaser/dist'), target=Path('phaser-results/VORTEX-Phaser.zip
                         '<script defer src="dades/motor.js"></script>')
     title = {'title_art.png', 'menu_rest.png', 'menu_selected.png', 'wordmark.png', 'sound/music_menu.ogg'}
     base = dist/'fixture'
-    files = sorted(p for p in base.rglob('*') if p.is_file() and p.suffix in {'.png', '.json', '.webm', '.ogg'})
+    files = sorted((p.relative_to(base).as_posix(), p) for p in base.rglob('*')
+                   if p.is_file() and p.suffix in {'.png', '.json', '.webm', '.ogg'})
+    files.extend((p.relative_to(dist).as_posix(), p) for p in sorted((dist/'scene-art').glob('*.webp')))
     assert len(files) > 400
     target.parent.mkdir(exist_ok=True, parents=True)
     with zipfile.ZipFile(target,'w',compression=zipfile.ZIP_DEFLATED,compresslevel=2) as z:
@@ -28,8 +30,7 @@ def pack(dist=Path('phaser/dist'), target=Path('phaser-results/VORTEX-Phaser.zip
         for cover in (True,False):
             with z.open('dades/portada.js' if cover else 'dades/joc.js','w') as bundle:
                 bundle.write(b'window.vortexFiles=window.vortexFiles||{};\n')
-                for file in files:
-                    key=file.relative_to(base).as_posix()
+                for key, file in files:
                     if (key in title or file.suffix=='.json')!=cover:
                         continue
                     bundle.write(b'window.vortexFiles['+json.dumps(key).encode()+b']="')

@@ -2,8 +2,10 @@ import type Phaser from 'phaser';
 import type {BossBodyPose} from '../animations/boss-body';
 import type {Director} from '../bosses/director';
 import type {OgreController} from '../bosses/ogre';
+import {drawGuardianPerformance} from './guardian-performance';
 
 export function bossMotionEffects(g:Phaser.GameObjects.Graphics,s:BossBodyPose,b:Director|OgreController,x:number,feet:number,phase:number){
+  drawGuardianPerformance(g,b,x,feet,phase);
   const e=b.e,king=e.spec.sheet==='king',dragon=e.spec.sheet==='dragon';
   const face=e.face<0?-1:1,body=feet-e.h/2;
   const hue=king?(phase===3?0xa2eaff:0xd9a5df):dragon?(phase===3?0xa4e4ff:0xf9aa68):0xb7a090;

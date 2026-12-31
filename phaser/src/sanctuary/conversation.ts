@@ -1,4 +1,6 @@
 import type {Journey} from '../campaign/journey';
+import {ioraGallery} from '../narrative/iora-gallery';
+import {neriEarlyGuardians} from '../narrative/neri-early-guardians';
 
 export const residentJobs={
   iora:'Traça una ruta al mapa', neri:'Comprova la corretja de l’escut', bram:'Ajusta una llosa amb el martell',
@@ -132,7 +134,9 @@ export function residentSpeech(j:Journey,id:string,message:string){
   }
   const polite=!quoted&&appreciation.test(source)&&!/\b(no t'ho agraeixo|no et dono les gracies|no ho agraeixo)\b/.test(source);
   const topic=voice.topics.find(([pattern])=>pattern.test(source));
-  const details=topic?.[1]??(
+  const gallery=/\b(muntacarregues|ferreria|gremis|drecera)\b/.test(source)?ioraGallery(j,id):undefined;
+  const guardian=/\b(ogre|miners?|refugis?|mines)\b/.test(source)?neriEarlyGuardians(j,id):undefined;
+  const details=gallery??guardian??topic?.[1]??(
     /\b(confian[cç]a|amistat|relacio)\b/.test(source)?voice.bond:
     /\b(qui ets|com et dius|com te llamas|who are you|que (?:hi )?fas|quin ofici|de que treballes|la teva feina)\b/.test(source)?voice.self:
     /\b(la teva historia|el teu passat|d'on vens|d'on ets|la teva vida|record teu|tu historia)\b/.test(source)?voice.story:

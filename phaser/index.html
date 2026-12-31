@@ -12,7 +12,7 @@ canvas{image-rendering:pixelated;max-width:100%;max-height:100%}
 #message button{pointer-events:auto}
 #message:empty,#vortex-loading[hidden]{display:none}
 #vortex-loading{position:fixed;inset:0;z-index:20;overflow:auto;box-sizing:border-box;display:grid;place-items:center;padding:clamp(12px,4vw,36px);background:radial-gradient(ellipse at 50% 68%,#242128 0,#121923 48%,#0a0e17 86%);text-align:center}
-.vx-loading-card{position:relative;width:min(100%,520px);border:1px solid #6c5744;background:#111720;box-shadow:0 12px 48px #06090fb9,inset 0 0 0 4px #191e27}
+.vx-loading-card{position:relative;width:min(100%,520px);border:1px solid #6c5744;background:#111720;box-shadow:0 0 0 4px #0f141f,0 0 0 5px #725945,0 20px 70px #06090f;border-radius:4px;overflow:hidden}
 .vx-loading-heading{position:absolute;z-index:1;inset:6% 0 auto;color:#f8dfae;text-shadow:0 3px #20150f,0 8px 20px #090a10;pointer-events:none}
 .vx-loading-title{display:block;font:800 clamp(28px,9vw,60px)/1 Georgia,serif;letter-spacing:.11em;padding-left:.11em}
 .vx-loading-subtitle{display:block;margin:.5rem .35rem 0;color:#e0be8d;font-size:clamp(8px,2.4vw,11px);font-weight:700;letter-spacing:.21em;text-transform:uppercase}
@@ -38,6 +38,11 @@ canvas{image-rendering:pixelated;max-width:100%;max-height:100%}
       <defs>
         <linearGradient id="vx-wall" x2="0" y2="1"><stop stop-color="#161a27"/><stop offset="1" stop-color="#26232d"/></linearGradient>
         <linearGradient id="vx-gate-light" x2="0" y2="1"><stop stop-color="#191825"/><stop offset=".62" stop-color="#734238"/><stop offset="1" stop-color="#f8a35a"/></linearGradient>
+        <pattern id="vx-blocks" width="46" height="27" patternUnits="userSpaceOnUse">
+          <path fill="#101620" d="M0 0h46v2H0zm0 12h46v2H0zM9 2h2v10H9zm26 12h2v15h-2z"/>
+          <path fill="#5c4a4b" opacity=".45" d="M11 3h31v1H11zm26 12h9v1h-9zM3 15h32v1H3zM28 7h8v1h-8zM15 22h7v1h-7z"/>
+        </pattern>
+        <linearGradient id="vx-stair" x2="0" y2="1"><stop stop-color="#6f4542"/><stop offset="1" stop-color="#21212d"/></linearGradient>
         <radialGradient id="vx-halo"><stop stop-color="#e58952" stop-opacity=".42"/><stop offset="1" stop-color="#e58952" stop-opacity="0"/></radialGradient>
       </defs>
       <path fill="url(#vx-wall)" d="M0 0h360v214H0z"/>
@@ -45,14 +50,22 @@ canvas{image-rendering:pixelated;max-width:100%;max-height:100%}
       <path fill="none" stroke="#42404b" stroke-width="1" opacity=".8" d="M33 95h64m-63 13h48m-48 18h42m-40 22h52m-49 14h41m211-67h34m-67 13h69m-47 18h51m-59 22h55m-46 14h53m-309 28h299M51 94v13m12 20v20m236-39v18m18 23v12M42 169h28m219 0h23"/>
       <path fill="#151922" d="M0 175h63v-5h34v9h34v5h99v-5h35v-9h32v5h63v39H0z"/>
       <ellipse cx="180" cy="147" rx="151" ry="78" fill="url(#vx-halo)"/>
+      <path fill="url(#vx-blocks)" opacity=".55" d="M22 84h98v95H22zm218 0h98v95h-98z"/>
+      <path fill="#1a1e2a" d="M46 177v-54h10v-14h14v-9h20v9h12v14h9v54zm205 0v-54h9v-14h12v-9h20v9h14v14h10v54z"/>
+      <path fill="#35303b" d="M46 170v-48h9v-14h15v-9h20v4H73v9H59v15h-9v43zm205 0v-48h8v-14h14v-9h20v4h-18v9h-12v15h-8v43z"/>
       <path fill="#151621" stroke="#59494b" stroke-width="2" d="M111 182v-53h9v-16h12v-13h13V89h14V78h15v-7h12v7h15v11h14v11h13v13h12v16h9v53z"/>
       <path fill="#4a3b46" d="M121 177v-45h9v-17h11v-13h15V91h14V79h20v12h14v11h15v13h11v17h9v45z"/>
       <path fill="url(#vx-gate-light)" d="M139 178v-42h7v-15h11v-11h12V98h11v-6h5v6h11v12h12v11h11v15h7v42z"/>
       <path stroke="#b48167" fill="none" opacity=".64" d="M119 177v-44h10m-1-18h12m0-14h14m0-12h14m5-12h15m47 56h-8m-11-18h13m-29-14h14m21 49v24m-110-24v24"/>
       <path fill="#252436" opacity=".76" d="M146 157h18v-8h8v-11h7v-5h10v5h6v12h8v7h16v6h-73zm-4 9h75v3h-75z"/>
       <path fill="#f3b37a" d="M177 128h5v4h-5zm-36 44h20v2h-20zm52 2h26v2h-26z"/>
+      <path fill="#181e26" d="M49 176v-25h5v-6h10v6h6v25zm239 0v-25h5v-6h10v6h6v25z"/>
+      <path fill="#b87953" d="M55 153h9v2h-9zm1 3h7v4h-7zm239-3h9v2h-9zm1 3h7v4h-7z"/>
+      <path fill="#f3bf80" d="M59 149h2v7h-2zm240 0h2v7h-2z"/>
+      <path fill="url(#vx-stair)" opacity=".75" d="M139 176h83l8 7h-100zm-10 9h102l9 5H120zm-10 7h122l14 7H106zm-15 9h152l20 9h-192z"/>
       <path fill="#302832" d="M0 193h78v-4h52v-6h100v6h52v4h78v21H0z"/>
       <path fill="#49333a" d="M90 204h180v2H90zm22-9h137v2H112zm17-9h99v2h-99z"/>
+      <path fill="#bb7657" opacity=".55" d="M146 182h31v1h-31zm39 0h21v1h-21zm-52 7h28v1h-28zm71 0h22v1h-22zm-85 7h26v1h-26zm35 0h11v1h-11zm58 0h29v1h-29zm-104 9h21v1h-21zm82 0h18v1h-18zm38 0h25v1h-25z"/>
       <path fill="#131621" d="M0 205h48v-5h27v6h-8v8H0zm360 0h-49v-5h-27v6h8v8h68z"/>
       <g class="vx-loading-embers" fill="#ffb466">
         <path d="M101 150h2v3h-2zm38-17h2v2h-2zm26-14h2v3h-2zm38 22h2v2h-2zm46 15h2v2h-2zm-11-46h2v2h-2zm-113 55h2v2h-2zm73 14h3v2h-3zm-135 4h3v2h-3zm207 4h3v2h-3z"/>

@@ -86,7 +86,11 @@ export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame,benchm
       }
     }
   }
-  if(!benchmark||s.warning<=0)return;
+  if(s.warning<=0||(!benchmark&&s.phase!==b.phase()))return;
+  if(!benchmark){
+    if(b.pace)drawFormation(g,b);
+    return;
+  }
   const w=s.width,c=s.color,y=b.floor;
   for(const x of s.zones){
     g.lineStyle(1,c).strokeRect(x-w,y-92,2*w,92)
@@ -101,5 +105,28 @@ export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame,benchm
       for(const r of [8,16,24])g.beginPath().arc(x,y-r-4,r,Math.PI,2*Math.PI).strokePath();
     }
     g.fillStyle(c).fillRect(x-w,y-97,Math.max(1,2*w*s.warning/s.pulse),2);
+  }
+}
+
+
+/** Floor warning is anchored to the same centre/half-width used by damage.
+ * Keep the whole sprite visible above it and avoid flashing in all modes. */
+function drawFormation(g:Graphics,b:Director){
+  const s=b.special,y=b.floor,w=s.width,c=s.color;
+  const q=Math.max(0,Math.min(1,1-s.warning/Math.max(.001,s.pulse||s.tell)));
+  for(const x of s.zones){
+    const l=x-w,r=x+w;
+    g.fillStyle(0x17121c,.9).fillRect(l,y-9,w*2,9);
+    g.fillStyle(c,.8).fillRect(l,y-3,w*2,3);
+    if(q>0)g.fillStyle(0xffe6c1,.87).fillRect(l,y-5,Math.round(w*2*q),2);
+    g.lineStyle(2,c,.94).lineBetween(l,y-4,l,y-17).lineBetween(r,y-4,r,y-17);
+    g.lineStyle(1,c,.9);
+    if(s.shape==='pillars')g.strokeTriangle(x-6,y-9,x,y-24,x+6,y-9);
+    else if(s.shape==='web')g.lineBetween(x-7,y-14,x+7,y-14)
+      .lineBetween(x-5,y-19,x+5,y-9).lineBetween(x+5,y-19,x-5,y-9);
+    else if(s.shape==='orbit')g.strokeEllipse(x,y-15,15,9);
+    else if(s.shape==='echo')g.beginPath().arc(x,y-8,8,Math.PI,0).strokePath()
+      .beginPath().arc(x,y-8,13,Math.PI,0).strokePath();
+    else g.lineBetween(x-7,y-16,x,y-9).lineBetween(x,y-9,x+7,y-16);
   }
 }

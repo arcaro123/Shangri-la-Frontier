@@ -1,3 +1,4 @@
+import {masonryEtching,paintOrganicVista,timberJoinery} from './vista-materials';
 import {sceneryOverlaps,type SceneryFootprint,type ScenerySpacing} from './scenery-spacing';
 import type Phaser from 'phaser';
 import {TILE,type BiomeRoom,type Region} from '../world/region';
@@ -189,16 +190,16 @@ export function paintVista(g:Graphics,v:Vista){
   // Built interiors keep their continuous planks or masonry. A solid
   // backing plate read as a rectangle pasted behind the reliefs.
   if(![1,5,6,7].includes(v.kind)){
-    shape(near,boundaries[v.kind],.42);
-    shape(air,boundaries[v.kind].map((p,i)=> i%2?p*.94+9:18+p*.91),.69);
+    shape(near,boundaries[v.kind],.24);
+    shape(air,boundaries[v.kind].map((p,i)=> i%2?p*.94+9:18+p*.91),.43);
   }
   switch(v.kind){
     case 0:
-      shape(far,[12,145,35,111,63,102,90,64,127,81,151,116,173,124,201,97,225,129,262,118,301,72,329,75,371,108,390,142,390,194,12,194]);
-      shape(near,[8,184,42,158,92,149,104,121,125,133,148,167,174,175,205,158,219,140,246,150,275,178,327,154,343,135,360,144,391,176,393,194,8,194]);
-      shape(edge,[11,84,47,38,91,22,138,20,165,25,121,34,100,83,83,65,57,79,43,125,29,100],.57);
-      shape(0x48979a,[143,182,183,178,194,182,220,180,254,183,270,190,126,191],.55);
-      tide(142);break;
+    case 2:
+    case 3:
+    case 4:
+      paintOrganicVista({box,shape},v.kind,v.motif);
+      break;
     case 1:
       for(const post of minePosts){
         if(!v.visibleDetails?.has(post.key))continue;
@@ -220,40 +221,9 @@ export function paintVista(g:Graphics,v:Vista){
         // A sill touches both bases, so no freestanding frame hangs
         // over a staircase or an unrelated foreground ramp.
         box(near,l+3,base-4,r-l-6,4,.79);
+        timberJoinery({box,shape},l,r,t,base,v.motif);
       }
       break;
-    case 2:
-      shape(far,[10,157,49,139,92,148,151,158,213,147,250,138,304,139,345,121,390,145,390,194,11,194]);
-      for(let i=0;i<7;i++){
-        const n=hash(v.motif,i),x=11+i*59+(n%19-9),start=18+(n>>>8)%23,
-          sway=(i%2?1:-1)*(8+(n>>>15)%12),end=x+sway;
-        shape(near,[x-9,start,x+12,start-2,x+18,start+29,x+sway/2+13,94,end+13,126,
-          end+35,155,end+22,158,end+3,145,end-14,159,end-29,163,end-17,147,end-4,117,
-          x+sway/2-5,83,x-4,start+28]);
-        shape(edge,[x-5,start+2,x+1,start+2,x+7,start+30,x+sway/2+4,78,end+2,116,end-9,147,
-          end-14,151,end-4,112,x+sway/2,80,x+3,start+36],.69);
-        const d=i%2?1:-1;
-        shape(far,[x+2,75,x+d*12,60,x+d*26,47,x+d*37,49,x+d*25,53,x+d*15,73,x+d*5,94],.96);
-        for(let j=0;j<5;j++)box(j%3?air:edge,end+((n>>>(j*5))%34)-5,126+j*9,2+(j%3),6+j%4,.61);
-      }
-      tide(143);break;
-    case 3:
-      shape(far,[10,165,61,125,96,109,133,66,156,76,197,103,222,94,260,46,285,70,308,105,347,106,389,162,389,194,10,194]);
-      for(let i=0;i<9;i++){
-        const n=hash(v.motif,i),x=11+i*46+(n%21-10),tip=49+(n>>>5)%60,side=15+(n>>>13)%21,low=14+(n>>>16)%21;
-        shape(edge,[x-side,34,x-14,27,x+side,30,x+9,50,x+3,tip,x-7,tip+low,x-13,70],.67);
-        shape(light,[x-10,32,x+3,33,x-1,tip-6,x-7,tip+low-6,x-9,63],.56);
-        box(air,x+4,58,3,11,.74);
-      }
-      shape(near,[13,193,51,172,106,183,139,158,184,178,228,167,260,182,331,159,368,172,391,191]);
-      break;
-    case 4:
-      for(let i=0;i<9;i++){
-        const x=12+i*48,n=hash(v.motif,i),top=33+n%66,y=182-(i%3)*15;
-        shape(i%2?far:near,[x-14,y,x-9,top+22,x+7,top,x+28,top+17,x+23,y]);
-        shape(edge,[x-8,top+22,x+7,top,x+13,top+24,x+9,y,x-1,y],.75);
-        shape(light,[x+7,top+4,x+13,top+11,x+10,top+34,x+7,top+44],.72);
-      }break;
     case 5:
       for(const {x,top,key} of throneBays){
         if(!v.visibleDetails?.has(key))continue;
@@ -262,6 +232,7 @@ export function paintVista(g:Graphics,v:Vista){
         shape(0x614753,[x+10,153,x+31,136,x+34,108,x+41,108,x+41,140,x+62,129,x+70,139,x+71,192,x+10,192]);
         box(edge,x+2,166,79,5,.9);box(near,x+4,175,76,25);
         box(light,x+39,111,3,47,.64);
+        masonryEtching({box,shape},5,x,top,83,v.motif);
       }
       break;
     case 6: {
@@ -295,6 +266,14 @@ export function paintVista(g:Graphics,v:Vista){
           slit(cx-o/2,y,o,33,0x897068);
           box(voidStone,cx+3,y+10,1,18,.62);
         }
+        for(let i=0;i<6;i++){
+          const n=hash(v.motif+j,i),y=top+55+i*15,x=cx-w+12+(n%4);
+          box(0x1e202b,x,y,10+n%6,2,.79);
+          box(0x85716c,x+2,y-1,6+n%4,1,.54);
+          box(0x55525b,cx+w-21+(n%3),y+5,9,2,.48);
+        }
+        box(0x69606a,cx-w+16,base-11,w-9,2,.65);
+        box(0x302a33,cx,base-11,4,8,.75);
         const stonework=arch(cx,w+2,top+2,base-3);
         for(let i=1;i<10;i++){
           const [sx,sy]=stonework.slice(i*2,i*2+2);
@@ -336,10 +315,24 @@ export function paintVista(g:Graphics,v:Vista){
     case 7:
       for(const {x,top:y,key} of cryptBays){
         if(!v.visibleDetails?.has(key))continue;
-        shape(near,[x,200,x,y+27,x+12,y+9,x+37,y,x+72,y+3,x+103,y+28,x+103,200]);
-        shape(far,[x+11,187,x+11,y+28,x+26,y+14,x+48,y+9,x+73,y+14,x+93,y+29,x+93,187]);
-        slit(x+43,y+30,19,45,0x95b6a8);
-        box(edge,x-2,137,108,6,.83);box(near,x+3,166,98,19);
+        // A broken flooded sluice is quarried into the purple masonry;
+        // put the ocean tones in the aperture, not on an opaque backing.
+        shape(0x302d40,[x,200,x,y+27,x+12,y+9,x+37,y,x+72,y+3,x+103,y+28,x+103,200],.78);
+        shape(0x243849,[x+11,190,x+11,y+28,x+26,y+14,x+48,y+9,x+73,y+14,x+93,y+29,x+93,190],.91);
+        shape(0x223441,[x+22,184,x+18,y+32,x+31,y+23,x+50,y+17,x+73,y+21,x+84,y+32,x+88,184]);
+        shape(0x41616b,[x+10,190,x+10,y+30,x+19,y+18,x+30,y+14,x+24,y+31,x+19,190],.71);
+        shape(0x1d303b,[x+93,190,x+92,y+29,x+80,y+18,x+69,y+15,x+77,y+33,x+83,190],.91);
+        for(let i=0;i<7;i++){
+          const n=hash(v.motif,i),r=y+32+i*15;
+          if(r>=175)continue;
+          box(0x242739,x+2,r,12,2,.77);
+          box(0x7d7a82,x+4,r-1,5+n%7,1,.62);
+          box(0x252838,x+92,r+5,10,2,.75);
+        }
+        slit(x+43,y+30,19,45,0x749e98);
+        box(0x282f3e,x+3,137,100,6,.83);box(0x657879,x+7,137,92,2,.75);
+        box(near,x+3,166,98,19,.68);
+        masonryEtching({box,shape},7,x,y,103,v.motif);
       }
       tide(139);break;
   }

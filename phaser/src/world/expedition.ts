@@ -20,6 +20,7 @@ import {keyName} from '../ui/preferences';
 import {BiomeHazards} from './biome-hazards';
 import {Pitfalls} from './pitfalls';
 import {Features} from './features';
+import {closedHoist,discoverHoist,guildHoist,hoistPrompt,useHoist} from './guild-hoist';
 import {Sites} from './sites';
 import {WeaponLoot} from './weapon-loot';
 import {enhancedSecret,secretPads,OFFER_STILL,type SecretPad} from './secret-room';
@@ -126,12 +127,15 @@ export class Expedition{
   readonly hazards:BiomeHazards;
   readonly sites:Sites;
   readonly features:Features;
+  readonly hoist:ReturnType<typeof guildHoist>;
+  hoistState=closedHoist();
   readonly cleared=new Set<number>();
   readonly visited:number[];
   checkpoint:Point;
   private initial:ActorSpec[];
   arena:Arena;
   notice='';noticeTime=0;
+  private routeNotice=false;
   steps:number[]=[];solved=false;cells=0;
   secretReward=false;
   secretPulse?:{kind:'found'|'wrong'|'right'|'solved'|'reward';tick:number};
@@ -202,10 +206,11 @@ export class Expedition{
     this.hazards=new BiomeHazards(r);
     this.sites=new Sites(r,f.fracture??0,!!journey?.free);
     this.features=new Features(this);
+    this.hoist=guildHoist(r,this.hazards.items);
     this.rewards=new Rewards(this);
     this.checkpoint=r.start;
-    if(r.exitKey)this.say('Agafa la clau daurada amb '+keyName('KeyG')+' · Derrota el guardià',4);
-    else this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3);
+    if(r.exitKey)this.say('Agafa la clau daurada amb '+keyName('KeyG')+' · Derrota el guardià',4,true);
+    else this.say(f.player.face===1?'Segueix el camí cap a la dreta  →':'←  Segueix el camí cap a l’esquerra',3,true);
   }
   get active(){return this.r.objects[this.encounter]}
   hasExitKey=false;
@@ -225,7 +230,10 @@ export class Expedition{
     const a=this.arena;
     return !!this.active||a.enemies.some(e=>!e.dead&&!e.passive&&Math.abs(e.cx-a.p.cx)<320&&Math.abs(e.cy-a.p.cy)<180);
   }
-  say(message:string,time=3){this.notice=message;this.noticeTime=time}
+  say(message:string,time=3,route=false){this.notice=message;this.noticeTime=time;this.routeNotice=route}
+  get visibleNotice(){
+    return this.noticeTime>0&&this.arena.p.hp>0&&(!this.active||!this.routeNotice)?this.notice:'';
+  }
   setPosition([x,y]:Point){
     const p=this.arena.p;
     p.prevX=p.x=x-p.w/2;p.prevY=p.y=y-p.h;
@@ -374,7 +382,7 @@ export class Expedition{
     }
     if(!o){
       const feature=this.features.near();
-      return feature?'G   '+feature.name:'';
+      return feature?'G   '+feature.name:hoistPrompt(this);
     }
     if(o.kind==='bench')return 'G   Descansa a la foguera';
     if(o.kind==='portal')return this.unlocked?keyName('KeyG')+'   Travessa el portal':'Portal tancat · '+this.gateHint;
@@ -449,7 +457,7 @@ export class Expedition{
     const i=this.nearest(),o=this.r.objects[i];
     if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){a.cues.push('lift');if(!this.transit.riding)this.say('L’ascensor és de camí · Espera a la marca',2);return true}
     if(dir)return false;
-    if(!o)return this.features.use();
+    if(!o)return this.features.use()||useHoist(this);
     if(o.kind==='bench'){
       if(!this.rested&&this.journey?.equipped.has('seed')){this.cells+=10;this.rested=true}
       this.checkpoint=[o.x,o.y];p.hp=p.maxHp;
@@ -516,5 +524,6 @@ export class Expedition{
     this.hazards.step(a,dt,!!this.active||this.transit.riding||this.departure);
     if(this.hazards.notice)this.say(this.hazards.notice,2.4);
     this.stepSecret(dt,input);
+    discoverHoist(this);
   }
 }

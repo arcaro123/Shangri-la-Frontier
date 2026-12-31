@@ -5,12 +5,14 @@ import type {bossPace} from './progression';
  */
 import type {Enemy} from '../enemies/enemy';
 import type {Box,Fixture} from '../core/types';
-import {clamp,overlap} from '../core/types';
+import {clamp} from '../core/types';
 import {adaptiveAttack} from './adaptive';
 import type {Player} from '../player/player';
 import type {Tiles} from '../physics/tiles';
 export type Pattern='charge'|'slam'|'swipe';
 type Yield=number|(()=>boolean);
+export const ogreCross={half:34,height:92,warning:1.10};
+export const ogreAttackNames:Record<Pattern,string>={charge:'Embestida',slam:'Salt sísmic',swipe:'Cop d’escombrada'};
 type Target={cx:number;y?:number;h?:number;ground?:boolean};
 export interface OgreEffects{
   cue?(name:'heavy'|'explode'|'trap_warning'):void;
@@ -22,7 +24,22 @@ export class OgreController{
   script:Generator<Yield>|null=null;wait=0;condition:(()=>boolean)|null=null;
   idle=1;tele=0;tell=0;swing=0;time=0;actionAt=-Infinity;action:Pattern|null=null;history:Pattern[]=[];
   special={phase:1,cool:4.5,warning:0,rest:0,chain:0,cycle:0,zones:[] as number[]};
+  private openingUntil=0;
+  private openingDuration=0;
   seed:number;
+  get readableDuel(){return this.pace?.firstOgre===true}
+  get exposed(){
+    if(!this.readableDuel||this.e.dead||!this.openingDuration||this.time>=this.openingUntil)return;
+    return clamp((this.openingUntil-this.time)/this.openingDuration,0,1);
+  }
+  private openGuard(seconds:number,multiplier:number){
+    this.openingDuration=seconds;this.openingUntil=this.time+seconds;
+    this.e.armor=false;this.e.vulnerability=multiplier;
+  }
+  private closeGuard(){
+    this.openingDuration=0;
+    this.e.armor=this.e.spec.armor;this.e.vulnerability=this.e.spec.vulnerability;
+  }
   skipLedges=false;
   constructor(readonly e:Enemy,readonly f:Fixture,readonly fx:OgreEffects,readonly pace?:ReturnType<typeof bossPace>){this.seed=f.seed>>>0;this.idle=e.spec.idle??1}
   get arena():[number,number]{return this.e.spec.arena??[0,this.f.width]}
@@ -50,16 +67,28 @@ export class OgreController{
       const start=this.time,[lo,hi]=this.arena,t=this.f.tile;
       yield ()=>!!e.hitWall||this.time>start+1.2||e.cx<lo+3*t-40||e.cx>hi-3*t+40;
       const exposed=this.pace?.rematch&&this.phase()>=2 ? 1.05 : 1.3;
-      e.vx=0;e.enter('dizzy',exposed);e.armor=false;e.vulnerability=1.6;
+      e.vx=0;e.enter('dizzy',exposed);this.openGuard(exposed,1.6);
       this.fx.impact(e.cx+e.face*30,e.cy);yield exposed;
-      e.enter('idle',0);e.armor=true;e.vulnerability=1;
+      e.enter('idle',0);
+      if(this.readableDuel)this.closeGuard();
+      else{e.armor=true;e.vulnerability=1}
     }else{
+      // Commit to the aim when the first ogre shows the wind-up. The
+      // rematch keeps the original later aim and faster recovery.
+      const aim=p.cx;
       this.face(p);yield this.warning(.45);
-      e.enter('leap',0);e.vy=-720;e.vx=clamp((p.cx-e.cx)/.8,-440,440);e.ground=false;
+      e.enter('leap',0);e.vy=-720;e.vx=clamp(((this.readableDuel?aim:p.cx)-e.cx)/.8,-440,440);e.ground=false;
       yield .15;yield ()=>e.ground;
       e.vx=0;e.enter('land_attack',.6);this.fx.cue?.('explode');this.fx.impact(e.cx,e.y+e.h);
       for(const direction of [-1,1])this.fx.wave(e.cx+direction*e.w*.45,e.y+e.h-14,direction,e.spec.dmg);
-      yield .6;e.enter('idle',0);
+      if(this.readableDuel){
+        // Give the outgoing shockwaves a head start, then open a brief
+        // melee window in the centre where the waves already passed.
+        yield .20;
+        this.openGuard(.40,1.32);e.enter('dizzy',.40);yield .40;
+        this.closeGuard();
+      }else yield .6;
+      e.enter('idle',0);
     }
   }
   private pick(p:Target){
@@ -107,7 +136,7 @@ export class OgreController{
   }
   // CapitaBoss cross formation. Fracture 5 also enables it in phase one.
   zonePositions(px:number,chain:number,cycle:number){
-    const [left,right]=this.arena,lo=left+48,hi=right-48,span=hi-lo,w=34;
+    const [left,right]=this.arena,lo=left+48,hi=right-48,span=hi-lo,w=ogreCross.half;
     if(span<200)return [];
     const center=clamp(px,lo,hi),bx=clamp(this.e.cx,lo,hi);
     let pos=chain?[center-85,center+85]:[bx-130,bx+130];
@@ -127,7 +156,7 @@ export class OgreController{
       s.warning=Math.max(0,s.warning-dt);if(s.warning>0)return;
       const y=this.f.floor;
       for(const x of s.zones)this.fx.impact(x,y-20);
-      if(s.zones.some(x=>Math.abs(p.cx-x)<34&&y-92<p.cy&&p.cy<y+4&&tiles.clear(x,y-32,p.cx,p.cy)))p.damage((10+phase*2)/12,this.e.cx);
+      if(s.zones.some(x=>Math.abs(p.cx-x)<ogreCross.half&&y-ogreCross.height<p.cy&&p.cy<y+4&&tiles.clear(x,y-32,p.cx,p.cy)))p.damage((10+phase*2)/12,this.e.cx);
       s.zones=[];this.idle=Math.max(this.idle,.65);
       if((phase===3&&this.pace?.chain!==false||((this.f.fracture??0)>=5&&phase>=2))&&!s.chain){s.chain=1;s.cool=.65}
       else{s.chain=0;s.rest=1.5;s.cool=5.5;s.cycle++}
@@ -137,7 +166,7 @@ export class OgreController{
     if(s.cool>0||this.script||this.tele>0||this.swing>0)return;
     s.zones=this.zonePositions(p.cx,s.chain,s.cycle);
     if(!s.zones.length){s.chain=0;s.cool=2;return}
-    s.warning=1.10+(this.pace?.warning??0);this.fx.cue?.('trap_warning');
+    s.warning=ogreCross.warning+(this.pace?.warning??0);this.fx.cue?.('trap_warning');
   }
   step(dt:number,p:Player,tiles:Tiles,worldDt=dt,hold=false){
     const e=this.e;

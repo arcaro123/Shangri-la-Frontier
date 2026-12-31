@@ -20,6 +20,7 @@ import {sealedZone} from './zone-cues';
 import {Landmarks} from './landmarks';
 import {TerrainTone} from './terrain-tone';
 import {prefs} from '../ui/preferences';
+import {drawGuildHoist} from './guild-hoist-art';
 
 type Text=Phaser.GameObjects.Text;
 export class FieldView{
@@ -34,6 +35,7 @@ export class FieldView{
   private featureView:FeatureView;
   private skillLootView:SkillLootView;
   private weaponLootView:WeaponLootView;
+  private scenery:Phaser.GameObjects.Graphics;
   private overlay:Phaser.GameObjects.Graphics;
   private zoneArt:Phaser.GameObjects.Graphics;
   private prompt:Text;
@@ -49,16 +51,17 @@ export class FieldView{
   left=0;top=0;
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,private travel:(url:string)=>void){
     const r=run.r;
-    this.land=new Landscape(scene,r,run.hazards.items);
+    this.land=new Landscape(scene,r,run.hazards.items,run.hoist);
     this.tone=new TerrainTone(scene,r);
     this.marks=new Landmarks(scene,r);
     this.secrets=new SecretView(scene);
     this.featureView=new FeatureView(scene,run);
     this.skillLootView=new SkillLootView(scene);
     this.weaponLootView=new WeaponLootView(scene);
-    this.map=new Chart(r);this.mini=new MiniMap(scene);
+    this.map=new Chart(r,()=>run.hoist?{ends:run.hoist,state:run.hoistState}:undefined);this.mini=new MiniMap(scene);
     if(run.journey?.home?.projects.includes('archive'))this.map.revealArea(...r.start,run.transit.found,25);
     this.hazards=new BiomeHazardView(scene);
+    this.scenery=scene.add.graphics().setDepth(-.4);
     this.overlay=scene.add.graphics().setDepth(2.5);
     this.zoneArt=scene.add.graphics().setDepth(-5.4);
     this.shade=scene.add.image(0,0,'vignette').setOrigin(0).setDepth(6).setDisplaySize(640,360).setAlpha(.66).setVisible(scene.game.canvas.width>640);
@@ -129,6 +132,7 @@ export class FieldView{
     this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked,run.hasExitKey);
     this.secrets.draw(run,left,top,t);
     this.shade.setPosition(left,top);
+    drawGuildHoist(this.scenery.clear(),run,left,top);
     const g=this.overlay.clear();
     this.weaponLootView.draw(run.weaponLoot,left,top);
     this.skillLootView.draw(run,left,top);
@@ -160,16 +164,16 @@ export class FieldView{
     this.mini.draw(this.map,run,left,top);
     this.drawSupplies();
     this.label(this.biomeTitle,320,10,r.name);
-    this.label(this.notice,320,78,run.noticeTime>0&&p.hp>0?run.notice:'');
+    this.label(this.notice,320,78,run.visibleNotice);
     this.label(this.prompt,320,278,run.prompt||(!run.active&&p.hp>0&&!run.transit.riding?run.sites.aidHint(a):''));
   }
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;
     this.map.open(p.cx,p.cy,transit.found,{
-      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant))
+      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,radius:this.run.journey?.radius,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant))
     });
   }
-  exit(close:()=>void,save:()=>void){
+  exit(close:()=>void,save:()=>void,saveEnding:()=>string){
     const {run}=this,r=run.r;
     const enter=(home:Refuge)=>{
       save();openRefugeRoom(home,save,()=>{
@@ -203,14 +207,17 @@ export class FieldView{
     }else if(run.journey?.home){
       const j=run.journey,h=j.home!;
       button('Travessa el portal de la llum',()=>{
-        j.fragments=run.features.fragments;
-        const [title,lines]=h.book.endings[h.win(j)];
+        const [title,lines]=h.book.endings[h.finishAtSanctuary(j,run.features.fragments)];
+        // Once the ending is visible, a reload must return to the sanctuary
+        // with the victory and its rewards, not to the already beaten arena.
+        const error=saveEnding();
         const style=dialog.querySelector('style')!;
         dialog.replaceChildren(style,heading);heading.textContent=title;
         for(const text of lines){const p=document.createElement('p');p.textContent=text;dialog.append(p)}
+        if(error){const notice=document.createElement('p');notice.setAttribute('role','status');notice.textContent=error;dialog.append(notice)}
         dialog.oncancel=e=>e.preventDefault();
         button('Torna al santuari',()=>{
-          dialog.onclose=null;dialog.remove();j.reset();this.travel(travelURL(location.href));
+          dialog.onclose=null;dialog.remove();this.travel(travelURL(location.href));
         });
       });
       button('Continua explorant',()=>dialog.close());

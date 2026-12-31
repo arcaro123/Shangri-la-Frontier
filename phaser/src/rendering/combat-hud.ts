@@ -3,6 +3,17 @@ import Phaser from 'phaser';
 import type {Fixture} from '../core/types';
 import type {Arena} from '../world/arena';
 import {stormNeedleId,stormChargeTime} from '../weapons/storm-needle';
+// Small etched frames stay subordinate to the playfield. Bake the corners
+// and metal grain once; the actual HP/ammo overlays remain cheap rectangles.
+function hudPlate(c:CanvasRenderingContext2D,w:number,h:number,edge:string,glint:string){
+ const bevel=(d:number)=>{c.beginPath();c.moveTo(d+6,d);c.lineTo(w-d-6,d);c.lineTo(w-d,d+6);c.lineTo(w-d,h-d-6);c.lineTo(w-d-6,h-d);c.lineTo(d+6,h-d);c.lineTo(d,h-d-6);c.lineTo(d,d+6);c.closePath()};
+ const stone=c.createLinearGradient(0,0,0,h);
+ stone.addColorStop(0,'#2c303a');stone.addColorStop(.42,'#171c27');stone.addColorStop(1,'#111722');
+ bevel(1);c.fillStyle=stone;c.fill();c.strokeStyle=edge;c.lineWidth=1;c.stroke();
+ bevel(3);c.strokeStyle='#090d15';c.stroke();bevel(4);c.strokeStyle=edge;c.globalAlpha=.6;c.stroke();c.globalAlpha=1;
+ c.fillStyle=glint;for(const x of [7,w-9])for(const y of [6,h-8])c.fillRect(x,y,2,2);
+ c.fillStyle='#48404a';for(let i=0;i<5;i++){const x=w-26+i*3;c.fillRect(x,h-9+(i%2),1,3-i%2)}
+}
 // One static HUD texture, ordinary batched rectangles for changing bars.
 // Avoid regenerating rounded Graphics paths or uploading text every frame.
 export class CombatHud{
@@ -41,7 +52,9 @@ export class CombatHud{
    if(!scene.textures.exists(key)){const t=scene.textures.createCanvas(key,w,h);if(!t)throw Error(key);paint(t.getContext());t.refresh()}
   };
   texture('hud-static-frame',284,36,c=>{
-   c.fillStyle='#0b1018';c.fillRect(1,1,282,34);c.strokeStyle='#80663e';c.lineWidth=2;c.strokeRect(1,1,282,34);c.strokeStyle='#d9b478';c.lineWidth=1;c.strokeRect(4,4,276,28);c.fillStyle='#301e26';c.fillRect(7,7,270,22);
+   hudPlate(c,284,36,'#aa8d64','#efc586');
+   c.fillStyle='#301e26';c.fillRect(7,7,270,22);
+   c.fillStyle='#51373c';c.fillRect(7,28,270,1);
   });
   add(scene.add.image(69,7,'hud-static-frame').setOrigin(0));
   this.shown=rect(76,14,270,22,0xa08b70);
@@ -56,7 +69,7 @@ export class CombatHud{
   this.boss=label(480,56,16,'#f0e6e6').setOrigin(.5,0);
   this.bossNodes=[bossBack,this.bossFill,outline,this.boss,rect(424,80,1,14,0xf0dcdc),rect(536,80,1,14,0xf0dcdc)];
   for(const [key,c] of [['off','#565664'],['melee','#e1e1f0'],['ranged','#ebcd8c']]){
-   texture('hud-slot-'+key,272,42,ctx=>{ctx.beginPath();ctx.roundRect(1,1,270,40,7);ctx.fillStyle='#181422';ctx.fill();ctx.strokeStyle=c;ctx.lineWidth=2;ctx.stroke()});
+   texture('hud-slot-'+key,272,42,ctx=>hudPlate(ctx,272,42,c,key==='ranged'?'#ffcd84':key==='melee'?'#d8dcf5':'#8c8794'));
   }
   for(let i=0;i<2;i++){const x=14+i*280;this.slots.push(add(scene.add.image(x-1,487,'hud-slot-off').setOrigin(0)));this.reloadBack.push(rect(x+44,523,120,3,0x3c3228));this.reload.push(rect(x+44,523,120,3,0xffc86e))}
   this.names=[label(58,509,13),label(338,509,13)];

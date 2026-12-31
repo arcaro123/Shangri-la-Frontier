@@ -81,12 +81,18 @@ function* vanish(b:Director){
   e.x=clamp(b.a.p.cx+(b.random()<.5 ? -140 : 140),lo,hi)-e.w/2;
   e.y=b.floor-200;
   yield* fade(b,8,true);
+  // The boss used to fire on the same tick it became fully visible.
+  // Campaign players now get a discrete tell at its new position.
+  if(b.pace)yield b.warn(.52);
   for(let wave=0;wave<3;wave++){
     fan(b,1,.2,300,8,[190,215,255]);
     b.a.cues.push('shoot');
     yield .45;
   }
-  yield .3;
+  if(b.pace){
+    b.showOpening('Mag exposat',.55);
+    yield .55;
+  }else yield .3;
 }
 
 function* barrage(b:Director){

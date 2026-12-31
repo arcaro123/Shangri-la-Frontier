@@ -58,3 +58,12 @@
   .vx-refuge-room .station span{padding:3px 1px;font-size:clamp(8px,2.4vw,10px)}
   .vx-refuge-room .architecture{opacity:.64;height:60%}
 }
+/* The grounded near plane picks up warm light; the vaulted silhouette
+   remains darker than the player and interactive station art. */
+.vx-refuge-room .floor::before{content:"";position:absolute;inset:0;pointer-events:none;background:
+  radial-gradient(ellipse at 29% 0,#e68b403a,transparent 36%),
+  radial-gradient(ellipse at 84% 0,#67968724,transparent 33%),
+  repeating-linear-gradient(90deg,transparent 0 58px,#070a10a6 59px 60px,#e6a97034 61px 62px,transparent 63px 130px);
+ opacity:.7}
+.vx-refuge-room header{border-bottom:1px solid #63503d;background:linear-gradient(180deg,#25323a,#151d26);box-shadow:inset 0 1px #755d444f}
+.vx-refuge-room footer{background:linear-gradient(0deg,#121a24,#1c2630)}

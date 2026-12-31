@@ -1,3 +1,5 @@
+import {CombatInput} from '../core/combat-input';
+import {installAirStep} from '../animations/air-step';
 import {hideLoading} from '../ui/loading';
 import {bossContactY} from '../animations/boss-rig';
 import {bossContactEffects,bossProjectileEffect} from './boss-contact-effects';
@@ -7,6 +9,9 @@ import {bossBody,type BossBodyInput} from '../animations/boss-body';
 import {bossTick} from '../animations/boss-frames';
 import {BossRootFlow,bossRootTarget,rotatedBossFoot} from '../animations/boss-render-motion';
 import {bossMotionEffects} from './boss-motion-effects';
+import {drawOgreBrace,drawOgreCross} from './ogre-readability';
+import {ogreAttackNames,ogreCross} from '../bosses/ogre';
+import {campaignGuardianCue} from '../bosses/campaign-cues';
 import {restore} from '../saves/snapshot';
 import {sessions} from '../saves/slots';
 import {Hall,loadHall} from '../sanctuary/hall';
@@ -32,6 +37,7 @@ import {sampleGuardian,type GuardianFrame} from '../animations/guardian-layer';
 import {guardianEffects,hazardEffect,rgb} from './guardian-effects';
 import {heldWeaponOrigin,weaponFrame} from '../animations/grip';
 import {PlayerAttackFlow} from '../animations/player-attack-flow';
+import {LocomotionFlow,presentCycle} from '../animations/locomotion-flow';
 import {starterHeldArt} from '../weapons/starter-held-art';
 import {rollGhostAlpha} from '../animations/player-motion';
 import {airParticles} from './ambient';
@@ -43,6 +49,7 @@ import {drawWeaponFx,portraitGrip} from './weapon-fx';
 import {MotionFX} from './motion-fx';
 import {attackTell} from '../enemies/tells';
 import {drawAttackSignal} from './attack-signals';
+import {drawEnemyPerformance,enemyPerformance} from './enemy-performance';
 import {openBestiary} from '../ui/bestiary';
 import {beastKey,freeBestiary,recordFree} from '../ui/bestiary-record';
 import {privateLab,openWorkbench} from '@vortexLab';
@@ -55,14 +62,22 @@ import {ArenaAudio} from '../audio/mixer';
 import {offline,imageURL,loadFixture} from '../core/fixture';
 declare global{interface Window{vortexPreview?:{ready:boolean;tick:number;captured?:number;report?:unknown;renderer:string}}}
 export class CombatScene extends Phaser.Scene{
-  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();held=new Set<Action>();edges=new Set<Action>();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
+  arena!:Arena;clock=new FixedClock();metrics=new Metrics();previous=new Set<Action>();private readonly combatInput=new CombatInput();sprites:Phaser.GameObjects.Sprite[]=[];weapon!:Phaser.GameObjects.Image;lighting!:ArenaLighting;audio!:ArenaAudio;effects!:Phaser.GameObjects.Graphics;hud!:CombatHud;bench=!!offline||new URLSearchParams(location.search).has('bench');last=0;simCost=0;renderStart=0;frameDt=0;finished=false;armed=false;
   private choosing=false;
   private diedAt?:number;
   private depart=(url:string)=>{this.leaving=true;this.travel!(url)};
   private lastSave=0;
   private leaving=false;
+  private endingAccepted=false;
+  private saveEnding(){
+    this.endingAccepted=true;
+    const session=this.journey&&sessions.get(this.journey);
+    if(this.journey)session?.save(this.journey);
+    return session?.error??'';
+  }
   private persist(){
     if(!this.leaving&&this.arena.p.hp>0&&this.journey?.home&&this.run){
+      if(this.endingAccepted){this.saveEnding();return}
       sessions.get(this.journey)?.save(this.journey,this.run,this.field instanceof FieldView?this.field.map:undefined);
       this.lastSave=this.arena.ticks;
     }
@@ -88,6 +103,8 @@ export class CombatScene extends Phaser.Scene{
   private poses=new WeakMap<Phaser.GameObjects.Sprite,string>();
   private weaponKey='';
   private readonly attackFlow=new PlayerAttackFlow();
+  private readonly playerLocomotion=new LocomotionFlow();
+  private readonly enemyLocomotion=new WeakMap<object,LocomotionFlow>();
   private torches:Phaser.GameObjects.Sprite[]=[];
   private bossStatus!:Phaser.GameObjects.Text;
   private statusPlate!:Phaser.GameObjects.Graphics;
@@ -129,8 +146,10 @@ export class CombatScene extends Phaser.Scene{
       }
     }
   }
+  private airStepArt=false;
   create(){
     if(!this.bench){
+      this.airStepArt=installAirStep(this.textures);
       this.bossCels=new BossCels(this.textures);
       this.events.once(Phaser.Scenes.Events.DESTROY,()=>this.bossCels?.destroy());
     }
@@ -220,11 +239,11 @@ export class CombatScene extends Phaser.Scene{
       this.input.on('pointerdown',(pointer:Phaser.Input.Pointer,objects:Phaser.GameObjects.GameObject[])=>{
         if(this.choosing||this.arena.p.hp<=0||objects.length||pointer.button>2||pointer.button===1)return;
         const key=pointer.button===2?'attack2':'attack';
-        this.held.add(key);this.edges.add(key);
+        this.combatInput.press('mouse:'+pointer.button,key);
       });
       const release=(pointer:Phaser.Input.Pointer)=>{
-        if(!pointer.leftButtonDown())this.held.delete('attack');
-        if(!pointer.rightButtonDown())this.held.delete('attack2');
+        if(!pointer.leftButtonDown())this.combatInput.release('mouse:0');
+        if(!pointer.rightButtonDown())this.combatInput.release('mouse:2');
       };
       this.input.on('pointerup',release);
       this.input.on('pointerupoutside',release);
@@ -279,9 +298,9 @@ export class CombatScene extends Phaser.Scene{
           }
         }
       }
-      const a=map[code];if(a){ev.preventDefault();if(!this.held.has(a))this.edges.add(a);this.held.add(a)}
+      const a=map[code];if(a){ev.preventDefault();this.combatInput.press(ev.code,a)}
     });
-    this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>{const a=map[translate(ev.code)];if(a)this.held.delete(a)});
+    this.input.keyboard?.on('keyup',(ev:KeyboardEvent)=>this.combatInput.release(ev.code));
     this.game.events.on(Phaser.Core.Events.BLUR,()=>{this.resetCombatInput()});
     this.game.events.on(Phaser.Core.Events.POST_RENDER,()=>{
       if(!this.armed||this.finished)return;
@@ -295,7 +314,7 @@ export class CombatScene extends Phaser.Scene{
       }
     });
     window.vortexPreview={ready:true,tick:0,renderer:'WebGL'};
-    hideLoading();
+    hideLoading(!this.bench&&!prefs.reduceMotion);
     document.getElementById('message')!.textContent='';
     if(this.bench){
       this.interrupted=document.hidden;
@@ -311,7 +330,7 @@ export class CombatScene extends Phaser.Scene{
       this.choosing=true;prologue(this.journey.home,()=>{this.audio.unlock();this.resumeGame()});
     }
   }
-  private resetCombatInput(){this.held.clear();this.edges.clear();this.arena?.p.cancelStormCharge()}
+  private resetCombatInput(){this.combatInput.clear();this.arena?.p.clearInputIntent()}
   private resumeGame(){this.persist();this.last=performance.now();this.choosing=false;this.resetCombatInput()}
   private pauseGame(tab='Pausa'){
     if(this.arena.p.hp<=0)return;
@@ -409,7 +428,7 @@ export class CombatScene extends Phaser.Scene{
     s.setPosition(x,y);
   }
   private inputForTick():Input{
-    if(!this.bench){const p=new Set(this.edges);this.edges.clear();return{held:new Set(this.held),pressed:p}}
+    if(!this.bench)return this.combatInput.read();
     const held=new Set(this.f.script[this.arena.ticks]??[]);const pressed=new Set([...held].filter(a=>!this.previous.has(a)));this.previous=held;return{held,pressed}
   }
   private labParams?:URLSearchParams;
@@ -444,16 +463,25 @@ export class CombatScene extends Phaser.Scene{
     const alpha=this.captureTick===this.arena.ticks?1:interp;
     this.simCost=performance.now()-start;this.renderStart=performance.now();this.armed=true;
     const p=this.arena.p,xy=(o:{x:number;y:number;prevX:number;prevY:number;w:number;h:number})=>[o.prevX+(o.x-o.prevX)*alpha+o.w/2,o.prevY+(o.y-o.prevY)*alpha+o.h+1] as const;
-    const pose=playerPose(this.f,p,undefined,!this.bench),pos=xy(p);
+    const animated=!this.bench&&!prefs.reduceMotion,sub=animated?alpha:1;
+    const pose=playerPose(this.f,p,undefined,!this.bench,this.airStepArt,sub),pos=xy(p);
     this.field?.draw(...pos,this.frameDt);
     const left=this.field?.left??0,top=this.field?.top??0;
     const swing=!this.bench&&p.hp>0&&p.stun<=0&&p.visual.hurt<=0&&p.roll<=0&&p.attack;
-    const animated=!this.bench&&!prefs.reduceMotion;
     const seconds=this.frameDt/1000;
     const stance=this.attackFlow.sample(swing||null,seconds,!animated||p.hp<=0||p.roll>0||p.stun>0||p.visual.hurt>0,p.ground);
-    const feet=pos[1]+(p.ground?stance.drop:0);
-    this.drawActor(this.sprites[0],pose,pos[0],feet,p.face);
-    this.sprites[0].setAngle(stance.angle);
+    const clearPlayerMotion=!animated||p.hp<=0||p.stun>0||p.visual.hurt>0;
+    const freePlayerMotion=!clearPlayerMotion&&p.roll<=0&&!p.attack&&p.healT<=0&&!p.slam&&p.slamRecovery<=0&&p.throwT<=0;
+    const playerMotion=this.playerLocomotion.sample({
+      kind:'player',active:freePlayerMotion,ground:p.ground,face:p.face,vx:p.vx,vy:p.vy,
+      hitWall:p.hitWall,landing:p.visual.land/p.visual.landDuration
+    },seconds,clearPlayerMotion);
+    const feet=pos[1]+(p.ground?stance.drop:0)+playerMotion.lift;
+    const playerAngle=stance.angle+playerMotion.angle,hero=this.sprites[0];
+    this.drawActor(hero,pose,pos[0],feet,p.face);
+    hero.setAngle(playerAngle);
+    const heroScaleY=(pose.scaleY??pose.scale)*playerMotion.sy;
+    if(hero.scaleY!==heroScaleY)hero.setScale(pose.scale,heroScaleY);
     const geo=this.f.geometry.player;
     for(let i=0;i<this.rollGhosts.length;i++){
       const ghost=p.visual.ghosts[i],sprite=this.rollGhosts[i];
@@ -463,7 +491,7 @@ export class CombatScene extends Phaser.Scene{
     }
     // Attach the original weapon cell to the authored hand position.
     const {id,art,grip:restingGrip,drawn}=weaponFrame(this.f,p,pose,pos[0],feet,animated,!this.bench);
-    const grip=restingGrip?portraitGrip(restingGrip,pos[0],feet,stance.angle):null;
+    const grip=restingGrip?portraitGrip(restingGrip,pos[0],feet,playerAngle,playerMotion.sy):null;
     this.weapon.setVisible(grip!==null);
     if(grip){
       const item=this.f.modifiers?.gear?.[p.lastSlot];
@@ -477,8 +505,8 @@ export class CombatScene extends Phaser.Scene{
         this.weapon.setTexture((!this.bench&&starterHeldArt(id,drawn)?'held_':'weapon_')+suffix).setOrigin(...pivot)
           .setFlip(p.face<0&&art.fixed,p.face<0&&!art.fixed).setTint(finish.tint);
       }
-      const angle=this.attackFlow.orient(id+':'+p.face,grip.angle-stance.angle,seconds,!animated);
-      this.weapon.setAngle(angle+stance.angle).setPosition(grip.x,grip.y);
+      const angle=this.attackFlow.orient(id+':'+p.face,grip.angle-playerAngle,seconds,!animated);
+      this.weapon.setAngle(angle+playerAngle).setPosition(grip.x,grip.y);
     }else this.attackFlow.hide();
     for(let i=0;i<this.torches.length;i++){const t=this.f.torches[i],s=this.torches[i],frame=(Math.floor((this.f.initialTime+this.arena.ticks/60)*8)+t.phase)%4;if(s.frame.name!==String(frame))s.setFrame(frame)}
     this.effects.clear();
@@ -497,6 +525,8 @@ export class CombatScene extends Phaser.Scene{
       drawBossPlatforms(this.bossArchitecture.clear(),this.effects,platforms,this.theme(),prefs.reduceMotion);
     }else this.bossArchitecture?.clear();
     const ogre=this.arena.guardian,director=this.arena.director;
+    const campaignCue=this.run?.active&&!this.bench&&!platforms?.strike&&director
+      ?campaignGuardianCue(director):undefined;
     for(let i=this.arena.enemies.length;i<this.warnings.length;i++){
       this.sprites[i+1].setVisible(false);this.shadows[i].setVisible(false);this.warnings[i].setVisible(false);
     }
@@ -509,7 +539,7 @@ export class CombatScene extends Phaser.Scene{
       }
       const frame=director?.e===e?this.bossFrame:undefined;
       const cel=frame&&director?.major?this.bossCels?.frame(director,frame.pose,prefs.reduceMotion):undefined;
-      let pose=cel?.pose??frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined);
+      let pose=cel?.pose??frame?.pose??enemyPose(this.f,e,e===ogre?.e?ogre:undefined,sub);
       this.shadows[i].setPosition(pos[0],pos[1]-1).setVisible(!e.flying&&!e.dead);
       const opacity=cel?Number(cel.visible):frame?.alpha??enemyAlpha(this.f,e);
       const bottom=e.spec.sheet==='king'?pos[1]-e.h/2-1:
@@ -535,7 +565,7 @@ export class CombatScene extends Phaser.Scene{
         if(!flow){flow=new BossRootFlow();this.bossRoots.set(e,flow)}
         const liveCast=cel&&director&&(director.action==='breath'&&director.motion?.kind==='breath'||
           (director.action==='aimed'||director.action==='orbs')&&director.motion?.kind==='cast');
-        root=flow.sample(bossRootTarget({...motion,face,state:e.state,actionAge:guardian.time-guardian.actionAt}),
+        root=flow.sample(bossRootTarget({...motion,face,state:e.state,kind:guardian===director?director.kind:'CapitaBoss',actionAge:guardian.time-guardian.actionAt}),
           this.frameDt/1000,prefs.reduceMotion||e.dead||!!cel?.release||!!liveCast);
       }
       if(frame&&director){
@@ -555,9 +585,21 @@ export class CombatScene extends Phaser.Scene{
         }
         guardianEffects(this.effects,director,frame,this.bench);
       }
-      const angle=root?.angle??0,drawX=pos[0]+(root?.x??0);
+      const tell=this.bench||guardian||e.stun>0?null:attackTell(e);
+      const performance=enemyPerformance(tell,e.ground,prefs.reduceMotion);
+      let loco;
+      if(!guardian&&animated){
+        let flow=this.enemyLocomotion.get(e);
+        if(!flow){flow=new LocomotionFlow();this.enemyLocomotion.set(e,flow)}
+        const moving=pose.sheet.endsWith('_walk')&&!e.passive;
+        const cycle=presentCycle(e.flying?e.flightPhaseBefore:e.walkPhaseBefore,e.flying?e.flightPhase:e.walkPhase,sub);
+        loco=flow.sample({kind:e.flying?'flyer':'walker',active:moving,ground:e.ground,
+          vx:e.vx,vy:e.vy,face,cycle,hitWall:e.hitWall},seconds,e.dead||e.stun>0||!!tell||
+          (!moving&&!pose.sheet.endsWith('_idle')));
+      }
+      const angle=root?.angle??loco?.angle??0,drawX=pos[0]+(root?.x??performance.x);
       const edge=cel?rotatedBossFoot(cel.footprint,cel.edge,face,angle,pose.scale/2):0;
-      const bodyY=bottom+(root?.y??0);
+      const bodyY=bottom+(root?.y??performance.y)+(loco?.lift??0);
       // A grounded compositor rotates about planted art. Ordinary guardians
       // retain their original foot pivot plus an allowance for shallow tilt.
       const artY=cel?bossContactY(bodyY,this.f.floor,edge,e.ground):
@@ -566,12 +608,20 @@ export class CombatScene extends Phaser.Scene{
       const drawY=deathFall&&cel?artY+(bossContactY(bottom,this.f.floor,edge,true)-artY)*deathFall:artY;
       this.drawActor(this.sprites[i+1],pose,drawX,drawY,face,opacity>0);
       this.sprites[i+1].setAngle(angle);
+      if(!guardian&&!this.bench&&opacity>0){
+        const sprite=this.sprites[i+1],sx=pose.scale*performance.sx,sy=(pose.scaleY??pose.scale)*performance.sy*(loco?.sy??1);
+        // drawActor caches its sprite pose. Set an absolute scale rather than
+        // multiplying the existing one, including on exit from a tell.
+        if(sprite.scaleX!==sx||sprite.scaleY!==sy)sprite.setScale(sx,sy);
+        if(tell&&opacity>.35)
+          drawEnemyPerformance(this.effects,tell,{x:drawX,feet:drawY,width:e.w,height:e.h,ground:e.ground},prefs.reduceMotion);
+      }
       if(cel&&director&&!e.dead)
         bossContactEffects(this.effects,director,cel.sockets,drawX,drawY,face,prefs.reduceMotion,angle);
       if(body&&guardian&&!e.dead&&!prefs.reduceMotion)
         bossMotionEffects(this.effects,body,guardian,drawX,pos[1],frame?.phase??guardian.phase());
       this.sprites[i+1].setAlpha(opacity);
-      const tell=this.bench?null:attackTell(e);
+
       const warning=this.bench&&!e.dead&&!e.spec.boss&&!prefs.reduceMotion&&e.state==='windup'&&Math.floor(e.time*16)%2===0;
       this.warnings[i].setVisible(warning);
       if(warning)this.warnings[i].setPosition(pos[0],pos[1]-e.h-31);
@@ -593,7 +643,9 @@ export class CombatScene extends Phaser.Scene{
       }
       const winding=guardian?guardian.tele>0||guardian.special.warning>0||guardian.special.chain>0:
         tell?.phase==='prepare'&&tell.kind!=='heal'&&e.stun<=0;
-      if(!this.bench&&winding)drawAttackSignal(this.signals,pos[0],guardian&&this.field?Math.max(top+47,bottom-e.h-9):bottom-e.h-9);
+      const dedicatedCue=(ogre?.e===e&&!!ogre.pace&&!!this.run?.active)||
+        (director?.e===e&&!!campaignCue)||guardian&&platforms?.strike?.phase==='tell';
+      if(!this.bench&&winding&&!dedicatedCue)drawAttackSignal(this.signals,pos[0],guardian&&this.field?Math.max(top+47,bottom-e.h-9):bottom-e.h-9);
       if(!e.spec.boss){
         const cat=e.spec.category??'normal';
         if(e.hp<e.maxHp||cat==='gran'){
@@ -609,12 +661,28 @@ export class CombatScene extends Phaser.Scene{
         }
       }
     }
+    if(this.run?.active&&ogre?.pace){
+      if(!platforms?.strike)drawOgreBrace(this.effects,ogre,ogre.e.cx,ogre.e.y+ogre.e.h);
+      drawOgreCross(this.effects,ogre);
+    }
     const boss=ogre??director;
     if(boss){
       const special=boss.special,active=special.phase===boss.phase();
+      const ogreCue=!!this.run?.active&&!!ogre?.pace&&!platforms?.strike;
+      const centered=!!(campaignCue||ogreCue);
       let status='',progress:number|null=null,color=director?.special.color??0xd79e67;
       if(!boss.e.dead&&platforms?.strike?.phase==='tell'){
         status=platforms.profile.name;progress=platforms.progress;color=platforms.profile.color;
+      }else if(!boss.e.dead&&ogreCue&&ogre){
+        if(active&&special.warning>0){
+          status='Ressonància del gegant';progress=special.warning/(ogreCross.warning+(ogre.pace?.warning??0));
+        }else if(ogre.exposed!==undefined||!ogre.readableDuel&&ogre.e.state==='dizzy'){
+          status='Ogre exposat';progress=ogre.exposed??null;color=0xaacfb7;
+        }else if(ogre.tele>0&&ogre.action){
+          status=ogreAttackNames[ogre.action];progress=ogre.tele/Math.max(ogre.tele,ogre.tell);
+        }
+      }else if(campaignCue){
+        ({status,progress,color}=campaignCue);
       }else if(!boss.e.dead&&this.bench){
         if(director&&director.phaseChange>0){status='Canvi de fase';progress=director.phaseChange/.95}
         else if(active&&special.warning>0){status=director?.special.label??'Resplendor del gegant';progress=special.warning/(director?.special.tell??1.10)}
@@ -626,7 +694,7 @@ export class CombatScene extends Phaser.Scene{
       // Solo fights have a dedicated warning area next to the phase bar.
       // Keep damage numbers and the silhouettes clear even for flying bosses.
       const solo=!!this.f.guardianId;
-      const sy=platforms?.strike?.phase==='tell'?top+105:solo?top+42:Math.round(boss.e.y-36);
+      const sy=platforms?.strike?.phase==='tell'?top+105:centered?top+76:solo?top+42:Math.round(boss.e.y-36);
       const visible=!!status&&(solo||(sy>=0&&sy<this.f.height&&boss.e.cx>=0&&boss.e.cx<this.f.width));
       this.statusPlate.clear();this.bossStatus.setVisible(visible);
       if(visible){
@@ -634,7 +702,7 @@ export class CombatScene extends Phaser.Scene{
         const textColor='#'+color.toString(16).padStart(6,'0');
         if(this.bossStatus.style.color!==textColor)this.bossStatus.setColor(textColor);
         const w=Math.max(90,Math.ceil(this.bossStatus.width)+16);
-        const x=platforms?.strike?.phase==='tell'?left+this.f.width/2:solo?left+this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
+        const x=platforms?.strike?.phase==='tell'||centered?left+this.f.width/2:solo?left+this.f.width-95:Math.max(w/2+2,Math.min(this.f.width-w/2-2,Math.round(boss.e.cx)));
         this.statusPlate.fillStyle(0x131820).fillRoundedRect(x-w/2,sy,w,22,3).lineStyle(1,color).strokeRoundedRect(x-w/2,sy,w,22,3);
         if(progress!==null)this.statusPlate.fillStyle(color).fillRect(x-w/2+3,sy+18,Math.max(1,Math.round((w-6)*Math.max(0,Math.min(1,progress)))),2);
         this.bossStatus.setPosition(x,sy+2);
@@ -701,7 +769,7 @@ export class CombatScene extends Phaser.Scene{
     }
     if(p.hp>0&&this.run?.departure&&this.field&&!this.choosing){
       this.choosing=true;this.resetCombatInput();
-      this.field.exit(()=>this.resumeGame(),()=>this.persist());
+      this.field.exit(()=>this.resumeGame(),()=>this.persist(),()=>this.saveEnding());
     }
     if(this.journey?.home&&this.arena.ticks-this.lastSave>=600&&!this.choosing&&this.field instanceof FieldView)this.persist();
     window.vortexPreview!.tick=this.arena.ticks;

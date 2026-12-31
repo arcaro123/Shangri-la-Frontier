@@ -1,4 +1,4 @@
-import {cartLamps,type BiomeHazard} from '../world/biome-hazards';
+import {cartLampFloor,cartLamps,trackHeight,type BiomeHazard} from '../world/biome-hazards';
 import type {Region} from '../world/region';
 
 export type SceneryFootprint={left:number;right:number;top:number;bottom:number};
@@ -61,9 +61,18 @@ export class ScenerySpacing{
 export function hazardScenery(o:BiomeHazard):SceneryFootprint[]{
   if(o.kind==='boulder')return [sceneryBox(o.x,o.y,41,78)];
   if(o.kind==='cart'){
-    const mouth=sceneryBox(o.x,o.y,32,63);
-    const extra=o.track?.tunnels?[sceneryBox(o.track.end,o.y,34,65),...cartLamps(o.track).map(x=>sceneryBox(x,o.y,10,57))]:[];
-    return o.track?[mouth,...extra,{left:Math.min(o.track.start,o.track.end)-13,right:Math.max(o.track.start,o.track.end)+15,top:o.y-11,bottom:o.y}]:[mouth];
+    const tr=o.track;
+    if(!tr)return [sceneryBox(o.x,o.y,32,63)];
+    const mouths=tr.tunnels?[tr.start,tr.end].map(x=>sceneryBox(x,trackHeight(tr,x),34,65)):[sceneryBox(o.x,o.y,32,63)];
+    const signals=tr.tunnels?cartLamps(tr).map(x=>sceneryBox(x,cartLampFloor(tr,x),11,61)):[];
+    const lo=Math.min(tr.start,tr.end)-13,hi=Math.max(tr.start,tr.end)+15;
+    const profile:SceneryFootprint[]=[];
+    for(let x=lo;x<hi;x+=32){
+      const right=Math.min(x+32,hi),px=[x,(x+right)/2,right];
+      const rail=px.map(u=>trackHeight(tr,u)),floor=px.map(u=>cartLampFloor(tr,u));
+      profile.push({left:x,right,top:Math.min(...rail)-11,bottom:Math.max(...rail,...floor)+1});
+    }
+    return [...mouths,...signals,...profile];
   }
   if(o.kind==='pendulum'){
     // The full swing, not the current frame. The floor beneath isn't occupied.

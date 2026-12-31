@@ -102,3 +102,20 @@ for(let n=0;n<8;n++)it('keeps needed field, ambush and summon art in biome '+n,(
     }
   }
 });
+
+it('settles the ending and its rewards before resetting the expedition',()=>{
+  const {j,h}=setup();
+  h.intro=true;
+  h.restoration=2;h.decisions={iora:0,bram:0};j.deliveries.add('traveler');
+  j.choices.push({kind:'traveler',biome:1,choice:0});
+  j.completed.add(4);j.records.add(3);j.fragments=2;
+  j.cells=300;j.blackSunAmmo=1;
+  expect(h.finishAtSanctuary(j,11)).toBe('alternative');
+  expect(h.endings).toEqual(['alternative']);
+  expect(h.wins).toBe(1);
+  expect(h.unlockedFracture).toBe(1);
+  expect(j.fragments).toBe(11+2+book.trials[h.trial][2]);
+  expect(j.completed.size).toBe(0);
+  expect(j.records.has(3)).toBe(true);
+  expect([j.cells,j.choices.length,j.blackSunAmmo]).toEqual([0,0,undefined]);
+});

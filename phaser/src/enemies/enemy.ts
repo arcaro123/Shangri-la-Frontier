@@ -74,6 +74,7 @@ export class Enemy implements Body{
   alertAt(x:number){this.alert=4;this.lastSeenX=x}
   // Display-only clocks: never used for collision, input or AI decisions.
   walkPhase:number|null=null;flightPhase:number|null=null;moved:number|null=null;
+  walkPhaseBefore:number|null=null;flightPhaseBefore:number|null=null;
   aimLocked=false;
   trackAim(x:number,y:number,commitIn=.20){
     if(this.aimLocked)return;
@@ -151,6 +152,7 @@ export class Enemy implements Body{
   step(dt:number,p:Player,f:Fixture,tiles:Tiles,shoot:(e:Enemy)=>void,canStart:boolean,budget={remaining:1},a?:Arena,holdOverhead=false){
     if(this.dead){this.prevX=this.x;this.prevY=this.y;return}
     const startTime=this.time;
+    this.walkPhaseBefore=this.walkPhase;this.flightPhaseBefore=this.flightPhase;
     variantTick(this,dt);
     dt=this.advanceEffects(dt);
     const rate=!f.practice||this.spec.boss?1:f.practice.fracture>0?1.08:1+.12*f.practice.trial;

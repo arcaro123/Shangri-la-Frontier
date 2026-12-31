@@ -2,6 +2,7 @@ import {bossReleaseWorld} from '../animations/boss-rig';
 /** DragonBoss and KingBoss scripts from bosses.py, with the attack pools
  * installed by boss_identity.py. Director owns phase changes and recovery. */
 import {approach,clamp} from '../core/types';
+import {DRAGON_BREATH_RECOVERY} from './mines-dragon';
 import type {BossKit,Director} from './director';
 
 function land(b:Director,offset:number,speed:number,life:number,color:number[]){
@@ -77,7 +78,14 @@ const dragon:BossKit={
         }
         yield .16;
       }
-      yield .7;
+      if(b.pace?.minesDragon){
+        // First let the last pair leave melee range. Then announce a
+        // stationary opening, without changing damage, fire count or range.
+        yield .24;
+        b.breathRecoverUntil=b.time+DRAGON_BREATH_RECOVERY;
+        yield DRAGON_BREATH_RECOVERY;
+        b.breathRecoverUntil=0;
+      }else yield .7;
     },
     *crystal_rain(b){
       yield b.warn(.7);

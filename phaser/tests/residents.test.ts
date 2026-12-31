@@ -1,6 +1,9 @@
 import {describe,expect,it} from 'vitest';
 import {residentProvocation,residentSpeech} from '../src/sanctuary/conversation';
+import {neriEarlyGuardians} from '../src/narrative/neri-early-guardians';
+import {rememberGuildHoist} from '../src/narrative/iora-gallery';
 import {ResidentTemper} from '../src/sanctuary/temper';
+import {addGuardianArms} from '../src/weapons/guardian-arms';
 import {Journey} from '../src/campaign/journey';
 import {Legacy} from '../src/narrative/history';
 import {check,revive,snapshot} from '../src/saves/snapshot';
@@ -65,7 +68,7 @@ describe('sanctuary residents',()=>{
 
 it('saves only relationship consequences and accepts existing campaigns without dialogue metadata',()=>{
   const read=(name:string)=>JSON.parse(readFileSync('public/fixture/'+name+'.json','utf8'));
-  const catalog={f:read('fixture'),book:read('home/home'),data:read('world/rules').campaign};
+  const catalog={f:addGuardianArms(read('fixture')),book:read('home/home'),data:read('world/rules').campaign};
   const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);
   const old=snapshot(j);delete old.home.social;
   const modern=revive(check(old,catalog),catalog);
@@ -75,4 +78,42 @@ it('saves only relationship consequences and accepts existing campaigns without 
   expect(saved.home.social).toEqual({'iora:thanks':0});
   expect(JSON.stringify(saved)).not.toContain('Aquesta frase');
   expect(residentSpeech(revive(saved,catalog),'iora','Gràcies!').delta).toBe(0);
+});
+
+it('Neri links the defeated Ogre to learned Mines history, once per campaign',()=>{
+  const read=(name:string)=>JSON.parse(readFileSync('public/fixture/'+name+'.json','utf8'));
+  const catalog={f:addGuardianArms(read('fixture')),book:read('home/home'),data:read('world/rules').campaign};
+  const j=new Journey(catalog.data);j.home=new Legacy(catalog.book);
+  const old=revive(check(snapshot(j),catalog),catalog);
+  expect(neriEarlyGuardians(old,'neri',true)).toBeUndefined();
+  j.records.add(0);j.records.add(1);
+  expect(neriEarlyGuardians(j,'neri',true)).toBeUndefined();
+  j.home.defeated.DragonBoss=1;
+  expect(neriEarlyGuardians(j,'neri',true)).toBeUndefined();
+  j.home.guardianVictories.dall_campana=1;
+  expect(neriEarlyGuardians(j,'neri',true)).toBeUndefined();
+  j.home.guardianVictories.dent_ogre=1;
+  j.reset();
+  const back=revive(check(snapshot(j),catalog),catalog);
+  expect(neriEarlyGuardians(back,'iora',true)).toBeUndefined();
+  expect(neriEarlyGuardians(back,'neri',true)).toContain('Els dos records encaixen');
+  const talked=revive(check(snapshot(back),catalog),catalog);
+  expect(neriEarlyGuardians(talked,'neri',true)).toBeUndefined();
+  expect(residentSpeech(talked,'neri','Què saps de l’Ogre?').text).toContain('qui encara havia de tornar');
+  talked.free=true;
+  expect(neriEarlyGuardians(talked,'neri')).toBeUndefined();
+});
+
+it('can ground the same beat in opening the hoist instead of an optional record',()=>{
+  const j=new Journey({} as Journey['data']);j.home=new Legacy({} as Legacy['book']);
+  j.home.guardianVictories.dent_ogre=1;
+  expect(neriEarlyGuardians(j,'neri')).toBeUndefined();
+  rememberGuildHoist(j);
+  expect(neriEarlyGuardians(j,'neri',true)).toContain('pas dels miners');
+  expect(j.records.size).toBe(0);
+  expect(j.fragments).toBe(0);
+  expect(j.trust.neri).toBeUndefined();
+  const mineRecordOnly=new Journey({} as Journey['data']);mineRecordOnly.home=new Legacy({} as Legacy['book']);
+  mineRecordOnly.home.unlocked.push('dent_ogre');mineRecordOnly.records.add(1);
+  expect(neriEarlyGuardians(mineRecordOnly,'neri',true)).toContain('El record de les Mines');
 });

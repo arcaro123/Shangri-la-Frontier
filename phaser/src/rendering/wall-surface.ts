@@ -106,6 +106,34 @@ export function mountRelic(data:Uint8ClampedArray,w:number,h:number,theme:string
   }
 }
 
+/** The first amber window in El Camí used a flat, nearly white fill.
+ * Paint the view through its existing cut, leaving intact the whole stone rim. */
+export function sunsetRecess(data:Uint8ClampedArray,w:number,h:number){
+  const rgb=(a:number,b:number,q:number)=>[16,8,0].map(sh=>{
+    const A=(a>>>sh)&255,B=(b>>>sh)&255;
+    return Math.round(A+(B-A)*q);
+  });
+  const columns=[.61,.66,.72,.69,.76,.69,.67,.56,.58,.65,.62,.56];
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=4*(y*w+x),r=data[i],g=data[i+1],b=data[i+2];
+    // Warm sky/wash on this sprite only. Never cover its dark rim or sparse
+    // broken pixels, and never paint into the surrounding transparent wall.
+    if(data[i+3]<120||r<130||r-g<10||g-b<8||r-g>85)continue;
+    const u=x/w,v=y/h;
+    const band=Math.floor(v*20)/20;
+    const ridge1=.49+.074*Math.sin(Math.floor(x/5)*.51)+.12*u;
+    const ridge2=columns[Math.min(columns.length-1,Math.floor(u*columns.length))];
+    const tooth=(Math.floor(u*10)%4===1?.06:0);
+    const near=.81+Math.abs(u-.55)*.17-tooth;
+    const color=v>near?rgb(0x44333e,0x513946,band):
+      v>ridge2?rgb(0x66505b,0x554451,band):
+      v>ridge1?rgb(0x88666b,0x765762,band):
+      rgb(0x9d655e,0xc79475,Math.min(1,band*1.6));
+    const cloud=v<ridge1&&((y>>1)%7===2)&&Math.cos(u*8+Math.floor(y/3))>.55?3:0;
+    for(let k=0;k<3;k++)data[i+k]=color[k]+cloud;
+  }
+}
+
 export function mountedRelic(scene:Phaser.Scene,theme:string,frame:string,x:number,y:number){
   const source=scene.textures.getFrame('land-'+theme,frame);
   // Running bond repeats at 26×24. Cache the few phases used by tile
@@ -119,6 +147,7 @@ export function mountedRelic(scene:Phaser.Scene,theme:string,frame:string,x:numb
   const ctx=tex.getContext();
   ctx.drawImage(source.source.image as CanvasImageSource,cutX,cutY,w,h,0,0,w,h);
   const pixels=ctx.getImageData(0,0,w,h);
+  if(theme==='tron'&&frame==='relic-0')sunsetRecess(pixels.data,w,h);
   if(supplyRecess(theme,frame))paintSupplyRecess(pixels.data,w,h,theme);
   mountRelic(pixels.data,w,h,theme,x,y);
   ctx.putImageData(pixels,0,0);

@@ -9,6 +9,8 @@ import {armory} from '../ui/armory';
 import {blueprint} from '../progression/armory';
 import {outfits,residentCrest} from './resident-art';
 import {residentJobs,residentSpeech} from './conversation';
+import {ioraGallery} from '../narrative/iora-gallery';
+import {neriEarlyGuardians} from '../narrative/neri-early-guardians';
 import {isStation,stationLinks,stations} from './stations';
 
 export function panel(){
@@ -172,6 +174,8 @@ export function guildMenu(run:Expedition,initial:string,travel:(url:string)=>voi
       const record=(kind:'prompt'|'reply',text:string)=>{messages.push({kind,text});if(messages.length>12)messages.shift()};
       const line=(kind:'prompt'|'reply',text:string)=>{const a=add(thread,'p',kind==='prompt'?'Tu: '+text:reading(text));a.className=kind};
       line('reply',greet);
+      const discovery=trust>=0?(ioraGallery(j,id,true)??neriEarlyGuardians(j,id,true)):undefined;
+      if(discovery)record('reply',discovery);
       if(notice)record('reply',notice);
       for(const last of messages)line(last.kind,last.text);
       thread.scrollTop=thread.scrollHeight;

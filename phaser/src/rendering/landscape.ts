@@ -1,11 +1,11 @@
 import {biomeVistas,vistaPiers} from './biome-vistas';
 import {sceneryOverlaps} from './scenery-spacing';
 import {mountedRelic} from './wall-surface';
-import {fieldReservations,ScenerySpacing,SMALL_GAP} from './scenery-spacing';
+import {fieldReservations,sceneryBox,ScenerySpacing,SMALL_GAP,type SceneryFootprint} from './scenery-spacing';
 import type {BiomeHazard} from '../world/biome-hazards';
 import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
-import {TILE,type Region} from '../world/region';
+import {TILE,type Point,type Region} from '../world/region';
 import {prefs} from '../ui/preferences';
 import {fieldLight} from './field-lighting';
 import {TerrainBackdrop} from './terrain-backdrop';
@@ -19,16 +19,20 @@ const colors:Record<string,number>={
 };
 const layers=[['far',.055],['mid',.21],['near',.46]] as const;
 const WIDTH=640,HEIGHT=360;
+const authoredSkies=new Set(['coves','mines','panta','gel','cristall','tron','fortalesa','cripta']);
+/** Distant paintings already contain multiple compositional bands.
+ * Keep the existing near silhouette, but not the old repeated mid-plane. */
+const skyLayers=(theme:string)=>authoredSkies.has(theme)?layers.filter(([role])=>role!=='mid'):layers;
 
 export function loadLandscape(scene:Phaser.Scene,r:Region){
   const root='world/';
   for(const name of r.theme==='exterior'?['exterior']:[r.theme,'exterior']){
     const atlas='land-'+name;
     if(!scene.textures.exists(atlas))scene.load.atlas(atlas,assetURL(root+atlas+'.png'),assetURL(root+atlas+'.json'));
-    for(const [role] of layers){
+    for(const [role] of skyLayers(name)){
       if(name==='exterior'&&(!r.exterior||role!=='far'))continue;
       const key=atlas+'-'+role;
-      if(!scene.textures.exists(key))scene.load.image(key,assetURL(root+key+'.png'));
+      if(!scene.textures.exists(key))scene.load.image(key,assetURL(authoredSkies.has(name)&&role==='far'?'scene-art/'+name+'-distance.webp':root+key+'.png'));
     }
   }
 }
@@ -119,11 +123,11 @@ export function platformPostFloor(grid:readonly string[],x:number,y:number){
 /** Real gallery footprint and separate ownership for its three art sizes.
  * Keep the focal tableaux first and only add arches where they don't share
  * the same rear-wall recess. The reward chests keep their original positions. */
-export function planGallery(r:Region,getFrame:(frame:string)=>{width:number;height:number}|undefined,parts:Part[]=[]){
+export function planGallery(r:Region,getFrame:(frame:string)=>{width:number;height:number}|undefined,parts:Part[]=[],reservations:readonly SceneryFootprint[]=[]){
   if(!r.gallery)return parts;
   const {lo,hi,floor,annex}=r.gallery,theme=r.theme,y=floor*TILE;
   const center=Math.floor((lo+hi)/2)*TILE+16;
-  const occupied=new ScenerySpacing();
+  const occupied=new ScenerySpacing(reservations);
   const fit=(frame:string,x:number,depth:number,shift=0)=>{
     const tex=getFrame(frame);if(!tex)return;
     const left=Math.round(x-tex.width/2),top=y-tex.height+shift;
@@ -143,8 +147,8 @@ export function planGallery(r:Region,getFrame:(frame:string)=>{width:number;heig
   return parts;
 }
 
-export function scenery(scene:Phaser.Scene,r:Region,parts:Part[],spacing:ScenerySpacing){
-  planGallery(r,frame=>scene.textures.getFrame('land-'+r.theme,frame),parts);
+export function scenery(scene:Phaser.Scene,r:Region,parts:Part[],spacing:ScenerySpacing,lift:readonly SceneryFootprint[]=[]){
+  planGallery(r,frame=>scene.textures.getFrame('land-'+r.theme,frame),parts,lift);
   for(let y=0;y<r.h;y++){
     let x=-1;
     while((x=r.grid[y].indexOf('=',x+1))!==-1){
@@ -196,8 +200,9 @@ export class Landscape{
   private tileX=NaN;
   private tileY=NaN;
 
-  constructor(private readonly scene:Phaser.Scene,private readonly r:Region,hazards:readonly BiomeHazard[]=[]){
-    const spacing=new ScenerySpacing(fieldReservations(r,hazards));
+  constructor(private readonly scene:Phaser.Scene,private readonly r:Region,hazards:readonly BiomeHazard[]=[],hoist:readonly Point[]=[]){
+    const lift=hoist.map(([x,y])=>sceneryBox(x,y,36,83));
+    const spacing=new ScenerySpacing([...fieldReservations(r,hazards),...lift]);
     this.parts=alcoves(scene,r,spacing);
     // The painted relics are already framing their own pockets. Do not
     // stack another arch or tableau on top of them.
@@ -207,7 +212,7 @@ export class Landscape{
       return f?[{left:p.x,right:p.x+f.width,top:p.y,bottom:p.y+f.height}]:[];
     });
     this.terrainBackdrop=new TerrainBackdrop(scene,r,authored,spacing);
-    scenery(scene,r,this.parts,spacing);
+    scenery(scene,r,this.parts,spacing,lift);
     // Let an exterior opening reveal sky in its own world-space footprint.
     // Previously the whole screen swapped sky when the camera crossed it.
     const aperture=r.exterior&&scene.make.graphics({x:0,y:0},false);
@@ -225,10 +230,10 @@ export class Landscape{
       if(light&&name!=='exterior'){
         const source=(role:string)=>scene.textures.get('land-'+name+'-'+role).getSourceImage() as HTMLImageElement;
         const bg=source('far'),t=scene.textures.createCanvas(flat,bg.width,bg.height)!;
-        for(const [role] of layers)t.getContext().drawImage(source(role),0,0,bg.width,bg.height);
+        for(const [role] of skyLayers(name))t.getContext().drawImage(source(role),0,0,bg.width,bg.height);
         t.refresh();
       }
-      for(const [role,speed] of layers){
+      for(const [role,speed] of skyLayers(name)){
         if((name==='exterior'||light)&&role!=='far')continue;
         const key=light&&name!=='exterior'?flat:'land-'+name+'-'+role;
         const sky=()=>{

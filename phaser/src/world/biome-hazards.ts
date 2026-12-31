@@ -145,6 +145,10 @@ export function cartLamps(tr:Track){
   for(let x=lo+78;x<=hi-68;x+=144)out.push(x);
   return out;
 }
+/** Signals stand on the nearest bedrock shelf, not on the sloping rail. */
+export function cartLampFloor(tr:Track,x:number){
+  return tr.ys[Math.min(tr.ys.length-1,Math.round(Math.abs(x-tr.start)/T))];
+}
 /** In the main gallery both mouths swallow the cart; the masonry is an
  * opening into the background, not an obstruction to the player. */
 export function cartInsideMouth(o:BiomeHazard){

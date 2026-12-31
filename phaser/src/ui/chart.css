@@ -102,3 +102,14 @@
   .vx-chart .plate{margin-right:auto;min-width:0;padding:6px 12px}
   .vx-chart .how{display:none}
 }
+
+.vx-chart .zoom .exit-center{font-size:12px}
+.vx-chart .zoom [hidden]{display:none}
+@media (max-width:620px){
+  .vx-chart h2{font-size:clamp(16px,4vw,25px)}
+  .vx-chart[open]{grid-template-rows:auto minmax(85px,1fr) auto auto}
+  .vx-chart .plate{max-width:calc(100% - 104px)}
+  .vx-chart .zoom{left:6px;right:auto;top:6px;max-width:calc(100% - 12px);flex-wrap:wrap}
+  .vx-chart .zoom output{min-width:55px}
+  .vx-chart .legend{font-size:11px;gap:4px 11px}
+}

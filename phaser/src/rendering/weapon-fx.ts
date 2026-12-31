@@ -33,15 +33,22 @@ export function attackSilhouette(a:Attack,reduced:boolean){
   return {angle:lean*a.face,drop:a.air?0:drop};
 }
 
-function crescent(g:Graphics,x:number,y:number,d:number,rx:number,ry:number,lo:number,hi:number,c:number,alpha:number,width:number){
+function crescent(g:Graphics,x:number,y:number,d:number,rx:number,ry:number,lo:number,hi:number,c:number,alpha:number,width:number,teeth=false){
+  if(Math.abs(hi-lo)<.02||alpha<.012)return;
+  // Tapered chipped edge, bright at the blade tip but with a colored body.
+  // Fixed subdivision keeps the draw budget predictable on longer weapons.
   const point=(angle:number,scale:number)=>({x:x+d*Math.cos(angle)*rx*scale,y:y+Math.sin(angle)*ry*scale});
-  for(let i=0;i<10;i++){
-    const u=i/10,v=(i+1)/10;
+  for(let i=0;i<8;i++){
+    const u=i/8,v=(i+1)/8;
+    const thickness=(q:number)=>width*Math.sin(q*Math.PI)*(.26+.74*q);
     const a=point(mix(lo,hi,u),1),b=point(mix(lo,hi,v),1);
-    const ic=point(mix(lo,hi,u),1-width*(.13+.87*Math.sin(u*Math.PI)));
-    const id=point(mix(lo,hi,v),1-width*(.13+.87*Math.sin(v*Math.PI)));
-    g.fillStyle(c,alpha*(.27+.54*v)).fillTriangle(a.x,a.y,b.x,b.y,ic.x,ic.y).fillTriangle(ic.x,ic.y,b.x,b.y,id.x,id.y)
-      .lineStyle(i>6?1.8:1,core,alpha*(.17+.59*v)).lineBetween(a.x,a.y,b.x,b.y);
+    const ic=point(mix(lo,hi,u),1-thickness(u)),id=point(mix(lo,hi,v),1-thickness(v));
+    g.fillStyle(c,alpha*(.22+.58*v)).fillTriangle(a.x,a.y,b.x,b.y,ic.x,ic.y).fillTriangle(ic.x,ic.y,b.x,b.y,id.x,id.y)
+      .lineStyle(i>4?1.65:1,core,alpha*(.09+.72*v*v)).lineBetween(a.x,a.y,b.x,b.y);
+    if(teeth&&i>3&&i%2===0){
+      const tip=point(mix(lo,hi,v),1.025+(i%3)*.022);
+      g.fillStyle(c,alpha*.67).fillTriangle(a.x,a.y,tip.x,tip.y,b.x,b.y);
+    }
   }
 }
 function streak(g:Graphics,x:number,y:number,d:number,length:number,c:number,opacity:number,width:number){
@@ -84,9 +91,14 @@ export function drawWeaponFx(g:Graphics,a:Attack,grip:Point|null,center:Point,fo
       const start=gesture==='crush'?-1.42:gesture==='cleave'?-.95:a.last?-1.2:-.78;
       const end=gesture==='crush'?.58:.76;
       const yy=y+(gesture==='quick'&&a.combo%2===1?8:0);
-      crescent(g,x,yy,d,rx*(gesture==='quick'?.88:1),ry, direction*start, direction*mix(start,end,motion),c,fade*(reduced?.57:1),heavy?.22:.14);
+      const phaseTravel=reduced?.7:phase==='settle'?1:Math.max(.15,1-(1-q)**1.55);
+      const span=heavy?.82:gesture==='quick'?.48:.63;
+      const tailAt=phase==='settle'?(.24+.44*clamp((a.t-a.weapon.startup-a.weapon.active)/tail,0,1)):Math.max(0,phaseTravel-span);
+      const bladeX=grip?mix(x,grip.x+d*6,.26):x;
+      const bladeY=grip?mix(yy,grip.y,.24):yy;
+      crescent(g,bladeX,bladeY,d,rx*(gesture==='quick'?.88:1),ry,direction*mix(start,end,tailAt),direction*mix(start,end,phaseTravel),c,fade*(reduced?.57:1),heavy?.35:.22,!reduced&&heavy);
       if(!reduced&&(a.last||heavy)&&phase==='strike'&&q>.22){
-        crescent(g,x-d*4,yy-2,d,rx*.83,ry*.87,direction*(start+.22),direction*mix(start+.22,end,motion),c,fade*.38,.10);
+        crescent(g,bladeX-d*3,bladeY-2,d,rx*.83,ry*.87,direction*mix(start+.24,end,tailAt),direction*mix(start+.24,end,phaseTravel),c,fade*.33,.135);
       }
       if(ground&&heavy&&phase==='strike'&&q>.35&&!reduced){
         const sx=x+d*rx*.58;
@@ -146,8 +158,8 @@ export function drawWeaponFx(g:Graphics,a:Attack,grip:Point|null,center:Point,fo
   }
 }
 
-export function portraitGrip<T extends Point&{angle:number}>(grip:T,x:number,y:number,angle:number):T{
-  if(!angle)return grip;
-  const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180),dx=grip.x-x,dy=grip.y-y;
+export function portraitGrip<T extends Point&{angle:number}>(grip:T,x:number,y:number,angle:number,scaleY=1):T{
+  if(!angle&&scaleY===1)return grip;
+  const c=Math.cos(angle*Math.PI/180),s=Math.sin(angle*Math.PI/180),dx=grip.x-x,dy=(grip.y-y)*scaleY;
   return {...grip,x:x+dx*c-dy*s,y:y+dx*s+dy*c,angle:grip.angle+angle};
 }

@@ -59,7 +59,7 @@ export function creatureAlpha(name:string,c:Clips,e:CreatureState):number{
  * including full_enemy_animation, vortex_animation and exceptional_enemies.
  * This never starts, cancels or advances a combat action.
  */
-export function creaturePose(name:string,c:Clips,e:CreatureState):CreaturePose{
+export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Readonly<{walk:number|null;flight:number|null}>):CreaturePose{
   const {state,time,timer}=e;
   const age=e.visualStateAt==null?e.age:Math.max(0,time-e.visualStateAt);
   const duration=e.visualDuration??0;
@@ -121,14 +121,16 @@ export function creaturePose(name:string,c:Clips,e:CreatureState):CreaturePose{
   if(walking){
     if(!e.flying&&e.moved!=null&&e.moved<.02&&(e.hitWall||Math.abs(vx)<8))
       return {role:'idle',index:Math.floor(time*7)%c.idle};
-    const phase=(e.flying?e.flightPhase:null)??e.walkPhase;
+    const walk=phaseView?phaseView.walk:e.walkPhase,flight=phaseView?phaseView.flight:e.flightPhase;
+    const phase=(e.flying?flight:null)??walk;
     if(phase!=null&&(e.flying||Math.abs(vx)>6))
       return {role:'walk',index:cycle(c.walk,!e.flying&&vx*e.face<0?-phase:phase)};
-    if(locomotion.has(state))return {role:'walk',index:cell(c.walk,wrap(e.walkPhase??time*1.1))};
+    if(locomotion.has(state))return {role:'walk',index:cell(c.walk,wrap(walk??time*1.1))};
     return {role:'walk',index:Math.floor(time*13)%c.walk};
   }
-  if(name==='bat'&&e.flying&&e.flightPhase!=null&&locomotion.has(state)&&(e.stun??0)<=0)
-    return {role:'walk',index:cycle(c.walk,e.flightPhase)};
+  const flight=phaseView?phaseView.flight:e.flightPhase;
+  if(name==='bat'&&e.flying&&flight!=null&&locomotion.has(state)&&(e.stun??0)<=0)
+    return {role:'walk',index:cycle(c.walk,flight)};
   if(name==='spider'&&state==='chase'&&Math.abs(vx)<8){
     const landing=time-(e.recoverAt??-Infinity);
     if(landing>=0&&landing<.2)return {role:'attack',index:Math.min(c.attack-1,10+Math.floor(landing/.2*3))};
