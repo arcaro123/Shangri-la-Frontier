@@ -22,9 +22,9 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
   const q=new URLSearchParams('classe=tanc&j='+sword+'&k=tom_llamps&e=barrera&r=cura&mode=legend');
   const modern=routeLayout!=='classic',sparse=hasFlatArenas(routeLayout);
   const fixture=worldFixture({...fromQuery(base,q),movementProfile:'agile',weaponFootwork:modern},r,q);
-  // This driver checks routes, not encounter balance. Use the same
-  // training health in classic rooms as in the modern layouts.
-  fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
+  // The classic King's arena, like the modern routes, is a traversal
+  // check; it gets the same training health without changing player balance.
+  if(modern||n===5||n===7)fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
   const g=new Expedition(fixture,r,[...journey.completed].join(','),journey,modern),a=g.arena,p=a.p;
   a.enemyPolish=fieldTactics;
   let last=new Set<Action>(),waypoint=1,timeout=0;
@@ -40,6 +40,8 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     const [tx,ty]=r.points[current],x=(tx+.5)*TILE,y=ty*TILE;
     const dx=x-p.cx,dy=y-(p.y+p.h);
     const feet=p.y+p.h;
+    const offsetDescent=routeLayout.startsWith('compact')&&r.points[prev][0]!==tx&&Math.abs(dx)<6*TILE&&dy>5
+      ?r.climbs?.find(l=>l.bend&&l.x===x&&l.low===y&&l.high<=feet):undefined;
     const prevY=r.points[prev][1]*TILE;
     const via=sparse&&r.points[prev][0]===tx?r.climbs?.find(l=>(l.routeX??l.x)===x&&l.high===Math.min(y,prevY)&&l.low===Math.max(y,prevY)):undefined;
     if(returning&&Math.abs(returning[0]-p.cx)<10&&Math.abs(returning[1]-feet)<5&&p.ground){
@@ -61,7 +63,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
     }
     if(p.hp<=0)throw Error('Defeated between '+prev+' and '+current);
     if(dropEdge&&(feet>dropEdge.from+22||dropEdge.waypoint!==waypoint||g.active))dropEdge=undefined;
-    if(!dropEdge&&timeout>180&&!g.active&&p.ground&&dy>28&&Math.abs(dx)<6*TILE&&
+    if(!dropEdge&&routeLayout.startsWith('compact')&&timeout>180&&!g.active&&p.ground&&dy>28&&Math.abs(dx)<6*TILE&&
       a.tiles.solid(p.cx,feet+2)){
       // Down only drops through one-way decks, never through an earth
       // shelf. Find a reachable lip and stay over it until below the shelf.
@@ -88,7 +90,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
       const dd=e.cx-p.cx,vert=e.cy-p.cy;
       const dist=Math.abs(dd);
       if(dist>distance||dd*p.face<0)keys.add(dd>0?'right':'left');
-      if(timeout>300&&vert< -90&&dist<195){
+      if(timeout>300&&g.active.kind==='boss'&&e.spec.sheet==='ogre'&&vert< -90&&dist<195){
         // Reach a guardian stranded on an upper ledge with both jumps.
         if(p.ground&&!last.has('jump')||!p.ground&&p.airJump>0&&p.vy>=-45&&!last.has('jump')||
           last.has('jump')&&p.vy<(p.airJump>0?-65:0))keys.add('jump');
@@ -141,9 +143,6 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
           const t=(look-climb.high)/(climb.low-climb.high);
           const target=x+Math.round(climb.bend*Math.sin(Math.PI*t)**2)*TILE;
           if(Math.abs(target-p.cx)>8)keys.add(target>p.cx?'right':'left');
-        }else if(climb&&Math.abs(dx)>8){
-          // A fight can push the driver off the connector's centerline.
-          keys.add(dx>0?'right':'left');
         }
         if(!climb){if(Math.abs(dy)>64&&p.ground)g.use(Math.sign(dy))}
         else if(dy<-5&&p.ground&&!last.has('jump'))keys.add('jump');
@@ -157,17 +156,19 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         const target=x+Math.round(lower.bend!*Math.sin(Math.PI*t)**2)*TILE;
         if(Math.abs(target-p.cx)>8)keys.add(target>p.cx?'right':'left');
         if(p.ground&&!last.has('jump'))keys.add('jump');
-      }else if(modern&&r.points[prev][0]!==tx&&Math.abs(dx)<6*TILE&&dy>5&&r.climbs?.some(l=>
-        l.x===x&&l.low===y&&l.high<=feet)){
+      }else if(offsetDescent){
         // The side stair can start off-centre. Follow the bent shaft
         // down instead of jumping back onto the shelf it goes around.
-        const lower=r.climbs.find(l=>l.x===x&&l.low===y&&l.high<=feet)!;
+        const lower=offsetDescent;
         const t=Math.max(0,Math.min(1,(feet+42-lower.high)/(lower.low-lower.high)));
         const target=x+Math.round((lower.bend??0)*Math.sin(Math.PI*t)**2)*TILE;
         if(Math.abs(target-p.cx)>7)keys.add(target>p.cx?'right':'left');
         keys.add('down');
+      }else if(modern&&r.points[prev][0]!==tx&&Math.abs(dx)<14&&dy>5&&r.climbs?.some(l=>
+        l.x===x&&l.low>=y&&l.high<=feet)){
+        if(dy>Math.max(3,Math.max(0,p.vy)/60+1))keys.add('down');
       }else if(Math.abs(dx)>5)keys.add(dx>0?'right':'left');
-      if(p.ground&&p.hitWall&&Math.abs(dx)>20&&!keys.has('down'))keys.add('jump');
+      if(p.ground&&p.hitWall&&Math.abs(dx)>20&&!offsetDescent)keys.add('jump');
       if(!via&&last.has('jump')&&p.vy<0)keys.add('jump');
     }
     if(!g.transit.riding&&!g.active){
