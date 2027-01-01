@@ -1,6 +1,9 @@
+import {readFileSync} from 'node:fs';
 import {describe,expect,it} from 'vitest';
+import {Arena} from '../src/world/arena';
+import type {Fixture} from '../src/core/types';
 import {drawMaterialImpacts} from '../src/rendering/material-impact';
-import {impactMaterial,rememberImpact,IMPACT_LIFE,MAX_IMPACTS,type MaterialImpact} from '../src/combat/material-contact';
+import {impactGesture,impactMaterial,rememberImpact,IMPACT_LIFE,MAX_IMPACTS,type MaterialImpact} from '../src/combat/material-contact';
 
 const sample:MaterialImpact={x:170,y:190,face:1,born:16,material:'iron',weight:1,seed:103};
 function paint(events:readonly MaterialImpact[],tick:number,reduced=false,px=100,py=100){
@@ -37,4 +40,34 @@ describe('Material-aware contact presentations',()=>{
     expect(out).toEqual(paint(q,60));
     expect(out.length).toBeLessThan(MAX_IMPACTS*30);
   });
+});
+
+it('makes a dagger brief, a mace heavy, and separates piercing from magic',()=>{
+  const {weapons}=JSON.parse(readFileSync('public/fixture/fixture.json','utf8'));
+  const keys=['daga','maca','arc','tom_llamps'] as const;
+  const gestures=keys.map(id=>impactGesture(weapons[id]));
+  expect(gestures).toEqual(['cut','crush','pierce','pulse']);
+  const hits=gestures.map(gesture=>({...sample,gesture}));
+  expect(new Set(hits.map(hit=>JSON.stringify(paint([hit],17)))).size).toBe(4);
+  expect(paint([hits[1]],22).length).toBeGreaterThan(paint([hits[0]],22).length);
+  expect(paint([hits[0]],28)).toHaveLength(0);
+  expect(paint([hits[1]],28).length).toBeGreaterThan(0);
+  const a=paint([hits[1]],17,true);
+  expect(a).toEqual(paint([hits[0]],17,true));
+  expect(a.every(([operation])=>operation==='fillStyle'||operation==='fillRect')).toBe(true);
+});
+
+it('threads the weapon gesture from a real arena contact without changing damage',()=>{
+  const base=JSON.parse(readFileSync('public/fixture/fixture.json','utf8')) as Fixture;
+  const hit=(id:string,polish:boolean)=>{
+    const a=new Arena(structuredClone(base));
+    a.enemyPolish=polish;
+    const e=a.enemies[0];
+    e.lastWeapon=id;
+    const hp=e.hp;
+    expect(a.hit(e,5,1,100,[])).toBe(true);
+    return {delta:hp-e.hp,gesture:a.materialImpacts[0]?.gesture,tick:a.materialImpacts[0]?.born};
+  };
+  expect(hit('daga',true)).toEqual({delta:hit('daga',false).delta,gesture:'cut',tick:0});
+  expect(hit('maca',true)).toEqual({delta:hit('maca',false).delta,gesture:'crush',tick:0});
 });

@@ -8,10 +8,13 @@ interface BossPace {
   health: number;
   damage: number;
   chain: boolean;
+  /** Keep original attacks in historical chambers with stepped floors. */
+  distinct?: false;
   rematch?: true;
   firstOgre?: true;
   minesDragon?: true;
   guardOpen?: number;
+  demolition?: true;
 }
 
 // Ordered by the campaign's biomes. Repeat archetypes keep their moves but
@@ -34,7 +37,8 @@ export function bossPace(biome: number, ordinal=0): BossPace {
   // and a little less damage leave time to punish him, particularly on the
   // older routes before the King's second duel. Preserve the threat curve.
   if(biome===5&&ordinal===1)return {...pace,health:735,damage:1.82};
-  if(biome===5||biome===6)return {...pace,damage:pace.damage*.86};
+  if(biome===5)return {...pace,damage:pace.damage*.86,demolition:true};
+  if(biome===6)return {...pace,damage:pace.damage*.86};
   return pace;
 }
 
@@ -43,4 +47,11 @@ export function campaignBoss(base: ActorSpec, scaled: ActorSpec, pace: BossPace,
   // biome-based HP bonus. Seals are applied by the expedition afterwards.
   const health=pace.health*(scaled.maxHp/base.maxHp)/biomeFactor;
   return {...scaled,hp:health,maxHp:health,dmg:pace.damage};
+}
+
+/** Lab duels use the campaign patterns without replacing the selected HP,
+ * difficulty, or damage. The native comparison room does not call this. */
+export function practiceGuardianPace(id:string){
+  const level:Record<string,number>={CapitaBoss:0,DragonBoss:1,SpiderQueen:2,GhostBoss:3,GolemBoss:4,BlackKnight:5,ArchMage:6,KingBoss:5};
+  return bossPace(level[id]??0);
 }

@@ -1,3 +1,4 @@
+import {signature} from './signatures';
 import {clamp} from '../core/types';
 import type {BossKit,Director} from './director';
 
@@ -38,6 +39,28 @@ function* blink(b:Director){
 function* ring(b:Director){
   const e=b.e,ghost=b.kind==='GhostBoss';
   if(ghost)e.vx=e.vy=0;
+  if(b.distinct){
+    if(ghost){
+      // Three echoes expand from a frozen position; the last two are flanks,
+      // not a second wave aimed at the player's new location.
+      const aim=b.a.p.cx,tell=b.warn(.64);
+      signature(b,'echo',aim,66,108,tell,.24);
+      for(const d of [-1,1])signature(b,'echo',aim+d*108,62,108,tell+.48,.24);
+      yield tell;b.a.cues.push('spell');
+      yield .48;b.a.cues.push('spell');
+      yield .54;
+    }else{
+      // The Mag's runes alternate a low band (jump) and a suspended band
+      // (drop or stay low). They never activate together.
+      const [lo,hi]=b.arena,mid=(lo+hi)/2,tell=b.warn(.78);
+      signature(b,'rune',mid,hi-lo-16,28,tell,.20,b.floor);
+      signature(b,'rune',mid,hi-lo-16,49,tell+.89,.21,b.floor-59);
+      yield tell;b.swing=.3;b.a.cues.push('spell');
+      yield .89;b.swing=.3;b.a.cues.push('spell');
+      b.showOpening('Les runes s’apaguen',.68);yield .68;
+    }
+    return;
+  }
   yield b.warn(.6);
   const count=ghost ? (e.hp<e.maxHp*.5 ? 16 : 12) : 14;
   const color=ghost ? [150,190,255] : [255,110,190];
@@ -55,12 +78,15 @@ function* dash(b:Director){
   const e=b.e,p=b.a.p;
   for(let i=0;i<2;i++){
     e.vx=e.vy=0;
+    const aim=[p.cx,p.cy];
     yield b.warn(.45);
-    const dx=p.cx-e.cx,dy=p.cy-e.cy,length=Math.hypot(dx,dy)||1;
+    const dx=(b.distinct?aim[0]:p.cx)-e.cx,dy=(b.distinct?aim[1]:p.cy)-e.cy,length=Math.hypot(dx,dy)||1;
     e.vx=dx/length*560;
     e.vy=dy/length*560;
     b.a.cues.push('dash');
     const start=e.time;
+    if(b.distinct)b.hazard(()=>({x:e.x+e.w*.24,y:e.y+e.h*.26,w:e.w*.52,h:e.h*.48}),
+      .27,e.spec.dmg,0,[156,207,249],'echo');
     yield ()=>!!e.hitWall||e.ground||e.hitCeiling||e.time>start+.7;
     e.vx=e.vy=0;
     yield .2;
@@ -83,19 +109,39 @@ function* vanish(b:Director){
   yield* fade(b,8,true);
   // The boss used to fire on the same tick it became fully visible.
   // Campaign players now get a discrete tell at its new position.
+  if(b.distinct){
+    const aim=b.a.p.cx,tell=b.warn(.62);
+    // A tall apparition slashes the position it saw when it returned.
+    signature(b,'echo',aim,96,162,tell,.26);
+    yield tell;
+    b.swing=.33;b.a.cues.push('spell');
+    yield .26;
+    b.showOpening('Mag exposat',.55);yield .55;
+    return;
+  }
   if(b.pace)yield b.warn(.52);
   for(let wave=0;wave<3;wave++){
     fan(b,1,.2,300,8,[190,215,255]);
     b.a.cues.push('shoot');
     yield .45;
   }
-  if(b.pace){
-    b.showOpening('Mag exposat',.55);
-    yield .55;
-  }else yield .3;
+  if(b.pace){b.showOpening('Mag exposat',.55);yield .55;}else yield .3;
 }
 
 function* barrage(b:Director){
+  if(b.distinct){
+    // Three narrow, accelerating bolts along one direction, one strafe dodge
+    // evades the lot. Alternating rune bands cover a different response.
+    const {e,a}=b;
+    const angle=Math.atan2(a.p.cy-e.cy,a.p.cx-e.cx);
+    yield b.warn(.68);
+    for(let i=0;i<3;i++){
+      b.shoot(angle,255+i*67,8,[193,136,250]);
+      a.cues.push('spell');yield .17;
+    }
+    b.showOpening('El mag baixa el bastó',.49);yield .49;
+    return;
+  }
   yield b.warn(.5);
   for(let wave=0;wave<3;wave++){
     fan(b,2,.22,260,9,[190,120,255]);
@@ -135,7 +181,7 @@ export const arcane:Record<string,BossKit>={
     actions:{ring,dash,vanish}
   },
   ArchMage:{
-    options:()=>['barrage','ring','summon','blink'],
+    options:b=>b.distinct?['barrage','ring','blink']:['barrage','ring','summon','blink'],
     rest,
     idle(b){b.face();b.e.vx=0},
     actions:{barrage,ring,summon,blink}

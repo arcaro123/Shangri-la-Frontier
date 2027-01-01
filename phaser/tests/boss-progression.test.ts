@@ -43,8 +43,10 @@ it.each([1,2] as const)('leaves a separate warning for pillars on layout %s inst
   b.begin('slam');
   for(let i=0;i<80&&!b.swing;i++)b.tickScript(1/60);
   expect(b.swing).toBeGreaterThan(0);
-  expect(a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(2);
-  expect(a.hazards).toHaveLength(0);
+  expect(a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(0);
+  expect(a.hazards.length).toBeGreaterThan(1);
+  expect(a.hazards.every(h=>h.visual==='fault')).toBe(true);
+  expect(a.hazards.at(-1)!.delay).toBeGreaterThan(a.hazards[0].delay!);
   b.e.hp=b.e.maxHp*.2;b.script=null;b.swing=0;b.tele=0;b.special.cool=0;
   b.special.tick(b,1/60);
   expect(b.special.warning).toBeGreaterThan(1.16);

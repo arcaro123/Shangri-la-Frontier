@@ -1,3 +1,4 @@
+import {signature} from './signatures';
 import {bossReleaseWorld} from '../animations/boss-rig';
 /** DragonBoss and KingBoss scripts from bosses.py, with the attack pools
  * installed by boss_identity.py. Director owns phase changes and recovery. */
@@ -49,16 +50,23 @@ const dragon:BossKit={
     *leap(b){
       const {e,a}=b;
       b.face();
+      const aim=a.p.cx;
       yield b.warn(.4);
       b.markMotion('rise',1.25);
       e.vy=-760;
-      e.vx=clamp((a.p.cx-e.cx)/.8,-460,460);
+      e.vx=clamp(((b.distinct?aim:a.p.cx)-e.cx)/.8,-460,460);
       e.ground=false;
       yield .15;
       yield ()=>e.ground;
       e.vx=0;
-      land(b,22,340,1.6,[255,150,90]);
-      yield .55;
+      if(b.distinct){
+        b.landUntil=b.time+.48;
+        b.markMotion('impact',.46);a.impact(e.cx,e.y+e.h);
+        a.cues.push('explode');
+        for(const d of [-1,1])signature(b,'clawfall',e.cx+d*72,69,34,.40,.48,e.y+e.h,.85);
+        b.showOpening('Els flancs cremen: entra pel mig',.95);
+        yield .95;
+      }else{land(b,22,340,1.6,[255,150,90]);yield .55;}
     },
     *breath(b){
       const {e,a}=b;
@@ -91,6 +99,20 @@ const dragon:BossKit={
       yield b.warn(.7);
       b.swing=.42;
       const [lo,hi]=b.arena;
+      if(b.distinct){
+        // Crystal fragments fall from above in the order shown, rather than
+        // rising like the King's spears. Keep the whole lane warned below.
+        const center=clamp(b.a.p.cx,lo+124,hi-124);
+        const dir=b.e.face;
+        for(let i=0;i<3;i++){
+          b.markMotion('cast',.23,i);
+          const x=center+dir*(i-1)*110;
+          b.hazard(()=>({x:x-22,y:b.floor-244,w:44,h:244}),.27,b.e.spec.dmg,.74,
+            [155,220,255],'shards',true);
+          yield .31;
+        }
+        yield .84;return;
+      }
       for(const offset of [-105,0,105]){
         b.markMotion('cast',.23,offset/105+1);
         // Aim each pillar separately and lock its position during the warning.
@@ -119,6 +141,17 @@ const king:BossKit={
     *aimed(b){
       const {a,e}=b;
       e.vx=e.vy=0;
+      if(b.distinct){
+        b.face();
+        const aim=[a.p.cx,a.p.cy];
+        yield b.warn(.76);
+        b.markMotion('cast',.39);b.castUntil=b.time+.38;
+        const [x,y]=bossReleaseWorld(b)??[e.cx,e.cy];
+        const angle=Math.atan2(aim[1]-y,aim[0]-x);
+        a.cues.push('spell');
+        b.shoot(angle,340,15,[255,151,108]);
+        yield .72;return;
+      }
       yield b.warn(.4);
       for(let i=0;i<3;i++){
         b.face();
@@ -167,13 +200,43 @@ const king:BossKit={
         return e.ground||(!b.pace&&(!!e.hitWall||e.hitCeiling))||b.time>start+1.5;
       };
       e.vx=e.vy=0;
-      if(e.ground||!b.pace)land(b,30,360,1.8,[255,90,150]);
+      if(b.distinct&&e.ground){
+        b.landUntil=b.time+.4;b.markMotion('impact',.46);
+        a.impact(e.cx,e.y+e.h);a.cues.push('explode');
+        signature(b,'edict',e.cx,114,82,.35,.25,e.y+e.h);
+      }else if(e.ground||!b.pace)land(b,30,360,1.8,[255,90,150]);
       yield b.pace ? .95 : .6;
     },
     *orbs(b){
       const {a,e}=b,phase=b.phase(),n=10+2*phase;
       b.auto=false;
       e.vx=e.vy=0;
+      if(b.distinct){
+        // Marching royal guards: fixed lanes and a stable, visible opening.
+        // Each rank is announced at the arena edge before it moves.
+        const [lo,hi]=b.arena;
+        const dir=a.p.cx>=e.cx?1:-1;
+        const heights=[20,63,106,149],gap=b.phase()===3?1:0;
+        const tell=b.warn(.82),edge=dir>0?lo+28:hi-28;
+        for(let rank=0;rank<2;rank++){
+          const open=(gap+rank)%3;
+          for(let i=0;i<heights.length;i++)if(i!==open&&i!==open+1){
+            const y=b.floor-heights[i],x=edge;
+            b.hazard(()=>({x:x-12,y:y-9,w:24,h:18}),.01,0,tell+rank*.64,[255,190,126],'edict',true);
+          }
+        }
+        yield tell;
+        for(let rank=0;rank<2;rank++){
+          b.markMotion('cast',.34,rank);a.cues.push('spell');
+          const open=(gap+rank)%3;
+          for(let i=0;i<heights.length;i++)if(i!==open&&i!==open+1){
+            const s=a.shot(edge,b.floor-heights[i],dir*390,0,e.spec.dmg,160,true,24,16,2.4,'bullet');
+            if(s){s.color=[255,190,126];s.bossFx='spell';}
+          }
+          yield .64;
+        }
+        yield .48;return;
+      }
       yield b.warn(.6);
       for(let wave=0;wave<(phase<3?2:3);wave++){
         a.cues.push('shoot');

@@ -1,4 +1,5 @@
 import {approach,clamp,overlap,type Box} from '../core/types';
+import {chooseOgreAttack,clearChargeLane,fieldAttackStage} from './attack-choice';
 import type {Arena} from '../world/arena';
 import type {Enemy} from './enemy';
 
@@ -19,13 +20,16 @@ function strike(e:Enemy,a:Arena,box:Box,factor=1){
 }
 
 function golem(e:Enemy,a:Arena,dt:number,canStart:boolean){
+  const stage=fieldAttackStage(e,a);
   switch(e.state){
     case 'idle':{
       const dx=a.p.cx-e.cx,dy=a.p.cy-e.cy;
       const sees=e.blind<=0&&Math.abs(dx)<420&&Math.abs(dy)<150&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy);
       if(sees){e.face=dx<0?-1:1;e.alert=3}
       e.vx=sees&&Math.abs(dx)>Math.max(86,e.w)&&a.tiles.safeStep(e,e.face)?e.face*52:0;
-      if(sees&&Math.abs(dx)<110&&Math.abs(dy)<90&&e.cool<=0&&canStart){
+      const floorDelta=a.p.y+a.p.h-(e.y+e.h);
+      const lane=stage<2||e.ground&&floorDelta>=-53&&floorDelta<=22;
+      if(sees&&lane&&Math.abs(dx)<110&&Math.abs(dy)<90&&e.cool<=0&&canStart){
         e.enter('windup',.9);
         e.vx=0;
       }
@@ -54,17 +58,24 @@ function golem(e:Enemy,a:Arena,dt:number,canStart:boolean){
   }
 }
 
+const ogreTargets=new WeakMap<Enemy,number>();
 function ogre(e:Enemy,a:Arena,dt:number,canStart:boolean){
-  const dx=a.p.cx-e.cx,distance=Math.abs(dx),bottom=e.y+e.h;
+  const dx=a.p.cx-e.cx,distance=Math.abs(dx),bottom=e.y+e.h,stage=fieldAttackStage(e,a);
   switch(e.state){
     case 'idle':{
-      const sees=distance<360&&Math.abs(a.p.cy-e.cy)<125&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy);
+      const sees=(stage<2||e.blind<=0)&&distance<360&&Math.abs(a.p.cy-e.cy)<125&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy);
       if(sees)e.face=dx<0?-1:1;
       e.vx=sees&&distance>83&&a.tiles.safeStep(e,e.face)?e.face*78:0;
       // The jump recharge only counts down while idle, including approaches.
       e.ogreJumpCooldown=Math.max(0,e.ogreJumpCooldown-dt);
       if(sees&&e.cool<=0&&e.ground&&canStart){
-        if(distance<=e.w/2+62)e.ogreAttack='swing';
+        if(stage>=2){
+          const move=chooseOgreAttack(e,a,stage);
+          if(!move){e.cool=.15;break}
+          e.ogreAttack=move.kind;
+          if(move.kind==='jump')ogreTargets.set(e,move.vx);
+          else ogreTargets.delete(e);
+        }else if(distance<=e.w/2+62)e.ogreAttack='swing';
         else if(distance>105&&distance<245&&e.ogreJumpCooldown<=0)e.ogreAttack='jump';
         else break;
         e.enter('windup',e.ogreAttack==='swing'?.40:.72);
@@ -80,11 +91,13 @@ function ogre(e:Enemy,a:Arena,dt:number,canStart:boolean){
         a.cues.push('heavy');
         const x=e.cx+e.face*e.w*.15-(e.face<0?64:0);
         strike(e,a,{x,y:bottom-78,w:64,h:78},.78);
-      }else if(distance<280&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy)){
-        e.face=dx<0?-1:1;
+      }else if(stage>=2?ogreTargets.has(e)&&e.ground:distance<280&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy)){
+        if(stage<2)e.face=dx<0?-1:1;
         e.ogreJumpCooldown=3;
         e.enter('leap',1.4);
-        e.vx=clamp(dx/.67,-280,280);e.vy=-640;e.ground=false;
+        e.vx=stage>=2?ogreTargets.get(e)!:clamp(dx/.67,-280,280);
+        ogreTargets.delete(e);
+        e.vy=-640;e.ground=false;
         a.cues.push('heavy');
       }else e.enter('recover',.25);
       break;
@@ -111,14 +124,22 @@ function ogre(e:Enemy,a:Arena,dt:number,canStart:boolean){
 }
 
 function minotaur(e:Enemy,a:Arena,dt:number,canStart:boolean){
+  const stage=fieldAttackStage(e,a);
   switch(e.state){
     case 'idle':{
       if(e.hitWall||(e.ground&&!a.tiles.safeStep(e,e.patrolDir)))e.patrolDir*=-1;
       e.vx=e.patrolDir*40;e.face=e.patrolDir;
       const dx=a.p.cx-e.cx;
-      if(e.cool<=0&&Math.abs(dx)<420&&Math.abs(a.p.cy-e.cy)<70&&canStart&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy)){
-        e.face=dx<0?-1:1;e.vx=0;
+      const visible=(stage<2||e.blind<=0)&&Math.abs(dx)<420&&Math.abs(a.p.cy-e.cy)<70&&a.tiles.clear(e.cx,e.cy,a.p.cx,a.p.cy);
+      const dir=dx<0?-1:1;
+      if(e.cool<=0&&visible&&canStart&&(stage<2||e.ground&&clearChargeLane(e,a.p,a.tiles,dir))){
+        e.face=dir;e.vx=0;
         e.enter('windup',.65);
+      }else if(stage>=2&&visible){
+        e.face=dir;
+        e.vx=e.ground&&Math.abs(dx)>95&&a.tiles.safeStep(e,dir)?dir*64:0;
+        // Limit blocked lane checks while skirting uncertain terrain.
+        if(e.cool<=0)e.cool=.13;
       }
       break;
     }

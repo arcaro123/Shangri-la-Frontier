@@ -91,7 +91,17 @@ export class Session{
   constructor(readonly slots:Slots){}
   save(j:Journey,g?:Expedition,map?:Chart){
     if(this.stopped||this.checkpoint||!j.home?.intro||g&&j.completed.has(g.r.id))return;
-    try{this.slots.write(snapshot(j,g,map));this.error=''}
+    this.write(()=>snapshot(j,g,map),g);
+  }
+  /** Called before the next scene opens, so a refresh during the cut cannot
+   * undo the victory over the King or send the player into an older map. */
+  stage(j:Journey,s:Snapshot,g?:Expedition){
+    j.cells=s.cells;j.fragments=s.fragments;j.maxHp=s.maxHp;j.ranks=s.ranks;j.gear=s.gear;j.maxFlasks=s.run?.maxFlasks??j.maxFlasks;
+    this.write(()=>s,g);
+    this.checkpoint=s.run;
+  }
+  private write(state:()=>Snapshot,g?:Expedition){
+    try{this.slots.write(state());this.error=''}
     catch(e){
       this.error=isQuota(e)?'No s’ha pogut desar: el navegador no té espai.':
         e instanceof Error&&e.name==='Error'?e.message:'No s’ha pogut desar. Es conserva l’últim desament.';

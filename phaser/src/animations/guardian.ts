@@ -38,7 +38,7 @@ export interface GuardianState {
   variant?:boolean|number;
 }
 
-type Frame={role:string;index:number};
+type Frame={role:string;index:number;between?:number};
 type Layer=Frame & {alpha:number};
 /** Draw previous first, then this pose. Both opacities are in [0,1]. */
 export type GuardianPose=Layer & {face:number;previous?:Layer};
@@ -57,18 +57,23 @@ function materialFrame(sheet:string,c:Record<string,number>,s:GuardianState):Fra
   const {time,state,age=0,tele=0,warning=0,swing=0,alpha=255}=s;
   const n=c.attack,cut=Math.max(1,Math.min(n-1,6));
   const alert=Math.max(tele,warning);
+  const clip=(role:string,first:number,end:number,progress:number,loop=false):Frame=>{
+    const f=first+Math.max(0,Math.min(.999999,progress))*(end-first);
+    const i=Math.floor(f),next=i+1<end?i+1:loop?first:undefined;
+    return {role,index:i,...s.expressive&&f-i>=.5&&next!==undefined?{between:next}:{}};
+  };
   if(sheet==='mage'&&alpha<255){
     const half=Math.floor(c.special/2),q=alpha/255;
     return {role:'special',index:s.fadeIn?half+index(c.special-half,q):index(half,1-q)};
   }
   if(sheet==='ogre'&&(state==='leap'||state==='land_attack'||state==='windup'&&s.action==='slam')){
-    const i=state==='windup'?index(4,1-tele/Math.max(.01,s.tell??tele)):
-      state==='leap'?4+index(Math.max(1,c.special-8),age/.7):c.special-4+index(4,age/.6);
-    return {role:'special',index:i};
+    return state==='windup'?clip('special',0,4,1-tele/Math.max(.01,s.tell??tele)):
+      state==='leap'?clip('special',4,4+Math.max(1,c.special-8),age/.7):
+      clip('special',c.special-4,c.special,age/.6);
   }
   if(alert>0){
     const total=Math.max(.01,s.tell??alert,s.pulse??0,alert);
-    return {role:'attack',index:index(cut,1-alert/total)};
+    return clip('attack',0,cut,1-alert/total);
   }
   const hurtUntil=s.hurtUntil??0;
   if(hurtUntil>time&&swing<=0&&state!=='charge'&&state!=='leap'&&state!=='land_attack'){
@@ -76,10 +81,12 @@ function materialFrame(sheet:string,c:Record<string,number>,s:GuardianState):Fra
   }
   if(state==='dizzy')return {role:'hurt',index:Math.min(c.hurt-1,Math.floor(age*14))};
   const actionAge=s.actionAge??Infinity;
-  if(sheet==='spider'&&s.script&&s.ground===false)return {role:'attack',index:cut+index(n-cut,.5-(s.vy??0)/1500)};
-  if(state==='charge')return {role:'attack',index:cut+index(n-cut,(age/.8)%1)};
-  if(swing>0||actionAge>=0&&actionAge<.45)return {role:'attack',index:cut+index(n-cut,actionAge/.45)};
-  if(Math.abs(s.vx??0)>6||s.flying&&Math.abs(s.vy??0)>6)return {role:'walk',index:Math.floor(time*12)%c.walk};
+  if(sheet==='spider'&&s.script&&s.ground===false)return clip('attack',cut,n,.5-(s.vy??0)/1500);
+  if(state==='charge')return clip('attack',cut,n,(age/.8)%1,true);
+  // Preserve the exact initial attack cel until half its own duration; the
+  // second half may use a pixel-registered midpoint. No timing is changed.
+  if(swing>0||actionAge>=0&&actionAge<.45)return clip('attack',cut,n,actionAge/.45);
+  if(Math.abs(s.vx??0)>6||s.flying&&Math.abs(s.vy??0)>6)return clip('walk',0,c.walk,(time*12%c.walk)/c.walk,true);
   return {role:'idle',index:Math.floor(time*7)%c.idle};
 }
 
@@ -203,7 +210,8 @@ export function guardianPose(sheet:string,clips:Record<string,number>,s:Guardian
   if(s.dead){
     if(major)return {role:'death',index:Math.min(CELLS-1,Math.floor(age*CELLS/1.45)),face,alpha:age>1.8?0:1};
     const alpha=opacity(Math.floor((clips.death/14+.5-age)*510));
-    return {role:'death',index:Math.min(clips.death-1,Math.floor(age*14)),face,alpha};
+    const i=Math.min(clips.death-1,Math.floor(age*14));
+    return {role:'death',index:i,face,alpha,...s.expressive&&i+1<clips.death&&age*14-i>=.5?{between:i+1}:{}};
   }
   if(major)return (flow??new GuardianFlow()).sample(s);
   return {...materialFrame(sheet,clips,s),face,alpha:opacity(s.alpha??255)};

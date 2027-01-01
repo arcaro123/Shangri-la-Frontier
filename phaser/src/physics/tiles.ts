@@ -25,7 +25,13 @@ export class Tiles{
     return true;
   }
   constructor(readonly grid:string[],readonly size:number){}
-  tile(x:number,y:number){return this.grid[y]?.[x]??'#'}
+  private passageWall?:Box;
+  setPassageWall(box?:Box){this.passageWall=box;}
+  tile(x:number,y:number){
+    const wall=this.passageWall;
+    if(wall&&x>=wall.x&&x<wall.x+wall.w&&y>=wall.y&&y<wall.y+wall.h)return '#';
+    return this.grid[y]?.[x]??'#';
+  }
   solid(x:number,y:number){return this.tile(Math.floor(x/this.size),Math.floor(y/this.size))==='#'}
   clear(ax:number,ay:number,bx:number,by:number){const n=Math.floor(Math.max(Math.abs(bx-ax),Math.abs(by-ay))/16)+1;for(let i=1;i<n;i++)if(this.solid(ax+(bx-ax)*i/n,ay+(by-ay)*i/n))return false;return true}
   safeStep(b:Body,dir:number){

@@ -25,6 +25,7 @@ export class CombatHud{
   for(const node of this.menuNodes){node.setX(x);x-=node.width+8}
  }
  private root:Phaser.GameObjects.Container;
+ hide(){this.root.setVisible(false)}
  private hp:Phaser.GameObjects.Text;
  private boss:Phaser.GameObjects.Text;
  private names:Phaser.GameObjects.Text[];
@@ -117,8 +118,8 @@ export class CombatHud{
  }
  private text(node:Phaser.GameObjects.Text,value:string,color?:string){if(node.text!==value)node.setText(value);if(color&&node.style.color!==color)node.setColor(color)}
  private bar(node:Phaser.GameObjects.Rectangle,w:number,color?:number){if(node.displayWidth!==w)node.displayWidth=w;if(color!==undefined&&node.fillColor!==color)node.setFillStyle(color);node.setVisible(w>0)}
- update(a:Arena,left=0,top=0){
-  this.root.setPosition(left,top);
+ update(a:Arena,left=0,top=0,viewScale=1){
+  this.root.setPosition(left,top).setScale(this.f.width/960*viewScale,this.f.height/540*viewScale);
   const boss=a.guardian??a.director;
   const p=a.p,e=boss?.e??(this.f.exploring?undefined:a.enemies.find(enemy=>!enemy.dead)??a.enemies[0]),frac=Math.max(0,Math.min(1,p.hp/p.maxHp)),bossFrac=e?Math.max(0,Math.min(1,e.hp/e.maxHp)):0,shown=Math.max(0,Math.min(1,p.shownHp/p.maxHp));
   this.bar(this.shown,Math.floor(shown*270));

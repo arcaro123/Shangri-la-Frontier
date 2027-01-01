@@ -199,8 +199,10 @@ export class Landscape{
   private used=0;
   private tileX=NaN;
   private tileY=NaN;
+  private cols=20;
+  private rows=12;
 
-  constructor(private readonly scene:Phaser.Scene,private readonly r:Region,hazards:readonly BiomeHazard[]=[],hoist:readonly Point[]=[]){
+  constructor(private readonly scene:Phaser.Scene,private readonly r:Region,private readonly hazards:readonly BiomeHazard[]=[],hoist:readonly Point[]=[]){
     const lift=hoist.map(([x,y])=>sceneryBox(x,y,36,83));
     const spacing=new ScenerySpacing([...fieldReservations(r,hazards),...lift]);
     this.parts=alcoves(scene,r,spacing);
@@ -270,8 +272,8 @@ export class Landscape{
   private refresh(tx:number,ty:number){
     this.tileX=tx;this.tileY=ty;this.used=this.lit=0;this.fires.length=0;
     const {r}=this;
-    this.terrainBackdrop.draw(tx,ty);
-    for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
+    this.terrainBackdrop.draw(tx,ty,this.cols,this.rows);
+    for(let y=ty;y<=ty+this.rows;y++)for(let x=tx;x<=tx+this.cols;x++){
       const tile=r.grid[y]?.[x]??'#',theme=biome(r,x);
       // The baked air tiles contain the old fixed wall image. Leave the new
       // room layer visible and keep only the actual platform/spike art.
@@ -285,7 +287,7 @@ export class Landscape{
     }
     for(const p of this.parts){
       const {x,y}=p;
-      if(x<tx*TILE-310||x>tx*TILE+WIDTH+180||y<ty*TILE-200||y>ty*TILE+HEIGHT+180)continue;
+      if(x<tx*TILE-310||x>(tx+this.cols)*TILE+180||y<ty*TILE-200||y>(ty+this.rows)*TILE+180)continue;
       const image=this.paint(p.theme,p.frame,x,y,p.depth);
       if(!p.glow&&!['prop-chain','prop-banner'].includes(p.frame))continue;
       let glow:Image|undefined;
@@ -301,22 +303,28 @@ export class Landscape{
     for(let i=this.lit;i<this.lights.length;i++)this.lights[i].setVisible(false);
   }
 
-  draw(left:number,top:number,time:number,px:number,py:number){
+  draw(left:number,top:number,time:number,px:number,py:number,width=WIDTH,height=HEIGHT){
     const tx=Math.floor(left/TILE),ty=Math.floor(top/TILE);
-    if(tx!==this.tileX||ty!==this.tileY)this.refresh(tx,ty);
-    this.terrainBackdrop.atmosphere.draw(left,top,time);
+    const cols=Math.ceil(width/TILE),rows=Math.ceil(height/TILE)+1;
+    if(tx!==this.tileX||ty!==this.tileY||cols!==this.cols||rows!==this.rows){
+      this.cols=cols;this.rows=rows;this.refresh(tx,ty);
+    }
+    this.terrainBackdrop.atmosphere.draw(left,top,time,px,py);
+    if(this.r.theme==='mines')this.terrainBackdrop.drawCartLight(this.hazards,left,top);
     this.terrainBackdrop.ceiling.draw(left,top,time);
     this.terrainBackdrop.floorDetails.draw(left,top);
     this.terrainBackdrop.living.draw(left,top,time,px,py);
     const exterior=this.r.exterior;
-    const seen=!!exterior&&left<exterior[1]*TILE&&left+WIDTH>exterior[0]*TILE;
+    const seen=!!exterior&&left<exterior[1]*TILE&&left+width>exterior[0]*TILE;
     const fraction=Math.max(0,Math.min(1,top/Math.max(1,this.r.h*TILE-HEIGHT)));
     for(const {a,b,speed,w,h,name} of this.skies){
-      const x=left-((Math.floor(left*(prefs.reduceMotion?speed*.40:speed))%w+w)%w);
-      const y=top-Math.floor((h-HEIGHT)*fraction);
+      const scale=Math.max(1,width/w,height/h),period=w*scale;
+      const x=left-((Math.floor(left*(prefs.reduceMotion?speed*.40:speed))%period+period)%period);
+      const y=top-Math.floor((h*scale-height)*fraction);
+      a.setScale(scale);b.setScale(scale);
       const visible=name!=='exterior'||seen;
       a.setVisible(visible).setPosition(x,y);
-      b.setVisible(visible&&x+w<left+WIDTH+1).setPosition(x+w,y);
+      b.setVisible(visible&&x+period<left+width+1).setPosition(x+period,y);
     }
     for(const {image,glow,part} of this.fires){
       if(part.lamp!==undefined){

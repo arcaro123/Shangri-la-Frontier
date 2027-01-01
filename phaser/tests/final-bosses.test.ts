@@ -181,7 +181,7 @@ describe('Final guardian scripts',()=>{
     }
   });
 
-  it('a campaign dive that clips a wall only produces its shockwave on actual floor contact',()=>{
+  it('a campaign dive that clips a wall only marks its landing strike on actual floor contact',()=>{
     const b=setup(king,1);
     Object.assign(b,{pace:bossPace(5)});
     b.begin('dive');
@@ -195,7 +195,9 @@ describe('Final guardian scripts',()=>{
     b.e.ground=true;
     advance(b,1);
     expect(b.motion?.kind).toBe('impact');
-    expect(b.a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(2);
+    expect(b.a.shots.filter(s=>s.active)).toHaveLength(0);
+    expect(b.a.hazards).toHaveLength(1);
+    expect(b.a.hazards[0]).toMatchObject({visual:'edict',delay:.35});
   });
 
   it('keeps animated feet above the floor, whether grounded or still descending',()=>{

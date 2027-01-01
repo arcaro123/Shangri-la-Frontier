@@ -49,11 +49,21 @@ export function clampChartCenter([x,y]:Point,b:Bounds|undefined,fallback:Point):
 
 /** Screen-only offset; the tether still points at the exact map cell. */
 export function separatePin([x,y]:Point,occupied:readonly Point[],w:number,h:number,important:boolean):Point|undefined{
-  const open=(a:number,b:number)=>occupied.every(([px,py])=>(a-px)**2+(b-py)**2>=17**2);
+  const inset=11;
+  const inside=(a:number,b:number)=>a>=inset&&a<=w-inset&&b>=inset&&b<=h-inset;
+  const open=(a:number,b:number)=>inside(a,b)&&occupied.every(([px,py])=>(a-px)**2+(b-py)**2>=21**2);
   if(open(x,y))return [x,y];
-  if(!important)return;
+  if(!important||w<2*inset||h<2*inset)return;
+  x=Math.max(inset,Math.min(w-inset,x));y=Math.max(inset,Math.min(h-inset,y));
+  if(open(x,y))return [x,y];
   for(const [dx,dy] of [[21,0],[-21,0],[0,21],[0,-21],[16,16],[-16,16],[16,-16],[-16,-16]]){
-    const a=x+dx,b=y+dy;
-    if(a>=10&&a<=w-10&&b>=10&&b<=h-10&&open(a,b))return [a,b];
+    const a=x+dx,b=y+dy;if(open(a,b))return [a,b];
   }
+}
+
+/** In an overview one tile can be less than a screen pixel. Keep outlines
+ * finer than the corridors so narrow explored paths don't turn into walls. */
+export function chartStrokeWidths(scale:number){
+  return {outer:Math.min(4.4,scale*1.18),wall:Math.min(2,scale*.54),
+    deck:Math.min(2.2,scale*.55),edge:Math.min(1.25,scale*.4)};
 }

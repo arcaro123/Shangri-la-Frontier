@@ -20,11 +20,11 @@ export function sampleGuardian(b:Director,flow:GuardianFlow,expressive=false):Gu
     phase,phaseChange:b.phaseChange,variant:b.variant,flash:e.flash,
     castUntil:b.castUntil,landUntil:b.landUntil,recoverUntil:b.recoverUntil
   },flow);
-  function layer(s:{role:string;index:number;alpha:number}):Layer{
+  function layer(s:{role:string;index:number;alpha:number;between?:number}):Layer{
     const sheet=b.major?'motion/'+n+'_'+phase+'_'+s.role:
       (a.f.art[n+'_'+s.role]?'':'motion/')+n+'_'+s.role;
     const geo=a.f.geometry[n];
-    const pose:Pose={sheet,index:s.index,scale:1,anchor:[.5,.5]};
+    const pose:Pose={sheet,index:s.index,scale:1,anchor:[.5,.5],...s.between!==undefined?{between:s.between}:{}};
     if(n==='dragon'){
       pose.scale=230/144;pose.scaleY=192/120;pose.anchor[1]=1-11/120;
     }else if(n==='king'){

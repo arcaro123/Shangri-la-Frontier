@@ -13,6 +13,7 @@ import {finalBosses} from './final';
 import {ground} from './ground';
 import {Special} from './special';
 import {adaptiveAttack} from './adaptive';
+import {observeAttack} from './attack-context';
 
 type Script=Generator<number|(()=>boolean),void,unknown>;
 export interface BossKit{
@@ -49,6 +50,8 @@ export class Director{
     this.opening={label,duration,until:this.time+duration};
   }
   motion?:MotionBeat;
+  /** Rendering timestamp; never affects attacks, loot or collision. */
+  pounceContactAt=-Infinity;
   markMotion(kind:MotionKind,duration:number,accent=0){
     this.motion={kind,start:this.time,duration,accent};
   }
@@ -62,6 +65,7 @@ export class Director{
     this.major=kind==='DragonBoss'||kind==='KingBoss';
   }
 
+  get distinct(){return !!this.pace&&this.pace.distinct!==false}
   get time(){return this.e.time}
   get arena():[number,number]{return this.e.spec.arena??[0,this.a.f.width]}
   get floor(){return this.a.f.floor}
@@ -84,8 +88,12 @@ export class Director{
       dmg,160,true,radius*2,radius*2,4,'bullet');
     if(shot){shot.color=color;if(this.kind==='KingBoss'&&(this.action==='aimed'||this.action==='orbs'))shot.bossFx='spell';}
   }
-  hazard(box:()=>Box,life:number,dmg:number,delay=0,color?:number[],visual?:Hazard['visual']){
-    this.a.hazards.push(visual?{box,life,dmg,delay,color,visual}:{box,life,dmg,delay,color});
+  hazard(box:()=>Box,life:number,dmg:number,delay=0,color?:number[],visual?:Hazard['visual'],useActorClock=false){
+    const h:Hazard=visual?{box,life,dmg,delay,color,visual}:{box,life,dmg,delay,color};
+    if(useActorClock&&delay>0){
+      const until=this.time+delay;h.maxDelay=delay;h.arming=()=>until-this.time;
+    }
+    this.a.hazards.push(h);
   }
   summon(key:string,x:number,bottom:number,size?:EnemySize){
     this.a.summon(key,x,bottom,size);
@@ -94,7 +102,7 @@ export class Director{
   begin(key:string){
     if(!Object.hasOwn(this.kit.actions,key))throw new Error(this.kind+' no té cap atac '+key);
     const action=this.kit.actions[key];
-    this.action=key;this.motion=undefined;this.opening=undefined;this.breathRecoverUntil=0;
+    this.action=key;this.pounceContactAt=-Infinity;this.motion=undefined;this.opening=undefined;this.breathRecoverUntil=0;
     this.history=[...this.history,key].slice(-3);
     if(this.major)this.variant=!this.variant;
     this.script=action(this);
@@ -112,12 +120,9 @@ export class Director{
           ? this.a.enemies.filter(e=>!e.dead&&!e.spec.boss&&e.spec.sheet==='spider').length<4
           : this.a.enemies.filter(e=>!e.dead&&e.summoner===this.e).length<3
       ));
-      const situation={
-        distance:Math.abs(p.cx-this.e.cx),
-        playerAirborne:!p.ground&&p.y+p.h<this.floor-54,
-        nearWall:Math.min(this.e.x-left,right-this.e.x-this.e.w)<90,
-      };
-      this.begin(adaptiveAttack(this.kind,eligible.length?eligible:options,this.history,situation,this.random()));
+      const situation=observeAttack(this.e,p,{left,right,floor:this.floor,
+        clear:(...line)=>this.a.tiles.clear(...line)});
+      this.begin(adaptiveAttack(this.kind,eligible.length?eligible:options,this.history,situation,this.random(),this.distinct));
       return;
     }
     const recent=this.history.slice(-2);
@@ -207,7 +212,11 @@ export class Director{
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
     if(!hold){this.special.tick(this,worldDt);this.tickScript(dt)}
     if(!e.flying)e.vy=Math.min(a.f.maxFall,e.vy+a.f.gravity*dt);
+    const ground=e.ground;
     a.tiles.move(e,dt);
+    if(this.kind==='SpiderQueen'&&this.action==='pounce'&&this.script&&this.tele<=0&&
+      this.pounceContactAt===-Infinity&&!ground&&e.ground)
+      this.pounceContactAt=this.time;
     const [left,right]=this.arena;
     e.x=clamp(e.x,left+4,right-e.w-4);
   }

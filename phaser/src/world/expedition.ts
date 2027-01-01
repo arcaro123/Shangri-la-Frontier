@@ -1,3 +1,5 @@
+import {contact} from '../combat/attack';
+import {lastCaveExit,wallFallTime,wallOpensAt,kingWallHits} from './king-passage';
 import {chestChoice,curseChest,equippedSkills,type ChestChoice,type SkillSlot} from './chest-choice';
 import {guardianReward} from '../weapons/guardian-arms';
 import {bossPace,campaignBoss} from '../bosses/progression';
@@ -8,13 +10,13 @@ import {applyLegacy} from '../progression/guild';
 import {blackSunId} from '../weapons/black-sun';
 import type {Refuge} from '../campaign/refuge';
 import type {Journey} from '../campaign/journey';
-import {clamp,type Action,type ActorSpec,type Fixture,type Input} from '../core/types';
+import {clamp,overlap,type Action,type ActorSpec,type Box,type Fixture,type Input} from '../core/types';
 import {Enemy,type EnemyBounds} from '../enemies/enemy';
 import {combatProfile,difficulty} from '../enemies/difficulty';
 import {hangSpider} from '../enemies/jumpers';
 import {challenge} from '../bosses/challenge';
 import {Arena} from './arena';
-import {TILE,isCompact,type Landmark,type Region,type Point,type Spawn} from './region';
+import {TILE,isCompact,hasFlatArenas,type Landmark,type Region,type Point,type Spawn} from './region';
 import {Transit} from './transit';
 import {keyName} from '../ui/preferences';
 import {BiomeHazards} from './biome-hazards';
@@ -179,6 +181,80 @@ export class Expedition{
     this.secretFeedback('reward');
   }
   encounter=-1;departure=false;refuge?:Refuge;
+  wallFall=-1;
+  wallHits=0;
+  wallStrike?:{x:number;y:number;age:number};
+  private wallStrikeTick=-60;
+  private strikeKingWall(box:Box,once?:(wall:Box)=>boolean){
+    const gate=this.r.kingPassage,a=this.arena,p=a.p;
+    if(!gate||!this.cleared.has(gate.boss)||this.wallFall>=0||this.departure||p.hp<=0)return false;
+    const wall={x:gate.x,y:gate.floor-gate.height,w:gate.width,h:gate.height};
+    if(!overlap(box,wall)||once&&!once(wall))return false;
+    // A fan of arrows or a blast off its own projectile is one impact.
+    if(a.ticks-this.wallStrikeTick<12)return true;
+    this.wallStrikeTick=a.ticks;
+    this.wallHits++;
+    this.wallStrike={x:gate.x+4,y:clamp(box.y+box.h/2,wall.y+10,gate.floor-11),age:0};
+    a.impact(this.wallStrike.x,this.wallStrike.y);
+    a.cues.push(this.wallHits===kingWallHits?'explode':'hit_armor');
+    if(this.wallHits>=kingWallHits)this.wallFall=0;
+    return true;
+  }
+  private canKickKingWall(){
+    const gate=this.r.kingPassage,p=this.arena.p;
+    return !!gate&&this.wallFall<0&&this.cleared.has(gate.boss)&&p.ground&&p.cx<=gate.x&&gate.x-p.cx<48&&p.kit.every(id=>{
+      const w=this.f.weapons[id];return w.kind!=='melee'&&!!w.ammo&&(p.ammo[id]??p.ammoMax(id))<1;
+    });
+  }
+  private bindKingPassage(){
+    if(!this.r.kingPassage)return;
+    const a=this.arena,feature=a.hitFeature;
+    a.hitFeature=(box,attack)=>{
+      feature?.(box,attack);
+      this.strikeKingWall(box,wall=>contact(attack,box,'@king-arena-wall',wall));
+    };
+    a.hitStructure=box=>this.strikeKingWall(box);
+  }
+  kingCorpse?:Point;
+  get kingWallClosed(){return !!this.r.kingPassage&&this.wallFall<wallOpensAt}
+  private setKingWall(closed:boolean){
+    const gate=this.r.kingPassage;
+    if(!gate)return;
+    this.arena.tiles.setPassageWall(closed?{
+      x:gate.x/TILE,y:(gate.floor-gate.height)/TILE,w:gate.width/TILE,h:gate.height/TILE
+    }:undefined);
+  }
+
+  restoreKingPassage(remembered?:Point,hits=0){
+    const gate=this.r.kingPassage;
+    if(!gate||!this.cleared.has(gate.boss))return;
+    this.wallHits=hits;
+    if(this.wallHits>=kingWallHits){this.wallFall=wallFallTime;this.setKingWall(false);}
+    const o=this.r.objects[gate.boss],base=this.f.bosses?.KingBoss;
+    if(!base||this.arena.director?.kind==='KingBoss')return;
+    const floor=gate.floor,x=clamp(remembered?.[0]??o.x,o.left!+base.w/2,o.right!-base.w/2);
+    const corpse=new Enemy({...base,x:x-base.w/2,y:floor-base.h,arena:[o.left!,o.right!]},this.f.seed);
+    corpse.hp=0;corpse.enter('dead',0);corpse.age=2;corpse.ground=true;
+    this.kingCorpse=[x,floor];this.arena.enemies.push(corpse);
+    this.f.guardianId='KingBoss';this.f.floor=floor;
+    this.arena.bindGuardian(corpse,bossPace(5,1));
+  }
+  private stepKingPassage(dt:number){
+    const gate=this.r.kingPassage,a=this.arena,p=a.p;
+    if(!gate||!this.cleared.has(gate.boss)||p.hp<=0||this.departure)return;
+    if(this.wallStrike)this.wallStrike.age+=dt;
+    const aligned=Math.abs((p.y+p.h)-gate.floor)<100;
+    if(this.wallFall>=0&&this.wallFall<wallFallTime){
+      this.wallFall=Math.min(wallFallTime,this.wallFall+dt);
+      if(this.wallFall>=wallOpensAt)this.setKingWall(false);
+    }
+    // Leave control through the last weapon recovery and the wall's initial
+    // collapse. The King sequence starts here, not at a hidden portal.
+    if(this.wallFall>=wallFallTime&&this.unlocked&&!this.active&&aligned&&p.ground&&
+      p.cx>=gate.x-280&&p.cx<=gate.exitX+75){
+      this.rewards.settle();this.departure=true;
+    }
+  }
   private serial=0;
   private vault?:Enemy;
   private hearts=0;
@@ -195,6 +271,7 @@ export class Expedition{
     }
     this.initial=f.actors;
     this.arena=new Arena(f);
+    this.setKingWall(true);
     if(journey?.freeArrivalHp!==undefined){
       const p=this.arena.p;p.hp=p.shownHp=Math.min(p.maxHp,journey.freeArrivalHp);
       delete journey.freeArrivalHp;
@@ -206,6 +283,7 @@ export class Expedition{
     this.hazards=new BiomeHazards(r);
     this.sites=new Sites(r,f.fracture??0,!!journey?.free);
     this.features=new Features(this);
+    this.bindKingPassage();
     this.hoist=guildHoist(r,this.hazards.items);
     this.rewards=new Rewards(this);
     this.checkpoint=r.start;
@@ -247,8 +325,9 @@ export class Expedition{
     this.f.actors=this.initial;
     this.f.kit=[...old.p.kit];
     this.arena=new Arena(this.f);
+    this.setKingWall(this.kingWallClosed);
     if(old.p.ammo[blackSunId]!==undefined)this.arena.p.ammo[blackSunId]=old.p.ammo[blackSunId];
-    this.features.bind();this.rewards.bind();this.hazards.reset();
+    this.features.bind();this.bindKingPassage();this.rewards.bind();this.hazards.reset();
     if(this.journey?.home)this.journey.home.defeats++;
     const p=this.arena.p;
     p.hp=p.shownHp=p.maxHp+=this.hearts*20;
@@ -276,7 +355,8 @@ export class Expedition{
     }
     const base=this.f.bosses![o.id!];
     const ordinal=this.r.objects.slice(0,i).filter(o=>o.kind==='boss').length;
-    const pace=bossPace(this.r.id,ordinal);
+    const standard=bossPace(this.r.id,ordinal);
+    const pace=hasFlatArenas(this.r.routeLayout)?standard:{...standard,distinct:false as const};
     const tier=this.f.difficultyRules?.tiers[this.r.id]??0;
     const factor=this.f.practice&&this.f.modifiers?.ascension&&base.sheet!=='dragon'&&base.sheet!=='king'?1+.3*tier:1;
     const spec=largeGuardian(campaignBoss(base,combatProfile(this.f,base),pace,factor),o.id!);
@@ -328,7 +408,8 @@ export class Expedition{
         const found=relic&&Object.hasOwn(this.f.weapons,relic.id)?relic:undefined;
         const h=this.journey?.home, reward=found?guardianLoot(this.f,h,found.id,this.r.seed):undefined;
         if(reward?.item)this.weaponLoot.spawn({kind:'chest',x:o.x,y:o.y},reward.item.id,reward.item);
-        const gate=this.unlocked?'Portal obert':this.bossesCleared&&this.r.exitKey?'Busca la clau del bioma':'';
+        if(o.id==='KingBoss'&&this.r.kingPassage&&boss)this.kingCorpse=[boss.cx,this.r.kingPassage.floor];
+        const gate=o.id==='KingBoss'&&this.r.kingPassage?'Trenca el mur de la dreta':this.unlocked?'Portal obert':this.bossesCleared&&this.r.exitKey?'Busca la clau del bioma':'';
         const loot=reward?.item
           ? (reward.first?'Arma del guardià':'Botí temperat')+' · '+this.f.weapons[reward.item.id].name
           : 'Guardià derrotat';
@@ -350,7 +431,7 @@ export class Expedition{
     const {p,tiles}=this.arena;
     let best=-1,score=Infinity;
     for(const [i,o] of this.r.objects.entries()){
-      if(o.kind==='retired-cache'||o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||o.reward?.pillars||this.cleared.has(i))continue;
+      if(o.id===lastCaveExit||o.kind==='retired-cache'||o.kind==='trap'||o.kind==='boss'||o.kind==='ambush'||o.reward?.pillars||this.cleared.has(i))continue;
       if(o.kind==='lore'&&(!this.transit.found.size||(!this.solved&&(o.id==='return'||o.id==='vault'))))continue;
       const dx=Math.abs(p.cx-o.x),dy=Math.abs(p.cy-o.y+24);
       if(dx>(o.kind==='lore'?38:55)||dy>48||dx+dy>=score||!tiles.clear(p.cx,p.cy,o.x,o.y-24))continue;
@@ -374,6 +455,7 @@ export class Expedition{
     if(nearby)return keyName('KeyG')+'   '+(nearby.pillar===undefined?'Compara les armes':this.f.weapons[nearby.gear.id].name+' · Compara');
     const skill=this.nearbySkill();
     if(skill)return keyName('KeyG')+'   '+(this.f.skills?.[skill.skill]?.name??'Habilitat')+' · Compara';
+    if(this.canKickKingWall())return keyName('KeyG')+'   Dona una puntada al mur';
     const o=this.r.objects[this.nearest()];
     const l=this.transit.near(p);
     if(l&&o?.kind!=='chest'){
@@ -457,6 +539,7 @@ export class Expedition{
     const i=this.nearest(),o=this.r.objects[i];
     if((dir||o?.kind!=='chest')&&this.transit.use(p,dir)){a.cues.push('lift');if(!this.transit.riding)this.say('L’ascensor és de camí · Espera a la marca',2);return true}
     if(dir)return false;
+    if(this.canKickKingWall()&&this.strikeKingWall({x:p.cx,y:p.cy-5,w:50,h:30}))return true;
     if(!o)return this.features.use()||useHoist(this);
     if(o.kind==='bench'){
       if(!this.rested&&this.journey?.equipped.has('seed')){this.cells+=10;this.rested=true}
@@ -521,6 +604,7 @@ export class Expedition{
     this.rewards.update(dt);
     if(!this.transit.riding){this.pitfalls.step(a,dt);this.features.step(dt)}
     if(p.hp>0)this.encounters();
+    this.stepKingPassage(dt);
     this.hazards.step(a,dt,!!this.active||this.transit.riding||this.departure);
     if(this.hazards.notice)this.say(this.hazards.notice,2.4);
     this.stepSecret(dt,input);

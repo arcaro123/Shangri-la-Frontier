@@ -17,6 +17,7 @@ export interface CreatureState {
 }
 type Clips=Readonly<Record<string,number>>;
 export type CreaturePose={role:'idle'|'walk'|'attack'|'special'|'hurt'|'death';index:number};
+export type CreatureCadence={next:number;fraction:number};
 
 const attacks=new Set(['windup','attack','slam','swoop','air','drop','charge','pounce','leap','land_attack']);
 const locomotion=new Set(['idle','walk','chase','return','drift','patrol']);
@@ -24,10 +25,6 @@ const activeDuration:Clips={knight:.2,skeleton:.16,golem:.35,ogre:.24,spider:.45
 const fraction=(value:number)=>clamp(value,0,1);
 const cell=(count:number,q:number)=>clamp(Math.floor(q*count),0,count-1);
 const wrap=(phase:number)=>phase-Math.floor(phase);
-function cycle(n:number,phase:number){
-  // The neutral bookends are not part of a moving stride.
-  return n>3?1+cell(n-2,wrap(phase)):cell(n,wrap(phase));
-}
 function release(e:CreatureState){
   const age=e.time-(e.shotAt??-Infinity);
   return e.state==='idle'&&age>=0&&age<.42?age:null;
@@ -59,20 +56,32 @@ export function creatureAlpha(name:string,c:Clips,e:CreatureState):number{
  * including full_enemy_animation, vortex_animation and exceptional_enemies.
  * This never starts, cancels or advances a combat action.
  */
-export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Readonly<{walk:number|null;flight:number|null}>):CreaturePose{
+export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Readonly<{walk:number|null;flight:number|null}>,cadence?:CreatureCadence):CreaturePose{
   const {state,time,timer}=e;
+  if(cadence){cadence.next=-1;cadence.fraction=0}
+  const frame=(role:CreaturePose['role'],raw:number,first:number,end:number,loop=false):CreaturePose=>{
+    // Preserve the exact old cel at each integer, with room for one bridge
+    // drawing in its latter half. Never bridge distinct attack phases.
+    const index=clamp(Math.floor(raw),first,end);
+    if(cadence&&raw>=first&&raw<end+1){
+      cadence.next=index<end?index+1:loop?first:-1;
+      cadence.fraction=raw-index;
+    }
+    return {role,index};
+  };
+  const walkCycle=(n:number,phase:number)=>n>3?frame('walk',1+wrap(phase)*(n-2),1,n-2,true):frame('walk',wrap(phase)*n,0,n-1,true);
   const age=e.visualStateAt==null?e.age:Math.max(0,time-e.visualStateAt);
   const duration=e.visualDuration??0;
   const progress=(fallback:number)=>fraction(timer>0&&duration>.011?1-timer/duration:age/fallback);
   const vx=e.vx??0,vy=e.vy??0;
   const cut=Math.min(c.attack-1,name==='archer'?4:6);
 
-  if(state==='dead')return {role:'death',index:Math.min(c.death-1,Math.floor(e.age*14))};
+  if(state==='dead')return frame('death',e.age*14,0,c.death-1);
   // Exceptional actions replace the base selection in the native draw path.
   if(e.variant==='archer'&&state==='n3_reposition')
-    return {role:'walk',index:cell(c.walk,1-fraction(timer/.65))};
+    return frame('walk',(1-fraction(timer/.65))*c.walk,0,c.walk-1);
   if(e.variant==='mage'&&state==='n3_channel')
-    return {role:'attack',index:cell(Math.floor(c.attack/2),1-fraction(timer/.95))};
+    return frame('attack',(1-fraction(timer/.95))*Math.floor(c.attack/2),0,Math.floor(c.attack/2)-1);
   if(state==='bones'){
     const q=timer>.55?(3.5-timer)/.75:timer/.55;
     return {role:'death',index:cell(c.death,q)};
@@ -85,23 +94,22 @@ export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Read
   }
 
   const shot=release(e);
-  if(shot!==null)return {role:'attack',index:cut+cell(c.attack-cut,shot/.42)};
+  if(shot!==null)return frame('attack',cut+(c.attack-cut)*shot/.42,cut,c.attack-1);
   if(name==='ogre'){
     if(state==='windup'&&e.ogreAttack!=='swing')
-      return {role:'special',index:cell(4,progress(.72))};
-    if(state==='leap')return {role:'special',index:Math.min(c.special-5,4+Math.floor(age*10))};
+      return frame('special',4*progress(.72),0,3);
+    if(state==='leap')return frame('special',4+age*10,4,c.special-5);
     if(state==='land_attack'||(state==='recover'&&e.previousState==='land_attack'))
-      return {role:'special',index:c.special-4+cell(4,progress(state==='recover'?.62:.28))};
+      return frame('special',c.special-4+4*progress(state==='recover'?.62:.28),c.special-4,c.special-1);
   }
-  if(state==='windup')return {role:'attack',index:cell(cut,progress(.55))};
+  if(state==='windup')return frame('attack',cut*progress(.55),0,cut-1);
   if(name==='slime'){
     const half=Math.floor(c.special/2);
     if((state==='air'||e.jumpingAttack)&&!e.ground){
       // Vertical speed keeps the compression and stretch aligned with the arc.
-      const index=state==='air'?cell(half,(vy+480)/960):Math.min(half-1,Math.floor(age*15));
-      return {role:'special',index};
+      return frame('special',state==='air'?half*(vy+480)/960:age*15,0,half-1);
     }
-    if(state==='recover')return {role:'special',index:Math.min(c.special-1,half+Math.floor(age*18))};
+    if(state==='recover')return frame('special',half+age*18,half,c.special-1);
   }
   if(name==='mage'&&(state==='fade'||state==='appear')){
     const half=Math.floor(c.special/2);
@@ -109,11 +117,11 @@ export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Read
   }
   if(name==='minotaur'&&state==='dizzy')
     return {role:'special',index:Math.min(c.special-1,Math.floor(age*14))};
-  if(state==='recover')return {role:'attack',index:c.attack-4+cell(4,progress(.45))};
+  if(state==='recover')return frame('attack',c.attack-4+4*progress(.45),c.attack-4,c.attack-1);
   if(attacks.has(state)){
     const full=name==='bat'||name==='spider'||name==='minotaur';
     const end=full?c.attack:Math.max(cut+1,c.attack-3);
-    return {role:'attack',index:cut+cell(end-cut,progress(activeDuration[name]??.4))};
+    return frame('attack',cut+(end-cut)*progress(activeDuration[name]??.4),cut,end-1);
   }
 
   const moving=Math.abs(vx)>6||(e.flying&&Math.hypot(vx,vy)>6);
@@ -124,16 +132,16 @@ export function creaturePose(name:string,c:Clips,e:CreatureState,phaseView?:Read
     const walk=phaseView?phaseView.walk:e.walkPhase,flight=phaseView?phaseView.flight:e.flightPhase;
     const phase=(e.flying?flight:null)??walk;
     if(phase!=null&&(e.flying||Math.abs(vx)>6))
-      return {role:'walk',index:cycle(c.walk,!e.flying&&vx*e.face<0?-phase:phase)};
-    if(locomotion.has(state))return {role:'walk',index:cell(c.walk,wrap(walk??time*1.1))};
-    return {role:'walk',index:Math.floor(time*13)%c.walk};
+      return walkCycle(c.walk,!e.flying&&vx*e.face<0?-phase:phase);
+    if(locomotion.has(state))return frame('walk',wrap(walk??time*1.1)*c.walk,0,c.walk-1,true);
+    return frame('walk',(time*13)%c.walk,0,c.walk-1,true);
   }
   const flight=phaseView?phaseView.flight:e.flightPhase;
   if(name==='bat'&&e.flying&&flight!=null&&locomotion.has(state)&&(e.stun??0)<=0)
-    return {role:'walk',index:cycle(c.walk,flight)};
+    return walkCycle(c.walk,flight);
   if(name==='spider'&&state==='chase'&&Math.abs(vx)<8){
     const landing=time-(e.recoverAt??-Infinity);
-    if(landing>=0&&landing<.2)return {role:'attack',index:Math.min(c.attack-1,10+Math.floor(landing/.2*3))};
+    if(landing>=0&&landing<.2)return frame('attack',10+landing/.2*3,10,c.attack-1);
   }
   return {role:'idle',index:Math.floor(time*8)%c.idle};
 }

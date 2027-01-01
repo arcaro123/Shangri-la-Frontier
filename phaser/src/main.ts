@@ -1,3 +1,5 @@
+import {prepareKingPassage} from './world/king-passage';
+import {finalAscentRegion} from './world/final-ascent-region';
 import {freeSlot,resources,sessions,slot,Slots,Session} from './saves/slots';
 import {revive,resumeQuery,restoreEvents} from './saves/snapshot';
 import {generateRegion} from './world/generation';
@@ -97,15 +99,19 @@ async function start(journey?:Journey){
     showLoading('Preparant el mapa…');
     const choice=offline?undefined:regionChoice(query);
     const session=journey&&sessions.get(journey);
-    const generation=journey&&session?.checkpoint?.events?new Journey(journey.data):journey;
+    const ascent=session?.checkpoint?.ascent;
+    const generation=journey&&(ascent!==undefined||session?.checkpoint?.events)?new Journey(journey.data):journey;
     if(generation&&journey?.free)generation.free=true;
     const world=choice&&session&&journey?{path:journey,region:generateRegion(session.slots.catalog.rules,choice.id,choice.seed,
       generation,
       session.checkpoint?(session.checkpoint.routeLayout??'classic'):biomeLayout(campaignVariant(choice.seed,choice.id)),
       {stage:journey.completed.size,events:session.checkpoint?.events})}:choice?await readRegion(choice.id,choice.seed,journey,choice.variant):
       journey?.home?{region:journey.home.region(),path:journey}:undefined;
-    const region=world?.region;
-    if(region&&journey&&session?.checkpoint)restoreEvents(region,journey,session.checkpoint);
+    const baseRegion=world?.region;
+    const region=baseRegion&&ascent!==undefined&&!journey?.free?
+      {...finalAscentRegion(baseRegion,ascent),ascent}:
+      baseRegion&&journey?.home?.intro&&session&&!journey.free?prepareKingPassage(baseRegion):baseRegion;
+    if(region&&journey&&session?.checkpoint&&ascent===undefined)restoreEvents(region,journey,session.checkpoint);
     const preset=fromQuery(base,query),setup=privateLab?tuneLab(preset,query):preset;
     const interactive=offline?base:region?worldFixture(setup,region,query):encounter(setup,query);
     const f:typeof interactive=offline||query.has('bench')?interactive:{...interactive,movementProfile:'agile'};

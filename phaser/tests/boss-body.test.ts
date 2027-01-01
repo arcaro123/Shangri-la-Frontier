@@ -4,32 +4,21 @@ import {GuardianFlow,guardianPose} from '../src/animations/guardian';
 
 const state:BossBodyInput={sheet:'dragon',time:4,face:1,vx:0,vy:0,ground:true,
   flying:false,tele:0,tell:0,swing:0,dead:false};
-it('compresses the Dragon for a jump but draws back and stretches it before breathing',()=>{
-  const ready={...state,tele:.15,tell:.75};
-  const leap=bossBody({...ready,action:'leap'});
-  const breath=bossBody({...ready,action:'breath'});
-  expect(leap.sy).toBeLessThan(.87);expect(breath.sy).toBeGreaterThan(1.07);
-  expect(leap.angle).toBeGreaterThan(0);expect(breath.angle).toBeLessThan(0);
-  expect(bossBody({...ready,action:'breath',face:-1}).angle).toBe(-breath.angle);
-});
-
-it('gives successive claw attacks opposite silhouettes and resolves to neutral after impact',()=>{
-  const hit={...state,swing:.16,motion:{kind:'strike',start:3.96,duration:.24,accent:0} as const};
-  const a=bossBody(hit),b=bossBody({...hit,motion:{...hit.motion,accent:1}});
-  expect(a.angle).toBeGreaterThan(8);expect(b.angle).toBeLessThan(-5);
+it('uses distinct launch, landing and settling effect envelopes with no sprite transforms',()=>{
+  const leap=bossBody({...state,ground:false,vy:-540});
+  expect(leap).toEqual({step:0,impact:0,trail:.36});
   const landed=bossBody({...state,motion:{kind:'impact',start:3.98,duration:.46,accent:0}});
-  expect(landed.impact).toBeGreaterThan(.9);expect(landed.sy).toBeLessThan(.82);
+  expect(landed.impact).toBeGreaterThan(.9);expect(landed.trail).toBe(0);
   expect(bossBody({...state,time:4.7,motion:{kind:'impact',start:3.98,duration:.46,accent:0}})).toEqual(stillBody);
 });
 
-it('differentiates the King hovering, suspending and plunging, without writing to input',()=>{
+it('matches the King trail to real flight and drops it in reduced motion or death',()=>{
   const king=Object.freeze({...state,sheet:'king',ground:false,flying:true});
   const hover=bossBody({...king,vx:155});
-  const ready=bossBody({...king,motion:{kind:'suspend',start:3.99,duration:.3,accent:0}});
+  const ready=bossBody({...king,vx:155,motion:{kind:'suspend',start:3.89,duration:.3,accent:0}});
   const dive=bossBody({...king,vx:260,vy:590,motion:{kind:'plunge',start:3.91,duration:1.5,accent:0}});
-  expect(hover.angle).not.toBe(0);
-  expect(ready.sy).toBeGreaterThan(hover.sy);
-  expect(dive.angle).toBeGreaterThan(28);expect(dive.trail).toBeGreaterThan(hover.trail);
+  expect(ready.trail).toBeLessThan(hover.trail);
+  expect(dive.trail).toBeGreaterThan(hover.trail);
   expect(king).toMatchObject({vx:0,tele:0,time:4});
   expect(bossBody({...king,vx:210},true)).toEqual(stillBody);
   expect(bossBody({...king,dead:true,vx:210})).toEqual(stillBody);

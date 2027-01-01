@@ -63,6 +63,12 @@ function lightning(a:Arena,w:Weapon,face:number,damage:number){
     nodes.push({x:e.cx,y:e.cy});
   }
   if(!targets.length)nodes.push({x:p.cx+face*range*.6,y:p.cy-6});
+  if(!targets.length){
+    for(let d=26;d<=range*.6;d+=8){
+      const x=p.cx+face*d,y=p.cy-6;
+      if(a.hitStructure?.({x:x-5,y:y-5,w:10,h:10})||a.tiles.solid(x,y))break;
+    }
+  }
   const random=randomStream(a.f.seed^a.ticks);
   const points=[];
   for(let i=1;i<nodes.length;i++){
@@ -139,6 +145,10 @@ export function explode(a:Arena,x:number,y:number,radius:number,damage:number,
     e.lastWeapon=wid??null;
     a.hit(e,damage,e.cx>=x?1:-1,300,tags);
   }
+  if(a.hitStructure){
+    const reach=radius*.70;
+    a.hitStructure({x:x-reach,y:y-reach,w:2*reach,h:2*reach});
+  }
   for(const other of a.shots){
     if(other.active&&other.hostile&&Math.hypot(other.x-x,other.y-y)<radius)other.active=false;
   }
@@ -187,11 +197,11 @@ function advance(a:Arena,s:Shot,dt:number){
   let playerAttempted=false;
   for(let i=1;i<=count;i++){
     s.x=x+dx*(i/count);s.y=y+dy*(i/count);
-    if(a.tiles.solid(s.x,s.y)||((s.kind==='giant_fire'||s.kind==='black_sun')&&a.tiles.solid(s.x+(s.vx>=0?1:-1)*s.w*.35,s.y))){
+    const box={x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h};
+    if((!s.hostile&&!s.scenery&&a.hitStructure?.(box))||a.tiles.solid(s.x,s.y)||((s.kind==='giant_fire'||s.kind==='black_sun')&&a.tiles.solid(s.x+(s.vx>=0?1:-1)*s.w*.35,s.y))){
       detonate(a,s);
       return;
     }
-    const box={x:s.x-s.w/2,y:s.y-s.h/2,w:s.w,h:s.h};
     if(s.hostile){
       if(!playerAttempted&&overlap(box,a.p.hurtbox())){
         playerAttempted=true;

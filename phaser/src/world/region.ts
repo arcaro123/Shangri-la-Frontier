@@ -5,6 +5,8 @@ import type {EnemySize,Exceptional} from '../core/types';
 import {generateRegion,maxSeed} from './generation';
 import {type Encounter,Journey} from '../campaign/journey';
 import type {Site} from './sites';
+import type {KingPassage} from './king-passage';
+import type {AscentStage} from '../campaign/final-ascent';
 export type Point=[number,number];
 export type RouteLayout='classic'|'woven'|'branched'|'lateral'|'graded'|'compact'|'compact-alt'|'compact-flat'|'compact-flat-alt'|'compact-flat-biome'|'compact-flat-biome-alt';
 export type MapVariant=1|2;
@@ -30,6 +32,8 @@ export type ExitKey={x:number;y:number;node:string};
 export interface Region{
   id:number;seed:number;name:string;theme:string;w:number;h:number;grid:string[];
   exitKey?:ExitKey;
+  ascent?:AscentStage;
+  kingPassage?:KingPassage;
   /** Appended cache and optional encounter slots, for checkpoint indexes predating the new budget. */
   extraCacheSlots?:number;
   biomeRooms?:BiomeRoom[];

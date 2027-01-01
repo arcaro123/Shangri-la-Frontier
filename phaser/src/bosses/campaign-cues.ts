@@ -4,6 +4,15 @@ import {minesDragonStatus} from './mines-dragon';
 
 type Status={status:string;progress:number|null;color:number};
 const names:Record<string,Record<string,string>>={
+  GolemBoss:{slam:'Esquerda de granit',throw:'Llançament de blocs',punch:'Puny de pedra'},
+  SpiderQueen:{threads:'Teler de la reina',web:'Nius de seda',pounce:'Salt de la reina',summon:'Crida al niu'},
+  GhostBoss:{ring:'Eco en tres temps',dash:'Embestida espectral',vanish:'Tall de l’aparició'},
+  BlackKnight:{combo:'Triple tall',bash:'Embestida amb escut',leap:'Tall ascendent'},
+  ArchMage:{barrage:'Agulles del bastó',ring:'Runes alternes',summon:'Invocació',blink:'Translació'},
+  DragonBoss:{combo:'Urpes del drac',leap:'Aterratge de brases',crystal_rain:'Despreniment de cristall',breath:'Alè del drac'},
+  KingBoss:{aimed:'Segell de la corona',dive:'Picat del rei',orbs:'Guàrdia en formació',spikes:'Llances reials',crown:'Sentència de la corona'}
+};
+const originalNames:Record<string,Record<string,string>>={
   GolemBoss:{slam:'Cop sísmic',throw:'Pluja de rocs',punch:'Puny de pedra'},
   SpiderQueen:{web:'Ventall de seda',pounce:'Salt de la reina',summon:'Crida al niu'},
   GhostBoss:{ring:'Anells espectrals',dash:'Embestida espectral',vanish:'Ràfega espectral'},
@@ -32,8 +41,9 @@ export function campaignGuardianCue(b:Director):Status|undefined{
   if(b.script&&opening&&opening.until>b.time)return {
     status:opening.label,progress:ratio(opening.until-b.time,opening.duration),color:pale
   };
-  if(b.script&&b.action&&b.tele>0&&Object.hasOwn(names[b.kind]??{},b.action)){
-    const label=names[b.kind][b.action];
+  const labels=(b.distinct?names:originalNames)[b.kind];
+  if(b.script&&b.action&&b.tele>0&&Object.hasOwn(labels??{},b.action)){
+    const label=labels[b.action];
     const side=b.kind==='SpiderQueen'&&b.action==='pounce'
       ? b.e.face<0?' a l’esquerra':' a la dreta':'';
     return {status:label+side,progress:ratio(b.tele,b.tell),color:s.color};

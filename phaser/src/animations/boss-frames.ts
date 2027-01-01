@@ -78,19 +78,19 @@ const turn=(s:BossFrameInput,a:number)=>s.kind==='dragon'
   ? {neck:[-3,1],head:[-6,1],tail:[-5,0],tailTip:[-10,1],wing:[2,-2]} as Deltas
   : {crown:[-2,0],cape:[-6*a,2],capeTip:[-12*a,4],staff:[-4,0],claw:[4,0]} as Deltas;
 
-export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
-  const time=tick/BOSS_FPS, d=s.kind==='dragon',amp=s.reduced?.68:1;
-  const drawing=(id:string,p:Deltas,tilt=0):Drawing=>({id,pose:multiply(p,amp),tilt:tilt*amp});
-  const cadence=(tick%8)/8*Math.PI*2;
+export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time),fps=BOSS_FPS):Drawing{
+  const time=tick/fps, d=s.kind==='dragon',amp=s.reduced?.68:1;
+  const drawing=(id:string,p:Deltas):Drawing=>({id,pose:multiply(p,amp),tilt:0});
+  const cadence=(time%1)*Math.PI*2;
   const breath=Math.sin(cadence),cycle=Math.sin(cadence*2);
   if(s.dead){
-    const age=Math.floor((s.age+1e-8)*BOSS_FPS)/BOSS_FPS;
+    const age=Math.floor((s.age+1e-8)*fps)/fps;
     const fall=blend(q((age-.06)/.92));
     const lag=Math.sin(Math.PI*q((age-.20)/.96))*(1-fall*.55);
     // The existing death atlas contributes the main collapse. These authored
     // poses let the wing tips, cranium or loose cape lag behind the torso.
     return drawing('death',multiply(d?{wing:[7,25],tip:[14-9*lag,31+7*lag],head:[15,24],jaw:[19,27+5*lag],chest:[4,14],shoulder:[10,11],front:[15,5],tailTip:[-9,4]}
-      :{crown:[-8,20],staff:[-24,28],claw:[20,18],cape:[10,20],capeTip:[22+12*lag,16-9*lag],knee:[-7,-5]},fall),(d?14:35)*fall);
+      :{crown:[-8,20],staff:[-24,28],claw:[20,18],cape:[10,20],capeTip:[22+12*lag,16-9*lag],knee:[-7,-5]},fall));
   }
   if(s.phaseChange>0){
     const lift=Math.sin(Math.PI*q(1-s.phaseChange/.95));
@@ -104,16 +104,16 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
   if(score){
     const [prepare,hit,settle]=score;
     if(beat&&beatT<1&&beat.kind==='impact')
-      return drawing(s.action+':land',mix(d?settle:{...settle,crown:[4,22],elbow:[5,16],claw:[17,19],knee:[14,-8],leg:[-7,-11],cape:[9,-8],capeTip:[-13,-18]}, {},blend(q(beatT*1.12))),d?0:21*(1-beatT));
+      return drawing(s.action+':land',mix(d?settle:{...settle,crown:[4,22],elbow:[5,16],claw:[17,19],knee:[14,-8],leg:[-7,-11],cape:[9,-8],capeTip:[-13,-18]}, {},blend(q(beatT*1.12))));
     if(beat&&beatT<1&&s.action==='dive'){
-      if(beat.kind==='rise')return drawing('dive:rise',mix(prepare,turn(s,1),blend(beatT*.55)),-15);
-      if(beat.kind==='suspend')return drawing('dive:hang',mix(prepare,hit,blend(.2+beatT*.65)),-11);
-      if(beat.kind==='plunge')return drawing('dive:plunge',mix(hit,settle,blend(q(beatT*1.35))*.50),26+18*q(Math.abs(s.vy)/650));
+      if(beat.kind==='rise')return drawing('dive:rise',mix(prepare,turn(s,1),blend(beatT*.55)));
+      if(beat.kind==='suspend')return drawing('dive:hang',mix(prepare,hit,blend(.2+beatT*.65)));
+      if(beat.kind==='plunge')return drawing('dive:plunge',mix(hit,settle,blend(q(beatT*1.35))*.50));
     }
     if(beat&&beatT<1&&['strike','breath','cast','rise'].includes(beat.kind)){
       const alternate=s.action==='combo'&&beat.accent%2===1;
       const attack=alternate?{...hit,front:[15,-6] as Joint,shoulder:[8,-4] as Joint,rearShoulder:[30,-11] as Joint,rearPaw:[33,-37] as Joint,wing:[-11,-4] as Joint}:hit;
-      if(release&&time-beat.start<.115)return drawing(s.action+':release',release.pose);
+      if(release&&s.time-beat.start<.115)return drawing(s.action+':release',release.pose);
       if(s.action==='leap'){
         const glide=s.vy>120?{...hit,head:[9,1] as Joint,front:[6,-3] as Joint,wing:[-8,-10] as Joint}:hit;
         return drawing('leap:air',mix(attack,glide,blend(beatT)));
@@ -133,11 +133,11 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
             capeTip:[(settle.capeTip?.[0]??0)-12*lag(.24,1),(settle.capeTip?.[1]??0)+10*lag(.24,1)],
             staffHand:[(settle.staffHand?.[0]??0)+3*lag(.07,.75),(settle.staffHand?.[1]??0)-4*lag(.09,.76)]};
       const pulse=mix(attack,follow,arc);
-      return drawing(s.action+':hit',pulse,s.action==='combo'?(alternate?-10:11)*(1-beatT):0);
+      return drawing(s.action+':hit',pulse);
     }
     if(s.tele>0){
       const load=blend(q(1-(s.tele+clockError)/Math.max(s.tell,s.tele,.01)));
-      return drawing(s.action+':prep',multiply(prepare,load),s.action==='combo'?-13*load:0);
+      return drawing(s.action+':prep',multiply(prepare,load));
     }
     if(s.script||s.recoverUntil>time){
       const after=beat?q(1-(time-beat.start-beat.duration)/.65):q((s.recoverUntil-time)/.32);
@@ -159,7 +159,7 @@ export function bossKeyDrawing(s:BossFrameInput,tick=bossTick(s.time)):Drawing{
         neck:[airborne*2,-airborne*3],tail:[-breath*4,overlap*5],tailTip:[-overlap*8,Math.sin(cadence-1.6)*9]} as Deltas
       :{crown:[1,breath*2],staff:[cycle*3,breath*4],claw:[3,cycle*4],cape:[-10,breath*7],
          capeTip:[-16+cycle*4,breath*11],leg:[-5,cycle*6],knee:[-7,breath*7]} as Deltas;
-    return drawing('travel',multiply(p,.30+.70*move),d?cycle*2:-10*move+breath*3);
+    return drawing('travel',multiply(p,.30+.70*move));
   }
   return drawing('idle',d?{neck:[0,breath*2],wing:[0,breath*3],tip:[1,breath*5],tailTip:[cycle*3,breath*2]}
     :{crown:[0,breath*2],claw:[0,cycle*2],cape:[0,breath*3],capeTip:[cycle*4,breath*5]});

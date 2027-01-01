@@ -1,3 +1,5 @@
+import type {SilkThread} from '../bosses/silk-threads';
+import type {Signature} from '../bosses/signatures';
 import type {bossPace} from '../bosses/progression';
 import {Fixture,Input,overlap} from '../core/types';
 import {Tiles} from '../physics/tiles';
@@ -15,11 +17,11 @@ import {reflect,meleeTarget,afterMelee} from '../combat/contacts';
 import {modifiedDamage,engravingContact,rewardKill} from '../combat/engravings';
 import {SkillSystem} from '../combat/skills';
 import {shotPool,shoot,fireWeapon,stepProjectiles,explode} from '../combat/projectiles';
-import {IMPACT_LIFE,impactMaterial,impactWeight,rememberImpact,type MaterialImpact} from '../combat/material-contact';
+import {IMPACT_LIFE,impactMaterial,impactGesture,impactWeight,rememberImpact,type MaterialImpact} from '../combat/material-contact';
 export type {Shot} from '../combat/projectiles';
 export interface CombatLabel{x:number;y:number;text:string;color:string;life:number}
 export interface Spark{x:number;y:number;vx:number;vy:number;life:number;active:boolean}
-export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;sceneryHits?:WeakSet<Enemy>;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'|'chest-curse'};
+export type Hazard={box:()=>Box;life:number;dmg:number;delay?:number;maxDelay?:number;arming?:()=>number;thread?:SilkThread;sceneryHits?:WeakSet<Enemy>;color?:number[];visual?:'claw-east'|'claw-west'|'crystal'|'spear'|'royal'|'chest-curse'|'demolition'|'shield-east'|'shield-west'|Signature};
 export class Arena{
   /** Opt in for gameplay. The unmodified mode is used by native comparison traces. */
   enemyPolish=false;
@@ -27,6 +29,7 @@ export class Arena{
   bossPlatforms?:BossPlatforms;
   onKill?:(enemy:Enemy,uncredited?:boolean)=>void;
   private readonly fought=new WeakSet<Enemy>();
+  hitStructure?:(box:Box)=>boolean;
   hitFeature?:(box:Box,attack:Attack)=>void;
   private spawnIndex=0;
   readonly tiles:Tiles;readonly p:Player;readonly enemies:Enemy[];guardian?:OgreController;readonly cues:string[]=[];readonly lights:{x:number;y:number;life:number}[]=[];readonly hazards:Hazard[]=[];ticks=0;contacts=0;shotsFired=0;damageDealt=0;liveTicks=0;firstAttackInput:number|null=null;firstAttackTick:number|null=null;firstJumpTick:number|null=null;firstDashTick:number|null=null;
@@ -55,7 +58,14 @@ export class Arena{
     this.guardian=undefined;this.director=undefined;
     if(f.guardianId&&f.guardianId!=='CapitaBoss'){
       this.director=new Director(this,boss,f.guardianId,pace);
-    }else this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg)=>this.hazards.push({box,life,dmg}),wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)},pace)}
+    }else this.guardian=new OgreController(boss,f,{cue:name=>this.cues.push(name),hazard:(box,life,dmg,delay,color,visual)=>{
+      const h:Hazard={box,life,dmg,delay,color,visual};
+      if(delay&&visual==='hook-sweep'){
+        h.maxDelay=delay;const until=this.guardian!.time+delay;
+        h.arming=()=>until-this.guardian!.time;
+      }
+      this.hazards.push(h);
+    },wave:(x,y,d,dmg)=>this.shot(x,y,d*340,0,dmg,0,true,38,26,1.8,'wave'),impact:(x,y)=>this.impact(x,y)},pace)}
   summon(key:string,x:number,bottom:number,size:EnemySize='petit'){
     const spec=this.f.roster?.[key]?.sizes[size];
     if(!spec||!this.director||this.director.e.dead)return;
@@ -124,7 +134,7 @@ export class Arena{
       const d=face<0?-1:1;
       const x=e.cx-d*Math.min(20,e.w*.34),y=e.cy;
       rememberImpact(this.materialImpacts,{x,y,face:d,born:this.ticks,material:impactMaterial(e.spec.sheet,!!e.armor,!!blocked),
-        seed:(Math.round(x)*29+this.ticks*631)|0,weight:impactWeight(w)});
+        seed:(Math.round(x)*29+this.ticks*631)|0,gesture:impactGesture(w),weight:impactWeight(w)});
     }
     this.impact(e.cx,e.cy,!w);
     return true;
@@ -222,11 +232,17 @@ export class Arena{
     stepProjectiles(this,dt);
     for(let i=this.hazards.length-1;i>=0;i--){
       const h=this.hazards[i];
-      if(h.delay&&h.delay>0){h.maxDelay??=h.delay;h.delay-=dt;continue}
+      if(h.delay&&h.delay>0){
+        h.maxDelay??=h.delay;
+        h.delay=h.arming?h.arming():h.delay-dt;
+        if(!h.arming||h.delay>1e-6)continue;
+        h.delay=0;h.arming=undefined;
+      }
       h.life-=dt;
       if(h.life<=0){this.hazards.splice(i,1);continue}
       const box=h.box();
-      if(overlap(box,this.p.hurtbox()))this.p.damage(h.dmg,box.x+box.w/2);
+      const hurt=this.p.hurtbox();
+      if(h.dmg>0&&overlap(box,hurt)&&(!h.thread||h.thread.hits(hurt)))this.p.damage(h.dmg,box.x+box.w/2);
       if(h.visual==='chest-curse'){
         h.sceneryHits??=new WeakSet();
         const touched=h.sceneryHits;

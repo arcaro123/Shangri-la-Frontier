@@ -1,7 +1,9 @@
 import type Phaser from 'phaser';
+import {stoneMix} from './world-material';
 import {TILE,type Region} from '../world/region';
 import {prefs} from '../ui/preferences';
 import type {WallBay} from './terrain-backdrop';
+import {BiomeDepth} from './biome-depth';
 import {inSecret} from '../world/secret-room';
 
 type Mood='drip'|'dust'|'swamp'|'ice'|'crystal'|'glass'|'vault';
@@ -22,6 +24,8 @@ const snap=Math.round;
 const wave=(a:number)=>.5+.5*Math.sin(a);
 const frac=(a:number)=>a-Math.floor(a);
 const CAP=12;
+export const mineAmbientBlend=(from:number,to:number,dt:number,quiet:boolean)=>
+  quiet?0:from+(to-from)*(1-Math.exp(-Math.max(0,Math.min(.08,dt))*5));
 
 export function ambienceSpaces(r:Pick<Region,'secrets'|'theme'|'exterior'>,bays:WallBay[],lights?:ReadonlyMap<WallBay,readonly WallLight[]>):Space[]{
   return bays.filter(b=>(b.base-b.top)>=3&&(b.right-b.left)>=3)
@@ -37,20 +41,35 @@ export class BiomeAmbience{
   readonly g:Phaser.GameObjects.Graphics;
   private readonly spots:Space[];
   private readonly style:Kind;
+  private readonly depth:BiomeDepth;
+  private readonly visible:Space[]=[];
+  private mineTime?:number;
+  private readonly mineRooms=new Map<Space,number>();
   constructor(scene:Phaser.Scene,private readonly r:Pick<Region,'secrets'|'theme'|'exterior'>,bays:WallBay[],lights?:ReadonlyMap<WallBay,readonly WallLight[]>){
     this.g=scene.add.graphics().setDepth(-8.66);
     this.spots=ambienceSpaces(r,bays,lights);
     this.style=moods[r.theme]??moods.coves;
+    this.depth=new BiomeDepth(scene,r.theme);
   }
-  draw(left:number,top:number,time:number){
+  draw(left:number,top:number,time:number,px=NaN,py=NaN){
     const calm=prefs.reduceMotion,t=calm?0:time,right=left+640,bottom=top+360;
     this.g.clear();
-    let shown=0;
+    const dt=this.mineTime===undefined?1/60:time-this.mineTime;
+    this.mineTime=time;
+    this.visible.length=0;
     for(const s of this.spots){
       if(s.right<left||s.left>right||s.top>bottom||s.floor<top)continue;
-      this.spot(s,t,calm);
-      if(++shown===CAP)break;
+      let focus=0;
+      if(this.style.mood==='dust'){
+        const aimed=px>=s.left&&px<=s.right&&py>=s.top&&py<=s.floor+.5;
+        focus=mineAmbientBlend(this.mineRooms.get(s)??0,aimed?1:0,dt,calm);
+        this.mineRooms.set(s,focus);
+      }
+      this.spot(s,t,calm,focus);
+      this.visible.push(s);
+      if(this.visible.length===CAP)break;
     }
+    this.depth.draw(this.visible,time,calm);
     const ext=this.r.exterior;
     if(ext)this.openAir(Math.max(left,ext[0]*TILE),Math.min(right,ext[1]*TILE),top,t);
   }
@@ -84,7 +103,7 @@ export class BiomeAmbience{
     return foot;
   }
 
-  private spot(s:Space,t:number,calm:boolean){
+  private spot(s:Space,t:number,calm:boolean,focus=0){
     const {g}=this,{mood,color,glint}=this.style,{x,left,right,top,floor,seed}=s;
     const w=right-left,h=floor-top,dir=seed%2?1:-1;
     const midY=Math.max(top+9,floor-135);
@@ -104,7 +123,8 @@ export class BiomeAmbience{
       // Exact horizontal origin of the bay light or first real window.
       const offset=mood==='dust'?0:w>=142&&h>=91?-27:0;
       const y=mood==='dust'?Math.max(top+20,floor-108):midY+25;
-      const foot=this.shaft(s,y,offset,mood==='dust'?29:34,color,mood==='dust'?.095:.074);
+      const foot=this.shaft(s,y,offset,mood==='dust'?29+6*focus:34,
+        mood==='dust'?stoneMix(color,0xf4b774,focus*.56):color,mood==='dust'?.095+.04*focus:.074);
       if(mood==='glass'&&w>=142&&h>=91){
         this.shaft(s,y,27,19,0xc0a49b,.033);
         g.fillStyle(glint,.117).fillRect(foot-13,floor-6,9,2).fillRect(foot+5,floor-6,8,2);
@@ -128,7 +148,7 @@ export class BiomeAmbience{
       if(mood==='ice')this.mist(s,t,color,.088,17);
       return;
     }
-    this.mist(s,t,color,mood==='swamp'?.23:.16,mood==='swamp'?32:21);
+    this.mist(s,t,color,mood==='swamp'?.095:.16,mood==='swamp'?24:21);
     if(mood==='drip'){
       const u=x+dir*w*.24,phase=frac(t*.49+seed*.29),yy=top+12+(h-18)*phase*phase;
       if(!calm&&phase<.92)g.fillStyle(glint,.47).fillRect(snap(u),snap(yy),2,Math.max(1,snap(phase*6)));

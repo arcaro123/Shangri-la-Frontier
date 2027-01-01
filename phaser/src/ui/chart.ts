@@ -4,9 +4,9 @@ import {translate} from './preferences';
 import {Tiles} from '../physics/tiles';
 import {inSecret} from '../world/secret-room';
 import type {HoistState} from '../world/guild-hoist';
-import {chartShape,clampChartCenter,overviewFrame,separatePin,type Edge,type Zone} from './chart-shape';
+import {chartShape,chartStrokeWidths,clampChartCenter,overviewFrame,separatePin,type Edge,type Zone} from './chart-shape';
 
-type Controls={
+type Controls={stoneBlocksExit?:boolean;
   campaign?:boolean;
   close:()=>void;
   travel:(id:number,seed:number,variant:MapVariant)=>void;
@@ -88,12 +88,12 @@ export class Chart{
   }
   /** vortex_fast.spans uses an ellipse twice as wide as it is high. A new
    * secret may be discovered even without the player leaving their tile. */
-  reveal(x:number,y:number,found:Set<number>,radius=14){
+  reveal(x:number,y:number,found:Set<number>,radius=14,stoneBlocksExit=false){
     const r=this.r,tx=Math.floor(x/TILE),ty=Math.floor(y/TILE),cell=tx+':'+ty+':'+radius;
     // Only the player's approach counts. Survey effects can reveal terrain
     // nearby, but do not reveal the exit through walls or from afar.
     const [exitX,floor]=r.portal,exitY=floor-28;
-    if(!this.doorSeen&&r.id>=0&&Math.abs(exitX-x)<=TILE*5&&Math.abs(exitY-y)<=TILE*2&&
+    if(!stoneBlocksExit&&!this.doorSeen&&r.id>=0&&Math.abs(exitX-x)<=TILE*5&&Math.abs(exitY-y)<=TILE*2&&
       !this.tiles.solid(exitX,exitY)&&this.tiles.clear(x,y,exitX,exitY))this.doorSeen=true;
     if(cell===this.previous&&this.secrets===found.size)return;
     this.previous=cell;this.secrets=found.size;
@@ -164,13 +164,14 @@ export class Chart{
   }
 
   private symbolLabel(kind:Symbol){
+    if(this.r.kingPassage&&(kind==='locked'||kind==='exit'))return 'Sortida de la cova';
     if(!this.r.next.length&&(kind==='locked'||kind==='exit'))
       return kind==='locked'?'Porta final · Tancada':'Porta final · Oberta';
     return symbols[kind][0];
   }
 
   open(x:number,y:number,found:Set<number>,options:Controls){
-    this.reveal(x,y,found,options.radius);
+    this.reveal(x,y,found,options.radius,options.stoneBlocksExit);
     const r=this.r,marks=this.markers(x,y,options.cleared,options.hasExitKey);
     const zones=marks.flatMap((m):Zone[]=>m.kind==='bench'||m.kind==='locked'||m.kind==='exit'?
       [{x:m.x,y:m.y,rx:5,ry:4,type:m.kind==='bench'?'haven':'exit'}]:[]);
@@ -198,14 +199,13 @@ export class Chart{
         <button class="leave"><kbd>Esc</kbd> Torna</button>
       </header>
       <div class="viewport">
-        <canvas tabindex="0" role="img" aria-label="Sales i passadissos explorats"></canvas>
-        <div class="zoom">
+        <div class="atlas-tools"><div class="zoom">
           <button aria-label="Redueix" title="Redueix (2)">−</button><output></output><button aria-label="Amplia" title="Amplia (1)">+</button>
           <button class="overview" title="Enquadra tot el terreny explorat (0)">Tot el mapa</button>
           <button class="center" title="Centra el mapa al personatge (3)">On soc?</button>
           <button class="exit-center" title="Centra el mapa a la sortida">Sortida</button>
-        </div>
-        <div class="how">Arrossega per moure · Roda per ampliar</div>
+        </div><div class="how">Arrossega per moure · Roda per ampliar</div></div>
+        <div class="atlas-sheet"><canvas tabindex="0" role="img" aria-label="Sales i passadissos explorats"></canvas></div>
       </div>
       <div class="legend"></div>
       <footer>
@@ -264,19 +264,22 @@ export class Chart{
       for(const [color,path] of fills){ctx.fillStyle=color;ctx.fill(path)}
       const stroke=(path:Path2D,color:string,width:number)=>{ctx.strokeStyle=color;ctx.lineWidth=width/scale;ctx.stroke(path)};
       ctx.lineCap='square';ctx.lineJoin='miter';
-      stroke(decks,'#a9baceb8',Math.min(2.2,scale*.55));
-      stroke(walls,'#121b1cdb',4.4);
-      stroke(walls,'#ead1a8',2);
+      const widths=chartStrokeWidths(scale);
+      stroke(decks,'#a9baceb8',widths.deck);
+      stroke(walls,'#121b1cdb',widths.outer);
+      stroke(walls,'#ead1a8',widths.wall);
       ctx.lineCap='butt';
-      stroke(frontier,'#8faebf85',1.25);
+      stroke(frontier,'#8faebf85',widths.edge);
       ctx.restore();
       const occupied:Point[]=[];
-      for(const mark of marks){
+      const labels:{x:number;y:number;label:string;color:string}[]=[];
+      const priority=(m:Marker)=>m.kind==='player'?0:m.kind==='locked'||m.kind==='exit'?1:m.kind==='hoistClosed'||m.kind==='hoistOpen'?2:3;
+      for(const mark of [...marks].sort((a,b)=>priority(a)-priority(b))){
         const door=mark.kind==='locked'||mark.kind==='exit';
         const hoist=mark.kind==='hoistClosed'||mark.kind==='hoistOpen';
         const anchorX=left+mark.x*scale,anchorY=top+mark.y*scale;
         if(anchorX<0||anchorX>w||anchorY<0||anchorY>h)continue;
-        const placed=separatePin([anchorX,anchorY],occupied,w,h,door||hoist);
+        const placed=separatePin([anchorX,anchorY],occupied,w,h,door||hoist||mark.kind==='player');
         if(!placed)continue;
         const [px,py]=placed;
         occupied.push([px,py]);
@@ -294,13 +297,20 @@ export class Chart{
         if(mark.kind==='player'||mark.kind==='bench'){ctx.fillStyle=color;ctx.fill(glyph)}
         ctx.stroke(glyph);
         ctx.restore();
-        if(mark.kind==='player'||door||z>=1){
-          ctx.font='600 12px system-ui';ctx.textAlign='center';
-          const width=ctx.measureText(label).width+14;
-          if(px>width/2&&px<w-width/2&&py>37&&!occupied.some(([a,b])=>Math.abs(a-px)<width/2+9&&Math.abs(b-py+25)<18)){
-            ctx.fillStyle='#141b1eee';ctx.fillRect(px-width/2,py-36,width,19);
-            ctx.fillStyle=color;ctx.fillText(label,px,py-22);
-          }
+        if(mark.kind==='player'||door||z>=1)labels.push({x:px,y:py,label,color});
+      }
+      ctx.font='600 12px system-ui';ctx.textAlign='center';
+      const textBoxes:{x:number;y:number;w:number;h:number}[]=[];
+      for(const l of labels){
+        const width=ctx.measureText(l.label).width+14,lh=19;
+        if(width>w-8)continue;
+        const x=clamp(l.x-width/2,4,w-width-4);
+        for(const y of [l.y-34,l.y+15]){
+          if(y<3||y+lh>h-3||occupied.some(([a,b])=>a+11>x&&a-11<x+width&&b+11>y&&b-11<y+lh)||
+            textBoxes.some(p=>x<p.x+p.w+4&&x+width+4>p.x&&y<p.y+p.h+4&&y+lh+4>p.y))continue;
+          ctx.fillStyle='#141b1eee';ctx.fillRect(x,y,width,lh);
+          ctx.fillStyle=l.color;ctx.fillText(l.label,x+width/2,y+14);
+          textBoxes.push({x,y,w:width,h:lh});break;
         }
       }
       out.textContent=z===0?'Vista general':Math.round(10*scale/frame.scale)/10+'×';minus.disabled=z===0;plus.disabled=z===3;

@@ -1,3 +1,4 @@
+import {ascentArrival} from '../campaign/final-ascent';
 import {z} from 'zod';
 import {Journey,type Campaign} from '../campaign/journey';
 import {Legacy,type Book} from '../narrative/history';
@@ -28,6 +29,9 @@ const history=z.object({
 });
 const point=z.tuple([num,num]);
 const checkpoint=z.object({
+  kingCorpse:point.optional(),
+  kingWall:count.max(3).optional(),
+  ascent:z.union([z.literal(0),z.literal(1),z.literal(2)]).optional(),
   exitKey:z.literal(true).optional(),portal:z.boolean().optional(),routeLayout:z.enum(['woven','branched','lateral','graded','compact','compact-alt','compact-flat','compact-flat-alt','compact-flat-biome','compact-flat-biome-alt']).optional(),level,kit:z.tuple([id,id]),skills:z.tuple([id,id]),bench:point,
   hp:num.positive(),flasks:count.max(100),maxFlasks:count.max(100),slot:count.max(1),
   ammo:dict(num),cooldowns:point,cleared:z.array(count),dead:z.array(z.string().regex(/^[A-Za-z0-9_:.-]{1,96}(?:\/[LR]){0,2}$/)).max(10000),used:ids,found:z.array(count),
@@ -78,6 +82,8 @@ export function check(value:unknown,{f,book,data}:Catalog){
   require(!h.fracture||!h.trial);
   if(s.free)require(freeClass(h.role)&&!r?.refuge&&!h.fracture&&!h.trial&&!!r);
   if(r){
+    require(!(r.kingCorpse||r.kingWall)||r.level===5&&r.ascent===undefined&&!s.free);
+    require(r.ascent===undefined||!s.free&&r.level===5&&!r.refuge&&!r.exitKey&&!r.portal);
     require(r.kit.every(w=>Object.hasOwn(f.weapons,w))&&r.kit[0]!==r.kit[1]);
     require(r.skills.every(k=>Object.hasOwn(f.skills!,k))&&r.skills[0]!==r.skills[1]);
     require(s.maxHp>0&&r.hp<=s.maxHp&&r.flasks<=r.maxFlasks&&!s.completed.includes(r.level));
@@ -110,7 +116,7 @@ export function snapshot(j:Journey,g?:Expedition,map?:Chart):Snapshot{
     gear:refuge?j.gear:p?.kit.map((id,i)=>{
       const item=active?.f.modifiers?.gear?.[i];return item?.id===id?item:{id,q:0,mods:[]};
     }),run:active&&p?{
-      refuge:refuge?.state(),exitKey:active.hasExitKey?true:undefined,level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:refuge?refuge.gear.map(item=>item.id):p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
+      kingCorpse:active.kingCorpse,kingWall:active.wallHits||undefined,ascent:active.r.ascent,refuge:refuge?.state(),exitKey:active.hasExitKey?true:undefined,level:active.r.id,routeLayout:active.r.routeLayout==='classic'?undefined:active.r.routeLayout,kit:refuge?refuge.gear.map(item=>item.id):p.kit,skills:active.f.classInfo.skills,bench:active.checkpoint,
       hp:p.hp>0?p.hp:p.maxHp,flasks:p.hp>0?p.flasks:p.maxFlasks,maxFlasks:p.maxFlasks,slot:p.lastSlot,
       ammo:p.ammo,cooldowns:active.arena.skills.cooldowns,cleared:[...active.cleared],dead:[...active.rewards.defeated],
       used:active.features.objects.filter(o=>o.done).map(o=>o.key),found:[...active.transit.found],
@@ -156,6 +162,7 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
   const cleared=s.cleared.map(i=>i>=originalLength?i+shifted:i);
   for(const i of new Set(cleared))g.addAmbushChest(i);
   for(const i of cleared)if(r.objects[i]&&['chest','retired-cache','heart','boss','ambush','lore'].includes(r.objects[i].kind))g.cleared.add(i);
+  g.restoreKingPassage(s.kingCorpse,s.kingWall);
   for(const k of s.dead)g.rewards.defeated.add(k);
   for(const e of a.enemies){
     if(g.rewards.defeated.has(e.spec.id)){e.hp=0;e.enter('dead',0);e.age=10}
@@ -178,5 +185,6 @@ export function restore(g:Expedition,s:Checkpoint,map?:Chart){
     g.setPosition(r.portal);g.departure=true;
     new Refuge(g,s.refuge.destination,s.refuge);
   }
-  map?.restore(s.fog,!!(s.exitDiscovered||s.refuge));g.say(b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
+  map?.restore(s.fog,!!(s.exitDiscovered||s.refuge));
+  g.say(r.ascent!==undefined?ascentArrival[r.ascent]:b?'Partida recuperada a la foguera':'Partida recuperada a l’entrada');
 }

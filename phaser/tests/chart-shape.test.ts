@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {chartShape,clampChartCenter,overviewFrame,separatePin} from '../src/ui/chart-shape';
+import {chartShape,chartStrokeWidths,clampChartCenter,overviewFrame,separatePin} from '../src/ui/chart-shape';
 
 describe('Silhouette and overview',()=>{
   it('draws discovered corridors and distinguishes real walls from fog',()=>{
@@ -37,7 +37,17 @@ it('manté el centre del mapa dintre de la zona cartografiada',()=>{
 
 it('keeps an exit or shortcut visible beside the player without shifting its anchor',()=>{
   expect(separatePin([45,44],[[45,44]],120,110,true)).toEqual([66,44]);
-  expect(separatePin([110,44],[[110,44],[89,44]],120,110,true)).toEqual([110,65]);
+  expect(separatePin([110,44],[[110,44],[89,44]],120,110,true)).toEqual([109,65]);
   expect(separatePin([45,44],[[45,44]],120,110,false)).toBeUndefined();
   expect(separatePin([45,44],[],120,110,true)).toEqual([45,44]);
+});
+
+it('keeps an edge pin inside the atlas and fits thin corridors at distant zoom',()=>{
+  expect(separatePin([0,5],[],180,110,true)).toEqual([11,11]);
+  expect(separatePin([179,109],[],180,110,true)).toEqual([169,99]);
+  for(const scale of [.3,.8,2,9]){
+    const widths=chartStrokeWidths(scale);
+    expect(widths.wall).toBeLessThan(scale);
+    expect(widths.outer).toBeGreaterThan(widths.wall);
+  }
 });

@@ -3,6 +3,7 @@ import {guardDamage,defenderAI} from './defenders';
 import {heavyAI,heavyCrush} from './heavy';
 import {jumperAI} from './jumpers';
 import {rareArcher,variantTick} from './variants';
+import {archerPeek,fieldAttackStage} from './attack-choice';
 import {defensiveStep,fieldAim} from './field-tactics';
 import {social} from './social';
 import {ActorSpec,Fixture,approach,clamp,overlap} from '../core/types';
@@ -161,6 +162,7 @@ export class Enemy implements Body{
     this.age+=dt;
     // The native jump cooldown runs even while an attack occupies the AI.
     this.pursuit.jumpCd=Math.max(0,this.pursuit.jumpCd-dt);
+    const stage=fieldAttackStage(this,a);
     const dx=p.cx-this.cx,dy=p.cy-this.cy,name=this.spec.sheet,bat=name==='bat',archer=name==='archer',boss=this.spec.boss;
     if(this.passive||this.angerTell>0){
       this.angerTell=Math.max(0,this.angerTell-dt);
@@ -203,7 +205,16 @@ export class Enemy implements Body{
     else if(this.state==='idle'){
       if(archer&&seen)this.face=dx<0?-1:1;
       if(bat){this.vx=approach(this.vx,(this.homeX-this.x)*1.5+Math.sin(this.time*1.5)*40,400*dt);this.vy=approach(this.vy,(this.homeY-this.y)*1.5+Math.cos(this.time*2.2)*40,400*dt);this.face=this.vx>=0?1:-1}
-      else if(archer)this.vx=seen&&Math.abs(dx)<(this.hp<this.maxHp*.3?260:150)&&tiles.safeStep(this,-this.face)?-this.face*100:0;
+      else if(archer){
+        if(stage>=3){
+          if(seen)this.alert=3;
+          const tooClose=Math.abs(dx)<(this.cool>.25?154:112);
+          const keepRange=seen&&tooClose&&this.ground&&tiles.safeStep(this,-this.face);
+          const peek=seen||this.blind>0?0:archerPeek(this,p,tiles);
+          if(peek)this.face=peek;
+          this.vx=keepRange?-this.face*100:peek*60;
+        }else this.vx=seen&&Math.abs(dx)<(this.hp<this.maxHp*.3?260:150)&&tiles.safeStep(this,-this.face)?-this.face*100:0;
+      }
       else{
         // Pack vision extends farther than the skeleton's attack range.
         // Continue towards the last sighting when a jump breaks line of sight.
@@ -229,8 +240,8 @@ export class Enemy implements Body{
         this.vx=this.patrolDir*speed;
         if(wait&&Math.abs(dx)<65&&this.ground&&tiles.safeStep(this,-this.face))this.vx=-this.face*36;
       }
-      const eligible=archer?(Math.abs(dx)>=118||!tiles.safeStep(this,-this.face)):bat?Math.abs(dy)<120:boss?Math.abs(dx)<170:Math.abs(dx)<70&&Math.abs(dy)<60;
-      if(seen&&eligible&&this.cool<=0&&(boss||canStart)){this.enter('windup',boss?.65:archer?.55:bat?.45:.5);if(!archer&&!bat)this.vx=0;this.tx=p.cx;this.ty=p.cy;if(archer&&a?.enemyPolish)this.vx=0}
+      const eligible=archer?(Math.abs(dx)>=(stage>=3?112:118)||!tiles.safeStep(this,-this.face)):bat?Math.abs(dy)<120:boss?Math.abs(dx)<170:Math.abs(dx)<70&&Math.abs(dy)<60;
+      if(seen&&eligible&&(stage<3||!archer||Math.abs(dy)<116)&&this.cool<=0&&(boss||canStart)){this.enter('windup',boss?.65:archer?.55:bat?.45:.5);if(!archer&&!bat)this.vx=0;this.tx=p.cx;this.ty=p.cy;if(archer&&a?.enemyPolish)this.vx=0}
     }else if(this.state==='windup'){
       this.timer-=dt;this.vx=0;if(bat)this.vy=0;if(archer){if(a?.enemyPolish)fieldAim(this,p,tiles,f.enemyTactics??0,.20);else this.face=dx<0?-1:1;}
       if(this.timer<=0){

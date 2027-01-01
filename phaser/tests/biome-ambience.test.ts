@@ -37,7 +37,12 @@ it('renders behind the playable world and freezes motion when reduced motion is 
       };
     }
   });
-  const scene={add:{graphics:()=>g}} as unknown as Phaser.Scene;
+  const image={
+    setDepth:()=>image,setPosition:()=>image,setDisplaySize:()=>image,
+    setAlpha:()=>image,setVisible:()=>image,
+  };
+  const ctx={createImageData:(w:number,h:number)=>({data:new Uint8ClampedArray(w*h*4)}),putImageData:()=>{}};
+  const scene={add:{graphics:()=>g,image:()=>image},textures:{exists:()=>false,createCanvas:()=>({getContext:()=>ctx,refresh:()=>{}})}} as unknown as Phaser.Scene;
   const r={theme:'mines',secrets:[]};
   const painter=new BiomeAmbience(scene,r,[{left:1,right:8,base:8,top:2,seed:233}]);
   const prior=prefs.reduceMotion;

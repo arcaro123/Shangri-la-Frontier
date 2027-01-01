@@ -1,3 +1,5 @@
+import {cartLantern,cartLightAt,cartLanternReach} from './cart-lantern';
+import type {BiomeHazard} from '../world/biome-hazards';
 import {surfacePatina} from './vista-materials';
 import {wallCourses} from './wall-surface';
 import {ScenerySpacing} from './scenery-spacing';
@@ -142,6 +144,8 @@ export function storyWallPlan(r:Region,bays:WallBay[],doors:PortalSetting[],auth
  * A footprint fits its floor and ceiling; the sky stays a separate far layer. */
 export class TerrainBackdrop{
   private readonly g:Phaser.GameObjects.Graphics;
+  private readonly cartLight?:Phaser.GameObjects.Graphics;
+  private readonly cartRim?:Phaser.GameObjects.Graphics;
   private readonly bays:WallBay[];
   private readonly neutral:Set<WallBay>;
   private readonly vistas:Vista[];
@@ -155,6 +159,11 @@ export class TerrainBackdrop{
   readonly inlaid:InlaidScenery;
   constructor(scene:Phaser.Scene,private readonly r:Region,footprints:readonly SceneryFootprint[]=[],spacing?:ScenerySpacing){
     this.g=scene.add.graphics().setDepth(-10);
+    if(r.theme==='mines'){
+      // Wall figures, ropes and actors stand in front of this material pass.
+      this.cartLight=scene.add.graphics().setDepth(-9.98);
+      this.cartRim=scene.add.graphics().setDepth(-6.80);
+    }
     this.p=terrainColors(r.theme);
     this.doors=doorSettings(r);
     this.vistas=biomeVistas(r);
@@ -193,7 +202,7 @@ export class TerrainBackdrop{
     this.atmosphere=new BiomeAmbience(scene,r,this.bays,wallLightSources(this.bays,this.fortressWalls,this.neutral));
     this.living=new LivingScenery(scene,r,this.bays,this.doors,spacing);
   }
-  draw(tx:number,ty:number){
+  draw(tx:number,ty:number,cols=20,rows=12){
     const {r,p,g}=this;
     g.clear();
     const patina={
@@ -203,7 +212,7 @@ export class TerrainBackdrop{
     };
     // Floor/ceiling recession and wall grain follow each column instead of
     // sliding like the distant sky. Leave actual open-air sections untouched.
-    for(let y=ty;y<=ty+12;y++)for(let x=tx;x<=tx+20;x++){
+    for(let y=ty;y<=ty+rows;y++)for(let x=tx;x<=tx+cols;x++){
       if(outside(r,x)||rock(r,x,y))continue;
       const X=x*TILE,Y=y*TILE,n=hash(x,y),low=rock(r,x,y+1),high=rock(r,x,y-1);
       const side=rock(r,x-1,y)?-1:rock(r,x+1,y)?1:0;
@@ -318,6 +327,58 @@ export class TerrainBackdrop{
     this.floorDetails.drawInlaid(g,tx*TILE,ty*TILE);
     this.inlaid.draw(g,tx*TILE,ty*TILE);
     for(const d of this.doors)if(d.right>=tx*TILE-10&&d.left<=(tx+21)*TILE+10&&d.y>=ty*TILE&&d.top<=(ty+13)*TILE)paintDoorSetting(g,d);
+  }
+  /** Local reflections, painted only into existing timber and collision
+   * surfaces rather than an overlay across actors, sky, or interfaces. */
+  drawCartLight(hazards:readonly BiomeHazard[],left:number,top:number){
+    const wall=this.cartLight?.clear(),rim=this.cartRim?.clear(),{r}=this;
+    if(!wall||!rim)return;
+    for(const o of hazards){
+      if(o.kind!=='cart'||o.px<left-205||o.px>left+845||o.py<top-104||o.py>top+480)continue;
+      const light=cartLantern(o);
+      if(!light||light.power<.015)continue;
+      const shade=(x:number,y:number)=>cartLightAt(light,x,y,r.grid);
+      const low=Math.floor((light.x-(light.dir>0?48:cartLanternReach))/TILE);
+      const high=Math.floor((light.x+(light.dir>0?cartLanternReach:48))/TILE);
+      for(let x=Math.max(0,low);x<=Math.min(r.w-1,high);x++){
+        if(outside(r,x))continue;
+        const X=x*TILE,seam=4+(x*7%13);
+        for(let y=Math.max(1,Math.floor((light.y-160)/TILE));y<=Math.min(r.h-1,Math.floor((light.y+160)/TILE));y++){
+          const Y=y*TILE;
+          if(open(r,x,y)){
+            // These are the seams cut by the static wall painter above.
+            for(let dy=0;dy<TILE;dy+=8){
+              const gain=shade(X+seam+4,Y+dy+4);
+              if(gain<.035)continue;
+              wall.fillStyle(0xd98648,gain*.22).fillRect(X,Y+dy,TILE,8)
+                .fillStyle(0xf6b663,gain*.49).fillRect(X+seam+2,Y+dy,2,8)
+                .fillStyle(0xffcb81,gain*.25).fillRect(X+seam+13,Y+dy,1,7);
+            }
+          }else if(rock(r,x,y)&&open(r,x,y-1)){
+            for(let dx=0;dx<TILE;dx+=8){
+              const gain=shade(X+dx+4,Y-1);
+              if(gain<.05)continue;
+              rim.fillStyle(0xd59455,gain*.36).fillRect(X+dx,Y+1,8,2)
+                .fillStyle(0xffce8a,gain*.68).fillRect(X+dx,Y,8,1);
+            }
+          }
+        }
+      }
+      for(const b of this.bays){
+        if(b.right<low||b.left>high||this.neutral.has(b))continue;
+        const {base,x,r:right,top:roof}=mineGeometry(b);
+        if(roof>light.y+103||base<light.y-112)continue;
+        for(const a of [x+4,right-4]){
+          const face=a+(light.x>a?2:-2);
+          for(let yy=Math.max(roof+10,Math.floor((light.y-96)/8)*8);yy<base-6;yy+=8){
+            const gain=shade(face,yy+3),h=Math.min(8,base-6-yy);
+            if(gain<.04)continue;
+            wall.fillStyle(0xe59a57,gain*.49).fillRect(a-3,yy,6,h)
+              .fillStyle(0xffd18a,gain*.72).fillRect(face,yy,1,h);
+          }
+        }
+      }
+    }
   }
   // Room-scale stonework. Every column and sill ends on the same walkable
   // floor as the map and fits within the ceiling/wall clearance of its bay.

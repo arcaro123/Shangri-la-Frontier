@@ -24,7 +24,7 @@ function until(b:Director,ready:()=>boolean,frames=460){
   expect(ready(),b.kind+'/'+b.action).toBe(true);
 }
 for(const [kind,id] of kinds)it('provides a named cue for all '+kind+' damaging preparations',()=>{
-  const keys=Object.keys(setup(kind,id).kit.actions).filter(k=>k!=='blink');
+  const keys=Object.keys(setup(kind,id).kit.actions).filter(k=>k!=='blink'&&k!=='demolition');
   for(const key of keys){
     const b=setup(kind,id,key==='crown'?3:1);
     b.begin(key);
@@ -48,15 +48,16 @@ it('shows actual formation widths and a countdown before an attack changes phase
   step(b);expect(campaignGuardianCue(b)?.progress).toBeLessThan(1);
 });
 
-it('the spectral mage becomes visible before its first shot and only opens after the third volley',()=>{
+it('the spectral mage becomes visible before its apparition can strike and only opens afterwards',()=>{
   const b=setup('GhostBoss',3);
   b.begin('vanish');
   until(b,()=>b.tele>0);
   expect(b.alpha).toBe(255);
-  expect(campaignGuardianCue(b)?.status).toBe('Ràfega espectral');
+  expect(campaignGuardianCue(b)?.status).toBe('Tall de l’aparició');
   expect(b.a.shots.filter(x=>x.active)).toHaveLength(0);
   until(b,()=>campaignGuardianCue(b)?.status==='Mag exposat');
-  expect(b.a.shots.filter(x=>x.active)).toHaveLength(9);
+  expect(b.a.shots.filter(x=>x.active)).toHaveLength(0);
+  expect(b.a.hazards[0].visual).toBe('echo');
   expect(b.e.vx).toBe(0);
   until(b,()=>!b.script);
   expect(campaignGuardianCue(b)).toBeUndefined();
@@ -72,7 +73,8 @@ it('the spider follows the warned direction even if the player changes sides',()
   expect(e.vx).toBeLessThan(0);
   until(b,()=>campaignGuardianCue(b)?.status==='La reina es refà');
   expect(e.ground).toBe(true);
-  expect(b.a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(2);
+  expect(b.a.shots.filter(s=>s.active&&s.kind==='wave')).toHaveLength(0);
+  expect(b.a.hazards[0].visual).toBe('clawfall');
 });
 
 it('prioritizes the formation, never leaving a cue for a dead boss or native practice',()=>{

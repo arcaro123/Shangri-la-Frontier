@@ -1,3 +1,4 @@
+import {lastCaveExit} from '../world/king-passage';
 import {assetURL} from '../core/assets';
 import type Phaser from 'phaser';
 import {fieldLight} from './field-lighting';
@@ -211,6 +212,7 @@ export class Landmarks{
           }
           break;
         case 'portal':{
+          if(o.id===lastCaveExit)break;
           const theme=r.exterior&&x>=r.exterior[0]*TILE&&x<r.exterior[1]*TILE?'exterior':r.theme;
           this.rails.fillStyle(ink,.74).fillEllipse(x,y,96,7);
           this.image('door-'+theme+'-'+Number(unlocked),x,y+2);

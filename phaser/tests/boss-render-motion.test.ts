@@ -1,34 +1,19 @@
 import {expect,it} from 'vitest';
-import {bossKeyDrawing,bossTick,type BossFrameInput} from '../src/animations/boss-frames';
+import {bossAttackClips,bossKeyDrawing,type BossFrameInput} from '../src/animations/boss-frames';
 import {bossContactY,bossMesh} from '../src/animations/boss-rig';
-import {BossRootFlow,bossRootTarget,rotateBossPoint,rotatedBossFoot} from '../src/animations/boss-render-motion';
+import {rotateBossPoint,rotatedBossFoot} from '../src/animations/boss-render-motion';
 import {paintBossPixels} from '../src/rendering/boss-pixels';
 
-const base={sheet:'dragon',time:4,face:1,vx:0,vy:0,ground:true,flying:false,
-  tele:0,tell:0,swing:0,dead:false,state:'idle',actionAge:1};
-
-it('interpolates rigid root motion across renders without interpolating the inked frame',()=>{
-  const move={kind:'strike',start:4,duration:.24,accent:0} as const;
-  const flow=new BossRootFlow(),positions=[];
-  for(const time of [4.015,4.031,4.047,4.064,4.080,4.096]){
-    expect(bossTick(time)).toBe(32);
-    positions.push(flow.sample(bossRootTarget({...base,time,motion:move}),.016));
+it('keeps Dragon and King raster rotation at zero in every strike and aerial phase',()=>{
+  for(const kind of ['dragon','king'] as const)for(const action of bossAttackClips[kind]){
+    const s:BossFrameInput={kind,action,time:4.15,age:.4,vx:186,vy:430,ground:false,dead:false,
+      tele:.15,tell:.95,swing:0,recoverUntil:0,phaseChange:0,script:true,flash:0};
+    expect(bossKeyDrawing(s).tilt).toBe(0);
+    for(const move of ['rise','suspend','plunge','impact','strike','breath','cast'] as const)
+      expect(bossKeyDrawing({...s,tele:0,motion:{kind:move,start:4,duration:.72,accent:0}}).tilt).toBe(0);
+    expect(bossKeyDrawing({...s,dead:true,age:.88}).tilt).toBe(0);
   }
-  expect(positions.map(v=>v.x)).toEqual([...positions].map(v=>v.x).sort((a,b)=>a-b));
-  expect(positions[0].x).toBeGreaterThan(0);
-  expect(positions.at(-1)!.x).toBeGreaterThan(5);
-  const a=rotateBossPoint([13,26],-1,12),b=rotateBossPoint([-9,3],-1,12);
-  expect(Math.hypot(a[0]-b[0],a[1]-b[1])).toBeCloseTo(Math.hypot(22,23),9);
-});
-
-it('keeps mirrored contact transforms and resets exactly at both release sockets',()=>{
-  for(const direction of [-1,1]){
-    const flow=new BossRootFlow();
-    const aim={...base,face:direction,time:4.15,tele:.32,tell:.9};
-    expect(flow.sample(bossRootTarget(aim),.050).x*direction).toBeLessThan(0);
-    expect(flow.sample(bossRootTarget(aim),.016,true)).toEqual({x:0,y:0,angle:0});
-    expect(rotateBossPoint([31,-40],direction,0)).toEqual([direction*31,-40]);
-  }
+  expect(rotateBossPoint([31,-40],-1,0)).toEqual([-31,-40]);
 });
 
 it('uses opaque columns to keep the feet on the floor while a held cel rotates',()=>{
@@ -59,12 +44,4 @@ it('has separate wing/tail timing in Dragon flight and non-identical follow-thro
   const settle=bossKeyDrawing({...input,action:'combo',time:4.25,motion:{kind:'strike',start:4.12,duration:.24,accent:0}});
   expect(hit.pose.tailTip).not.toEqual(settle.pose.tailTip);
   expect(hit.pose.front).not.toEqual(settle.pose.front);
-});
-
-it('smooths the anticipation of a smaller guardian and renders death without root drift',()=>{
-  const ogre={...base,sheet:'ogre',action:'slam',tell:.85};
-  const open=bossRootTarget({...ogre,tele:.84});
-  const ready=bossRootTarget({...ogre,tele:.10});
-  expect(Math.abs(open.x)).toBeLessThan(Math.abs(ready.x));
-  expect(bossRootTarget({...ogre,dead:true,tele:.1,vx:500})).toEqual({x:0,y:0,angle:0});
 });

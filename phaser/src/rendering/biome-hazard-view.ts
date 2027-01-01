@@ -1,3 +1,4 @@
+import {cartLantern,cartLightAt} from './cart-lantern';
 import type Phaser from 'phaser';
 import {cartInsideMouth,cartLampFloor,cartLampActive,cartLamps,pendulumPosition,trackHeight,type BiomeHazards,type BiomeHazard} from '../world/biome-hazards';
 
@@ -119,7 +120,8 @@ export class BiomeHazardView{
     }
   }
   private track(g:G,fg:G,o:BiomeHazard,time:number,visible:(x:number,y:number,f?:number)=>boolean,l:number){
-    const tr=o.track!,cart=o.kind==='cart';
+    const tr=o.track!,cart=o.kind==='cart',lantern=cartLantern(o);
+    const light=(x:number,y:number)=>lantern?cartLightAt(lantern,x,y):0;
     if(tr.tunnels){
       for(const x of [tr.start,tr.end]){
         const y=trackHeight(tr,x);
@@ -131,6 +133,14 @@ export class BiomeHazardView{
           .fillStyle(0x7d604a).fillRect(x-29,y-44,58,7)
           .fillStyle(0x9a7858).fillRect(x-29,y-44,58,2).fillRect(x-26,y-36,2,33).fillRect(x+22,y-36,2,33)
           .fillStyle(0x473733).fillRect(x-26,y-38,4,4).fillRect(x+21,y-38,4,4);
+        for(const side of [-1,1]){
+          const xx=x+side*24;
+          for(let yy=y-39;yy<y-5;yy+=6){
+            const glow=light(xx,yy+3);
+            if(glow>.025)g.fillStyle(0xd99154,glow*.53).fillRect(xx-2,yy,5,6)
+              .fillStyle(0xffc680,glow*.65).fillRect(xx+(lantern!.x>xx?2:-2),yy,1,6);
+          }
+        }
         const glow=cartLampActive(o,x);
         if(glow)g.fillStyle(0xf1853d,.19).fillEllipse(x,y-20,49,32);
         g.fillStyle(glow?0xffbb60:0x554633).fillRect(x-4,y-56,8,4);
@@ -147,6 +157,11 @@ export class BiomeHazardView{
           .fillStyle(0x8e6e52).fillRect(x-8,y-57,16,2).fillRect(x-6,y-44,12,2)
           .fillStyle(lit?0xe88430:0x594634).fillRect(x-4,y-54,8,8);
         if(lit)g.fillStyle(0xffdb8b).fillRect(x-2,y-53,4,6);
+        for(let yy=y-46;yy<y-8;yy+=5){
+          const shine=light(x,yy+2);
+          if(shine>.025)g.fillStyle(0xffbe75,shine*.77)
+            .fillRect(x+(lantern!.x>x?0:-2),yy,2,Math.min(5,y-8-yy));
+        }
       }
     }else if(visible(o.x,o.y)){
       masonry(g,o.x,o.y,cart?28:37,cart?59:74,cart?0x4c4941:0x61434a);
@@ -168,6 +183,8 @@ export class BiomeHazardView{
             fg.fillStyle(0x392d29).fillRect(x-4,y-3,8,floor-y+4)
               .fillStyle(0x81624c).fillRect(x-3,y-3,3,floor-y+3)
               .fillStyle(0x4c3b32).fillRect(x-7,floor-3,14,4);
+            const wood=light(x,y-2);
+            if(wood>.04)fg.fillStyle(0xe4a167,wood*.75).fillRect(x-2,y-3,3,Math.min(floor-y+2,12));
             if(prior&&prior.floor-prior.y>12)
               fg.lineStyle(3,0x554237).lineBetween(prior.x,prior.floor-5,x,y+2);
           }
@@ -183,6 +200,11 @@ export class BiomeHazardView{
         path(-6,8,0x393334);
         path(-9,2,0xa7ada4);
         path(-3,2,0xc0c2b1);
+        if(lantern)for(let x=Math.max(from,Math.floor((lantern.x-154)/5)*5);x<Math.min(to,lantern.x+154);x+=5){
+          const toX=Math.min(to,x+5),y=trackHeight(tr,x),shine=light((x+toX)/2,y-8);
+          if(shine>.045)fg.lineStyle(2,0xffcb83,shine*.78).lineBetween(x,y-9,toX,trackHeight(tr,toX)-9)
+            .lineStyle(1,0xffe6a9,shine*.48).lineBetween(x,y-3,toX,trackHeight(tr,toX)-3);
+        }
         for(let x=min-9;x<max+12;x+=16)if(x>=from&&x<to)
           fg.fillStyle(0x605e58).fillRect(x,trackHeight(tr,x)-6,2,2);
       }
@@ -211,7 +233,7 @@ export class BiomeHazardView{
     if(o.state!=='moving'||cartInsideMouth(o)||!visible(o.px,o.py))return;
     const x=o.px,y=o.py,s=o.size;
     if(cart){
-      const tilt=(trackHeight(tr,x+16)-trackHeight(tr,x-16))/32;
+      const tilt=lantern!.tilt;
       const at=(u:number,v:number)=>[x+u,y+v+u*tilt];
       const body=(c:number,pts:number[][])=>poly(fg,c,pts.map(([u,v])=>at(u*o.dir,v)));
       body(0x30282b,[[-29,-42],[28,-42],[24,-31],[18,-18],[-18,-18],[-25,-28]]);
@@ -251,11 +273,11 @@ export class BiomeHazardView{
         fg.lineStyle(1,0xc0ad8e).lineBetween(wx-4*Math.cos(a),axle-4*Math.sin(a),wx+4*Math.cos(a),axle+4*Math.sin(a));
         fg.fillStyle(0xd1b795).fillRect(wx-1,axle-1,2,2);
       }
-      const [lamp,ly]=at(24*o.dir,-31);
+      const {x:lamp,y:ly,power}=lantern!;
       // The glow belongs to the carriage, below the actors. The bright
       // glass and frame remain readable even without animated particles.
-      g.fillStyle(0xf19c52,.12).fillEllipse(lamp,ly,35,23)
-        .fillStyle(0xf9b56b,.16).fillEllipse(lamp,ly,19,14);
+      g.fillStyle(0xf19c52,.13*power).fillEllipse(lamp+o.dir*5,ly,43,24)
+        .fillStyle(0xf9b56b,.18*power).fillEllipse(lamp,ly,19,14);
       fg.fillStyle(0x453031).fillRect(lamp-4,ly-5,9,10)
         .fillStyle(0x8c644a).fillRect(lamp-3,ly-5,7,1).fillRect(lamp-3,ly+4,7,1)
         .fillStyle(0xee9c50).fillRect(lamp-2,ly-3,5,6)

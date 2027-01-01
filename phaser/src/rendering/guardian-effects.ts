@@ -1,3 +1,4 @@
+import {silkThreadEffect} from './silk-thread-effect';
 import type Phaser from 'phaser';
 import type {Director} from '../bosses/director';
 import type {Hazard} from '../world/arena';
@@ -10,6 +11,10 @@ export function rgb(color:number[]|undefined,fallback:number){
 
 export function hazardEffect(g:Graphics,h:Hazard,benchmark=false,reduced=false){
   const {x,y,w,h:height}=h.box(),color=rgb(h.color,0xffc878);
+  if(h.thread){
+    silkThreadEffect(g,h.thread,h.delay??0,h.maxDelay??1,h.life,reduced);
+    return;
+  }
   if(h.visual==='chest-curse'){
     const floor=y+height,warning=(h.delay??0)>0;
     const q=warning?1-(h.delay??0)/(h.maxDelay??.90):Math.max(0,h.life/.23);
@@ -29,6 +34,44 @@ export function hazardEffect(g:Graphics,h:Hazard,benchmark=false,reduced=false){
     }
     return;
   }
+  if(!benchmark&&h.visual==='demolition'){
+    const bottom=y+height,left=Math.max(0,h.delay??0),charging=left>0;
+    const strength=charging?1-left/(h.maxDelay??left):Math.max(0,h.life/.37);
+    // Fissures, not a countdown or directional marker. The opposite
+    // flank keeps the original unbroken floor.
+    const n=Math.max(2,Math.ceil(w/29));
+    g.fillStyle(0x17141c,charging?.20+.15*strength:.46).fillRect(x,bottom-10,w,10);
+    for(let i=0;i<n;i++){
+      const l=x+i*w/n,r=x+(i+1)*w/n,m=(l+r)/2;
+      const lift=charging?6+11*strength:height*(i%2?.79:.96);
+      g.lineStyle(charging?2:3,color,charging?.48+.40*strength:.94)
+        .lineBetween(l,bottom-3,m-5,bottom-lift*.45)
+        .lineBetween(m-5,bottom-lift*.45,m+1,bottom-lift)
+        .lineBetween(m+1,bottom-lift,m+6,bottom-lift*.31)
+        .lineBetween(m+6,bottom-lift*.31,r,bottom-3);
+      if(!charging){
+        g.fillStyle(color,reduced?.22:.37).fillTriangle(l,bottom,m+1,bottom-lift,r,bottom);
+        g.fillStyle(0xffd0a6,.67).fillTriangle(m-3,bottom,m+1,bottom-lift,m+5,bottom);
+      }
+    }
+    return;
+  }
+  if(!benchmark&&(h.visual==='shield-east'||h.visual==='shield-west')){
+    const face=h.visual==='shield-east'?1:-1,near=face>0?x:x+w,foot=y+height;
+    const t=Math.max(0,Math.min(1,h.life/.5));
+    // The impact reads as a moving shield and displaced dust, not a fully
+    // exposed collision rectangle. It does not cover either combatant.
+    const tip=near+face*w*.79;
+    for(let i=0;i<3;i++){
+      const high=y+height*(.18+i*.22),span=w*(.28+i*.11);
+      g.lineStyle(i===1?2:1,color,(.27+.38*t)*(1-i*.14))
+        .lineBetween(tip-face*span,high+5,tip-face*w*.16,high+2)
+        .lineBetween(tip-face*w*.16,high+2,tip,high+9);
+      if(!reduced)g.fillStyle(0xdac0a6,.22*t).fillEllipse(near+face*(12+i*11),foot-3+i%2,16-i*3,3);
+    }
+    return;
+  }
+  if(!benchmark&&drawSignature(g,h,x,y,w,height,color,reduced))return;
   if(h.delay&&h.delay>0){
     if(!benchmark)return; // The neutral enemy icon replaces pre-attack target overlays.
     const duration=h.maxDelay??h.delay;
@@ -68,6 +111,53 @@ export function hazardEffect(g:Graphics,h:Hazard,benchmark=false,reduced=false){
   }else{
     g.fillStyle(color,.28).fillRect(x,y,w,height).lineStyle(1,color).strokeRect(x,y,w,height);
   }
+}
+
+/** Keep warnings aligned to the actual collision, with a silhouette for
+ * each material so colour is never the only way to distinguish a move. */
+function drawSignature(g:Graphics,h:Hazard,x:number,y:number,w:number,height:number,color:number,reduced:boolean){
+  const fx=h.visual;
+  if(fx!=='fault'&&fx!=='silk'&&fx!=='echo'&&fx!=='rune'&&
+    fx!=='edict'&&fx!=='clawfall'&&fx!=='hook-sweep'&&fx!=='shards'&&fx!=='blade')return false;
+  const warning=(h.delay??0)>0,bottom=y+height,mid=x+w/2;
+  const q=warning?Math.max(0,Math.min(1,1-h.delay!/(h.maxDelay??h.delay!))):1;
+  g.fillStyle(color,warning?.085:.19).fillRect(x,y,w,height);
+  g.lineStyle(1,color,warning?.50:.8).strokeRect(x,y,w,height);
+  if(warning){
+    g.fillStyle(color,.84).fillRect(x,bottom-2,Math.max(2,q*w),2);
+    g.lineStyle(2,color,.94).lineBetween(x,bottom-8,x,bottom).lineBetween(x+w,bottom-8,x+w,bottom);
+  }
+  g.lineStyle(warning?1:2,color,warning?.78:.95);
+  if(fx==='silk'){
+    for(let i=1;i<=3;i++)g.strokeEllipse(mid,bottom-height*.48,w*i*.26,height*i*.28);
+    for(const d of [-1,1])g.lineBetween(mid,bottom-height*.48,mid+d*w*.43,y+3);
+  }else if(fx==='rune'||fx==='edict'){
+    for(let i=0,n=Math.min(25,Math.max(1,Math.floor(w/30)));i<n;i++){
+      const cx=x+(i+.5)*w/n,cy=y+height/2,r=Math.min(9,w/4,height/3);
+      if(fx==='edict')g.lineBetween(cx-r,cy-r,cx+r,cy-r).lineBetween(cx-r,cy-r,cx-r*.55,cy+r)
+        .lineBetween(cx+r,cy-r,cx+r*.55,cy+r).lineBetween(cx-r*.55,cy+r,cx+r*.55,cy+r);
+      else g.strokeTriangle(cx-r,cy+r,cx,cy-r,cx+r,cy+r).lineBetween(cx-r,cy,cx+r,cy);
+    }
+    if(!warning&&fx==='rune')g.fillStyle(0xf6d8ff,.87).fillRect(x,y+height/2-2,w,4);
+  }else if(fx==='echo'||fx==='hook-sweep'){
+    for(let i=1;i<=3;i++)g.strokeEllipse(mid,y+height*.55,w*(.26+i*.17),height*(.26+i*.18));
+    if(!warning)g.lineStyle(2,0xf5ebff,.85).lineBetween(x+5,bottom-7,x+w-5,y+5);
+  }else if(fx==='blade'){
+    g.lineStyle(3,0xe3efff,.95).lineBetween(x+w*.14,bottom-5,x+w*.82,y+6);
+    g.strokeTriangle(x+w*.14,bottom-5,x+w*.56,y+height*.19,x+w*.82,y+6);
+  }else if(fx==='shards'){
+    for(let i=1;i<=3;i++){
+      const cx=x+w*i/4,origin=y+height*(warning?.11:reduced?.35:.18+.55*(1-Math.min(1,h.life/.27)));
+      g.lineBetween(cx,origin,cx,origin+18).strokeTriangle(cx-5,origin+17,cx+5,origin+17,cx,origin+27);
+    }
+  }else{
+    for(let i=0;i<4;i++){
+      const cx=x+w*(i+.5)/4,dx=w/12,top=bottom-height*(i%2?.59:.84);
+      if(!warning)g.fillStyle(color,.43).fillTriangle(cx-dx,bottom,cx,top,cx+dx,bottom);
+      g.strokeTriangle(cx-dx,bottom-2,cx,top,cx+dx,bottom-2);
+    }
+  }
+  return true;
 }
 
 export function guardianEffects(g:Graphics,b:Director,frame:GuardianFrame,benchmark=false){

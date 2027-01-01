@@ -1,3 +1,6 @@
+import {KingMeadowArt} from './king-meadow-art';
+import {wallFallTime} from '../world/king-passage';
+import {drawKingPassage} from './king-passage-view';
 import {SkillLootView} from './skill-loot';
 import {BiomeHazardView} from './biome-hazard-view';
 import {aerialHeadroom} from '../animations/boss-body';
@@ -38,6 +41,9 @@ export class FieldView{
   private scenery:Phaser.GameObjects.Graphics;
   private overlay:Phaser.GameObjects.Graphics;
   private zoneArt:Phaser.GameObjects.Graphics;
+  private caveArt?:Phaser.GameObjects.Graphics;
+  private meadow?:KingMeadowArt;
+  private caveVisual=-1;
   private prompt:Text;
   private notice:Text;
   private readonly biomeTitle:Text;
@@ -48,6 +54,8 @@ export class FieldView{
   private readonly secrets:SecretView;
   private x=NaN;
   private y=NaN;
+  private frameScale=1;
+  get viewScale(){return this.frameScale;}
   left=0;top=0;
   constructor(readonly scene:Phaser.Scene,readonly run:Expedition,private travel:(url:string)=>void){
     const r=run.r;
@@ -77,14 +85,14 @@ export class FieldView{
   private label(t:Text,x:number,y:number,msg:string){
     t.setVisible(!!msg);
     if(msg&&t.text!==msg)t.setText(msg);
-    t.setPosition(this.left+x,this.top+y);
+    t.setPosition(this.left+x*this.frameScale,this.top+y*this.frameScale).setScale(2/3*this.frameScale);
   }
   private drawSupplies(){
     const {arena:{p},cells,features}=this.run;
     // The legibility of full counts matters more than fitting them into a
     // predetermined column, especially with banked endgame resources.
     const counts=[String(p.flasks),String(cells),String(features.fragments)];
-    this.supplyRoot.setPosition(this.left,this.top);
+    this.supplyRoot.setPosition(this.left,this.top).setScale(this.frameScale);
     const key=counts.join(':');
     if(this.previousSupplies===key)return;
     this.previousSupplies=key;
@@ -110,28 +118,52 @@ export class FieldView{
       x+=w+4;
     }
   }
-  draw(px:number,py:number,ms:number){
+  draw(px:number,py:number,ms:number,cinema=false){
     const {scene,run}=this,{r,arena:a,transit}=run,p=a.p;
     const eased=1-Math.exp(-Math.min(ms,100)/120);
     const intended=prefs.reduceMotion?0:clamp(p.vx*.16,-46,46);
     this.lead+=(intended-this.lead)*eased;
-    const dx=clamp(px+this.lead-320,0,r.w*TILE-640);
+    const gate=r.kingPassage,corpse=run.kingCorpse;
+    // Keep both bodies and the breakable wall in one composition, even
+    // when the final blow landed at the opposite end of the long arena.
+    const influence=gate&&corpse&&Math.abs(py-gate.floor)<220?
+      cinema?1:clamp((px-(gate.x-410))/325,0,1):0;
+    const min=corpse?Math.min(corpse[0]-138,px-85):px-320;
+    const max=gate?Math.max(gate.x+216,px+95):px+320;
+    const targetScale=1+influence*(Math.max(1,(max-min)/640)-1);
+    const blend=prefs.reduceMotion?1:1-Math.exp(-Math.min(ms,100)/85);
+    this.frameScale+=(targetScale-this.frameScale)*blend;
+    const width=640*this.frameScale,height=360*this.frameScale;
+    const center=px+this.lead+influence*((min+max)/2-px-this.lead);
+    const dx=clamp(center-width/2,0,r.w*TILE-width);
     const guardian=a.director?.major&&run.active?a.director.e:undefined;
     const lift=guardian&&!guardian.dead&&!guardian.ground
       ?aerialHeadroom(px,py,py-226,guardian.cx,guardian.y-(guardian.flying?34:63),prefs.reduceMotion):0;
-    const dy=clamp(py-226-lift,0,r.h*TILE-360);
-    // Keep the horizon steady on the one-tile ramps and small landings.
-    const blend=1-Math.exp(-Math.min(ms,100)/85);
-    this.x=!Number.isFinite(this.x)||Math.abs(this.x-dx)>300?dx:this.x+blend*(dx-this.x);
+    const dy=clamp(py-226-lift-(height-360)*.53,0,r.h*TILE-height);
+    this.x=!Number.isFinite(this.x)||Math.abs(this.x-dx)>460?dx:this.x+blend*(dx-this.x);
     this.y=!Number.isFinite(this.y)||Math.abs(this.y-dy)>165?dy:this.y+blend*(dy-this.y);
     const left=this.left=Math.round(this.x),top=this.top=Math.round(this.y);
-    scene.cameras.main.centerOn(left+320,top+180);
+    scene.cameras.main.setZoom(scene.game.canvas.width/width).centerOn(left+width/2,top+height/2);
     const t=a.ticks/60;
-    this.land.draw(left,top,t,px,py-p.h/2);
+    this.land.draw(left,top,t,px,py-p.h/2,width,height);
+    if(gate){
+      this.caveArt??=scene.add.graphics().setDepth(-.07);
+      const seen=gate.x+430>left&&gate.x-155<left+width;
+      if(seen)this.meadow??=new KingMeadowArt(scene,gate);
+      this.meadow?.draw(clamp((run.wallFall-.12)/.51,0,1),seen);
+      const animated=run.wallFall>=0&&run.wallFall<wallFallTime||
+        !prefs.reduceMotion&&(run.wallStrike?.age??1)<.35;
+      const visual=!seen?-1:animated?NaN:run.wallFall>=wallFallTime?4:run.wallHits;
+      if(this.caveVisual!==visual){
+        this.caveVisual=visual;
+        this.caveArt.clear();
+        if(seen)drawKingPassage(this.caveArt,gate,run.wallFall,run.wallHits,prefs.reduceMotion,run.wallStrike,t);
+      }
+    }
     this.tone.draw(left,top);
     this.marks.draw(left,top,t,transit,run.cleared,run.steps,run.solved,run.unlocked,run.hasExitKey);
     this.secrets.draw(run,left,top,t);
-    this.shade.setPosition(left,top);
+    this.shade.setPosition(left,top).setDisplaySize(width,height);
     drawGuildHoist(this.scenery.clear(),run,left,top);
     const g=this.overlay.clear();
     this.weaponLootView.draw(run.weaponLoot,left,top);
@@ -160,17 +192,21 @@ export class FieldView{
     this.featureView.draw(g,left,top,t);
     for(const o of run.features.reveals)this.map.revealArea(o.x,o.y,transit.found,o.radius);
     run.features.reveals.length=0;
-    this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius);
-    this.mini.draw(this.map,run,left,top);
+    this.map.reveal(p.cx,p.cy,transit.found,run.journey?.radius,run.kingWallClosed);
+    this.mini.draw(this.map,run,left,top,this.frameScale);
     this.drawSupplies();
     this.label(this.biomeTitle,320,10,r.name);
     this.label(this.notice,320,78,run.visibleNotice);
     this.label(this.prompt,320,278,run.prompt||(!run.active&&p.hp>0&&!run.transit.riding?run.sites.aidHint(a):''));
   }
+  hideInterface(){
+    this.prompt.setVisible(false);this.notice.setVisible(false);this.biomeTitle.setVisible(false);
+    this.supplyRoot.setVisible(false);this.mini.hide();
+  }
   openMap(close:()=>void){
     const {arena:{p},transit,cleared}=this.run;
     this.map.open(p.cx,p.cy,transit.found,{
-      campaign:!!this.run.journey?.home,close,cleared,hasExitKey:this.run.hasExitKey,radius:this.run.journey?.radius,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant))
+      campaign:!!this.run.journey?.home,close,cleared,stoneBlocksExit:this.run.kingWallClosed,hasExitKey:this.run.hasExitKey,radius:this.run.journey?.radius,travel:(level,seed,variant)=>location.replace(travelURL(location.href,level,seed,[],variant))
     });
   }
   exit(close:()=>void,save:()=>void,saveEnding:()=>string){

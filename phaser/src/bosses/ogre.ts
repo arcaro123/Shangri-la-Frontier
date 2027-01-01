@@ -1,3 +1,4 @@
+import type {Hazard} from '../world/arena';
 import type {bossPace} from './progression';
 /** CapitaBoss port from assembled minibosses.py, bosses.py, boss_identity.py.
  * Generator delays and conditions follow native script semantics.
@@ -7,16 +8,17 @@ import type {Enemy} from '../enemies/enemy';
 import type {Box,Fixture} from '../core/types';
 import {clamp} from '../core/types';
 import {adaptiveAttack} from './adaptive';
+import {observeAttack} from './attack-context';
 import type {Player} from '../player/player';
 import type {Tiles} from '../physics/tiles';
 export type Pattern='charge'|'slam'|'swipe';
 type Yield=number|(()=>boolean);
 export const ogreCross={half:34,height:92,warning:1.10};
-export const ogreAttackNames:Record<Pattern,string>={charge:'Embestida',slam:'Salt sísmic',swipe:'Cop d’escombrada'};
-type Target={cx:number;y?:number;h?:number;ground?:boolean};
+export const ogreAttackNames:Record<Pattern,string>={charge:'Embestida',slam:'Salt sísmic',swipe:'Ganxo d’arrossegament'};
+type Target={cx:number;y?:number;h?:number;x?:number;w?:number;ground?:boolean;vx?:number;vy?:number};
 export interface OgreEffects{
   cue?(name:'heavy'|'explode'|'trap_warning'):void;
-  hazard(box:()=>Box,life:number,dmg:number):void;
+  hazard(box:()=>Box,life:number,dmg:number,delay?:number,color?:number[],visual?:Hazard['visual']):void;
   wave(x:number,y:number,d:number,dmg:number):void;
   impact(x:number,y:number):void;
 }
@@ -27,6 +29,7 @@ export class OgreController{
   private openingUntil=0;
   private openingDuration=0;
   seed:number;
+  get distinct(){return !!this.pace&&this.pace.distinct!==false}
   get readableDuel(){return this.pace?.firstOgre===true}
   get exposed(){
     if(!this.readableDuel||this.e.dead||!this.openingDuration||this.time>=this.openingUntil)return;
@@ -53,6 +56,21 @@ export class OgreController{
   private *pattern(kind:Pattern,p:{cx:number}):Generator<Yield>{
     const e=this.e;
     if(kind==='swipe'){
+      if(this.distinct){
+        // The Captain drags his hook low then heaves it up in a single,
+        // committed swing. Jump over the sweep or roll through his back.
+        this.face(p);
+        const dir=e.face,w=136,tell=this.warning(.68);
+        const x=e.cx+(dir>0?0:-w),y=e.y+e.h-36;
+        this.fx.hazard(()=>({x,y,w,h:36}),.24,e.spec.dmg,tell,[231,173,110],'hook-sweep');
+        yield tell;
+        e.enter('attack',.27);this.swing=.27;this.fx.cue?.('heavy');
+        yield .24;
+        const exposed=this.pace?.rematch ? .37 : .56;
+        this.openGuard(exposed,1.22);e.enter('dizzy',exposed);
+        yield exposed;this.closeGuard();e.enter('idle',0);
+        return;
+      }
       const repetitions=e.hp<e.maxHp*(this.pace?.rematch ? .66 : .5)&&this.pace?.chain!==false?3:2;
       for(let i=0;i<repetitions;i++){
         this.face(p);yield this.warning(.42);
@@ -91,7 +109,7 @@ export class OgreController{
       e.enter('idle',0);
     }
   }
-  private pick(p:Target){
+  private pick(p:Target,tiles?:Tiles){
     const all:Pattern[]=['charge','slam','swipe'];
     const distance=Math.abs(p.cx-this.e.cx);
     // Reproducible selector, not shared with cosmetic random numbers.
@@ -99,11 +117,11 @@ export class OgreController{
     const draw=this.seed/4294967296;
     if(this.pace){
       const [left,right]=this.arena;
-      this.begin(adaptiveAttack('CapitaBoss',all,this.history,{
-        distance,
-        playerAirborne:p.ground===false&&(p.y??this.f.floor)+(p.h??0)<this.f.floor-54,
-        nearWall:Math.min(this.e.x-left,right-this.e.x-this.e.w)<90,
-      },draw),p);
+      const situation=p.x!==undefined&&p.w!==undefined&&p.y!==undefined&&p.h!==undefined
+        ?observeAttack(this.e,{...p,x:p.x,w:p.w,y:p.y,h:p.h},{left,right,floor:this.f.floor,clear:tiles?(...line)=>tiles.clear(...line):undefined})
+        :{distance,playerAirborne:p.ground===false&&(p.y??this.f.floor)+(p.h??0)<this.f.floor-54,
+          nearWall:Math.min(this.e.x-left,right-this.e.x-this.e.w)<90};
+      this.begin(adaptiveAttack('CapitaBoss',all,this.history,situation,draw),p);
       return;
     }
     const options=all.filter(a=>!this.history.slice(-2).includes(a));
@@ -114,18 +132,18 @@ export class OgreController{
     this.begin(pool[i],p);
   }
   get busy(){const s=this.special;return s.phase===this.phase()&&(s.warning>0||s.rest>0||s.chain>0)}
-  tickScript(dt:number,p:Target,choose=true){
+  tickScript(dt:number,p:Target,choose=true,tiles?:Tiles){
     const before=this.tele,oldSwing=this.swing,oldScript=this.script;
-    this.advanceScript(dt,p,choose);
+    this.advanceScript(dt,p,choose,tiles);
     if(this.tele<=0&&before>0&&oldScript&&this.script||this.swing>oldSwing+1e-5)this.actionAt=this.time;
   }
-  private advanceScript(dt:number,p:Target,choose=true){
+  private advanceScript(dt:number,p:Target,choose=true,tiles?:Tiles){
     this.time+=dt;this.tele=Math.max(0,this.tele-dt);this.swing=Math.max(0,this.swing-dt);
     if(!this.script){
       if(!choose)return;
       this.face(p);this.e.vx=Math.abs(p.cx-this.e.cx)>120?this.e.face*85:0;
       this.idle-=dt;
-      if(this.idle<=0){if(this.busy)this.idle=Math.max(this.idle,.08);else this.pick(p)}
+      if(this.idle<=0){if(this.busy)this.idle=Math.max(this.idle,.08);else this.pick(p,tiles)}
       return;
     }
     if(this.condition){if(this.condition())this.condition=null;else return}
@@ -174,7 +192,7 @@ export class OgreController{
     e.cool=Math.max(0,e.cool-dt);
     if(e.dead){e.prevX=e.x;e.prevY=e.y;return}
     if(hold)this.time+=dt;
-    else{this.tickSpecial(worldDt,p,tiles);this.tickScript(dt,p)}
+    else{this.tickSpecial(worldDt,p,tiles);this.tickScript(dt,p,true,tiles)}
     e.vy=Math.min(this.f.maxFall,e.vy+this.f.gravity*dt);tiles.move(e,dt,this.skipLedges);
     const [left,right]=this.arena;e.x=clamp(e.x,left+4,right-e.w-4);
 

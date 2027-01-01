@@ -1,14 +1,14 @@
 import {weaponGesture} from '../combat/weapon-motion';
 import {presentCycle} from './locomotion-flow';
 import {airStepFrame,airStepKey} from './air-step';
-import {creaturePose,creatureFacing,creatureAlpha} from './creature';
+import {creaturePose,creatureFacing,creatureAlpha,type CreatureCadence} from './creature';
 import {guardianPose} from './guardian';
 import {Fixture,clamp} from '../core/types';
 import {Player} from '../player/player';
 import {starterHeldArt} from '../weapons/starter-held-art';
 import {Enemy} from '../enemies/enemy';
 import type {OgreController} from '../bosses/ogre';
-export type Pose={sheet:string;index:number;anchor:[number,number];scale:number;scaleY?:number};
+export type Pose={sheet:string;index:number;anchor:[number,number];scale:number;scaleY?:number;between?:number};
 function pose(f:Fixture,name:string,role:string,index:number,height:number,prefix=''):Pose{
   let key=name+'_'+role;const geo=f.geometry[name];
   if(prefix||!f.art[key])key='motion/'+prefix+key;
@@ -65,6 +65,13 @@ export function playerPose(f:Fixture,p:Player,socialAge?:number,separateWeapons=
   }
   const motion=p.visual.sample(p,f.clips.player,alpha);return pose(f,'player',motion.role,motion.index,h)
 }
+/** Original air cells, sampled separately from player controls for a cutscene. */
+export function playerFallCutPose(f:Fixture,air:number,descending:boolean){
+  const phase=clamp(air,0,1.0),count=f.clips.player.jump;
+  const cel=descending?Math.min(count-1,Math.floor(count*(.50+.49*phase))):
+    Math.min(count-1,Math.floor(count*(.13+.39*phase)));
+  return pose(f,'player','jump',cel,f.player.artHeight);
+}
 export function enemyFacing(e:Enemy,sample:Pose){
   return creatureFacing(e,sample.sheet.endsWith('_attack')?'attack':'');
 }
@@ -73,12 +80,12 @@ export function enemyAlpha(f:Fixture,e:Enemy){
   if(e.spec.boss&&e.dead)return guardianPose(n,f.clips[n],{time:e.time,age:e.age,dead:true}).alpha;
   return creatureAlpha(n,f.clips[n],e);
 }
-export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController,alpha=1):Pose{
+export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController,alpha=1,cadence?:CreatureCadence,guardBetween=false):Pose{
   const n=e.spec.sheet,c=f.clips[n];
   // Pygame tracks state entry in world time. The guardian has a separate
   // script clock, whose origin is the actor's initial world time.
   const frame=boss?guardianPose(n,c,{
-    time:boss.time+(e.spec.initialTime??0),state:e.state,dead:e.dead,
+    expressive:guardBetween,time:boss.time+(e.spec.initialTime??0),state:e.state,dead:e.dead,
     age:e.dead||e.visualStateAt===null?e.age:Math.max(0,e.time-e.visualStateAt),
     vx:e.vx,vy:e.vy,ground:e.ground,face:e.face,hurtUntil:e.hurtUntil,
     action:boss.action,actionAge:boss.time-boss.actionAt,swing:boss.swing,
@@ -87,7 +94,29 @@ export function enemyPose(f:Fixture,e:Enemy,boss?:OgreController,alpha=1):Pose{
   }):creaturePose(n,c,e,alpha===1?undefined:{
     walk:presentCycle(e.walkPhaseBefore,e.walkPhase,alpha),
     flight:presentCycle(e.flightPhaseBefore,e.flightPhase,alpha)
-  });
+  },cadence);
   const prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
-  return pose(f,n,frame.role,frame.index,e.spec.artHeight,prefix);
+  const result=pose(f,n,frame.role,frame.index,e.spec.artHeight,prefix);
+  if(boss&&'between' in frame&&typeof frame.between==='number')result.between=frame.between;
+  return result;
+}
+
+/** Airborne pursuit: a programmed launch, leg fold and contact choose
+ * useful limb silhouettes from the owned walk art, not a stride loop in air. */
+export function enemyTraversalPose(f:Fixture,e:Enemy,jumpCel:number):Pose|undefined{
+  const n=e.spec.sheet,role='walk',count=f.clips[n]?.walk??0;
+  if(count<3)return;
+  const prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
+  const stem=prefix+n+'_'+role;
+  if(!f.art[stem]&&!f.art['motion/'+stem])return;
+  const poseSequence=[.26,.49,.59,.65,.76,.83,.94];
+  return pose(f,n,role,Math.floor(count*(poseSequence[jumpCel]??.5)),e.spec.artHeight,prefix);
+}
+
+/** Resample an owned leg cycle without changing the combat clock. */
+export function enemyRushStep(f:Fixture,e:Enemy,index:number,height=e.spec.artHeight):Pose|undefined{
+  const n=e.spec.sheet,prefix=e.variant?'rare_':e.ascension!==undefined?e.ascension+'_':'';
+  const key=prefix+n+'_walk';
+  if(!f.art[key]&&!f.art['motion/'+key])return;
+  return pose(f,n,'walk',index,height,prefix);
 }

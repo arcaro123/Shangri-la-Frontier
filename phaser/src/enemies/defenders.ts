@@ -1,3 +1,4 @@
+import {fieldAttackStage} from './attack-choice';
 import {fieldAim} from './field-tactics';
 import {overlap} from '../core/types';
 import type {Enemy} from './enemy';
@@ -45,16 +46,21 @@ function visible(e:Enemy,a:Arena,rx:number,ry=120){
 }
 
 function knight(e:Enemy,a:Arena,dt:number,canStart:boolean){
-  const m=traits(e),dx=a.p.cx-e.cx,dy=a.p.cy-e.cy,want=dx>=0?1:-1;
+  const m=traits(e),dx=a.p.cx-e.cx,dy=a.p.cy-e.cy,want=dx>=0?1:-1,stage=fieldAttackStage(e,a);
   if((e.state==='idle'||e.state==='stagger')&&e.face!==want){
     m.turn+=dt;
-    if(m.turn>.7){e.face=want;m.turn=0}
+    // In later biomes it squares its shield to someone it can actually
+    // see. It still has a readable turn delay and never retargets a swing.
+    const facing=stage>=3&&e.blind<=0&&visible(e,a,160,82)?.48:.7;
+    if(m.turn>facing){e.face=want;m.turn=0}
   }else m.turn=0;
   if(e.state==='idle'){
     const seen=e.blind<=0&&visible(e,a,340);
     if(seen)e.alert=3;
     e.vx=seen&&e.ground&&Math.abs(dx)>Math.max(64,e.w*.85)&&a.tiles.safeStep(e,e.face)?e.face*58:0;
-    if(seen&&Math.abs(dx)<90&&Math.abs(dy)<60&&e.cool<=0&&want===e.face&&canStart){
+    const elevation=a.p.y+a.p.h-(e.y+e.h);
+    const reach=stage<3||elevation>-e.h*.75&&elevation<15;
+    if(seen&&reach&&Math.abs(dx)<90&&Math.abs(dy)<60&&e.cool<=0&&want===e.face&&canStart){
       const tell=e.variant==='knight'?(++m.cycle%2?.88:.72):.62;
       e.enter('windup',tell);e.vx=0;
     }
@@ -77,9 +83,11 @@ function knight(e:Enemy,a:Arena,dt:number,canStart:boolean){
 
 // Room.find_spot selects the nearest two-column ledge with three clear
 // cells above it. The comparison to the player uses the returned left edge.
-function teleport(e:Enemy,a:Arena){
+function teleport(e:Enemy,a:Arena,stage:number){
   const {tiles:t}=a,size=t.size,width=t.grid[0].length;
   const ty0=Math.floor(e.cy/size);
+  const initial=Math.abs(e.cx-a.p.cx);
+  let preferred:{x:number;y:number;score:number}|undefined;
   for(let i=0;i<8;i++){
     const x=e.cx+(e.random()<.5?-1:1)*(180+Math.floor(e.random()*201));
     const tx=Math.floor(x/size);
@@ -94,10 +102,29 @@ function teleport(e:Enemy,a:Arena){
       if(clear(tx)&&clear(tx+1))best=ty;
     }
     if(best===undefined)continue;
+    const floor=(best+1)*size;
+    if(stage>=3){
+      const x=left+e.w/2,y=floor-e.h,feetDelta=Math.abs(floor-(a.p.y+a.p.h));
+      const distance=Math.abs(x-a.p.cx),bounds=e.encounterBounds;
+      if(distance<Math.max(145,initial+22)||distance>465||feetDelta>120||
+        bounds&&(left<bounds.left||left+e.w>bounds.right||y<bounds.top||floor>bounds.floor)||
+        !t.fits(e,left,y))continue;
+      // Try to acquire an actual firing lane; spacing alone often puts the
+      // mage on the opposite side of solid geometry. Stable ties preserve seed.
+      const sight=t.clear(x,y+e.h/2,a.p.cx,a.p.cy);
+      const score=(sight?185:0)-Math.abs(distance-242)*.43-feetDelta*.7;
+      if(!preferred||score>preferred.score)preferred={x:left,y,score};
+      continue;
+    }
     a.impact(e.cx,e.cy);
     e.x=left;e.y=(best+1)*size-e.h;
     a.impact(e.cx,e.cy);
     return;
+  }
+  if(preferred){
+    a.impact(e.cx,e.cy);
+    e.x=e.prevX=preferred.x;e.y=e.prevY=preferred.y;
+    a.impact(e.cx,e.cy);
   }
 }
 
@@ -139,15 +166,22 @@ function channel(e:Enemy,a:Arena,dt:number,canStart:boolean){
   return true;
 }
 
+const blinkAfter=new WeakMap<Enemy,number>();
 function mage(e:Enemy,a:Arena,dt:number,canStart:boolean){
   if(e.variant==='mage'&&channel(e,a,dt,canStart))return;
-  const dx=a.p.cx-e.cx,dy=a.p.cy-e.cy;
+  const dx=a.p.cx-e.cx,dy=a.p.cy-e.cy,stage=fieldAttackStage(e,a);
   if(e.state==='idle'){
     e.vx=0;
     if(e.blind<=0&&visible(e,a,520,220)){
       e.alert=3;e.face=dx>=0?1:-1;
-      if(Math.abs(dx)<120&&e.cool<1.6)e.enter('fade',.3);
-      else if(e.cool<=0&&canStart){e.enter('windup',.6);if(a.enemyPolish)fieldAim(e,a.p,a.tiles,Math.max(0,(a.f.enemyTactics??0)-1),.23)}
+      const closing=dx*a.p.vx<0;
+      const threat=Math.abs(dx)<(closing?112:82)&&Math.abs(dy)<75;
+      const blink=stage<3?Math.abs(dx)<120&&e.cool<1.6:threat&&e.cool<1.6&&e.time>=(blinkAfter.get(e)??0);
+      if(blink){
+        if(stage>=3)blinkAfter.set(e,e.time+3.1);
+        e.enter('fade',.3);
+      }
+      else if(e.cool<=0&&canStart&&(stage<3||Math.abs(dy)<116)){e.enter('windup',.6);if(a.enemyPolish)fieldAim(e,a.p,a.tiles,Math.max(0,(a.f.enemyTactics??0)-1),.23)}
     }
   }else if(e.state==='windup'){
     e.vx=0;e.timer-=dt;
@@ -167,7 +201,7 @@ function mage(e:Enemy,a:Arena,dt:number,canStart:boolean){
     e.shotAt=e.time;e.shotFace=e.face;e.cool=2.4;
   }else if(e.state==='fade'){
     e.timer-=dt;e.alpha=Math.floor(255*Math.max(0,e.timer/.3));
-    if(e.timer<=0){teleport(e,a);e.enter('appear',.3)}
+    if(e.timer<=0){teleport(e,a,stage);e.enter('appear',.3)}
   }else if(e.state==='appear'){
     e.timer-=dt;e.alpha=Math.floor(255*(1-Math.max(0,e.timer/.3)));
     if(e.timer<=0){e.alpha=255;e.enter('idle',0);e.cool=1.2}

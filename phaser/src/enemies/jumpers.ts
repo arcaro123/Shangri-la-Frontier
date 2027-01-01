@@ -1,3 +1,4 @@
+import {fieldAttackStage,jumpLanding} from './attack-choice';
 import {SPIDER_DROP_TELL} from './tells';
 import {approach,clamp} from '../core/types';
 import type {Tiles} from '../physics/tiles';
@@ -72,7 +73,9 @@ export function jumperTouch(e:Enemy):number{
   return 0;
 }
 
+const jumpPlan=new WeakMap<Enemy,number>();
 function slime(e:Enemy,a:Arena,dt:number,canStart:boolean){
+  const stage=fieldAttackStage(e,a);
   if(e.state==='air'){
     if(e.ground||e.hitWall){
       e.jumpingAttack=false;e.vx=0;e.enter('recover',.40);
@@ -93,21 +96,29 @@ function slime(e:Enemy,a:Arena,dt:number,canStart:boolean){
   if(e.state==='windup'){
     e.timer-=dt;
     if(e.timer<=0){
-      if(visible&&e.ground){
+      if((stage<3?visible:jumpPlan.has(e))&&e.ground){
         e.enter('air',0);e.jumpingAttack=true;e.ground=false;
-        e.vy=-480;e.vx=e.face*clamp(Math.abs(dx)*1.5,100,260);
+        e.vy=-480;e.vx=stage<3?e.face*clamp(Math.abs(dx)*1.5,100,260):jumpPlan.get(e)!;
+        jumpPlan.delete(e);
       }else e.enter('recover',.25);
     }
     return;
   }
   if(e.ground){
     e.face=sign(dx);
-    if(e.cool<=0&&visible&&canStart)e.enter('windup',.55);
+    if(e.cool<=0&&visible&&canStart){
+      if(stage>=3){
+        const vx=e.face*clamp(Math.abs(dx)*1.68,100,260);
+        if(e.blind>0||!jumpLanding(e,a,vx,-480)){e.cool=.15;return}
+        jumpPlan.set(e,vx);
+      }
+      e.enter('windup',.55);
+    }
   }
 }
 
 function spider(e:Enemy,a:Arena,dt:number,canStart:boolean,holdOverhead:boolean){
-  const p=a.p,dx=p.cx-e.cx,dy=p.cy-e.cy;
+  const p=a.p,dx=p.cx-e.cx,dy=p.cy-e.cy,stage=fieldAttackStage(e,a);
   switch(e.state){
     case 'hang':
       e.vx=e.vy=0;
@@ -139,13 +150,18 @@ function spider(e:Enemy,a:Arena,dt:number,canStart:boolean,holdOverhead:boolean)
       if(visible){e.face=sign(dx);e.alert=3}
       e.vx=visible&&Math.abs(dx)>Math.max(52,e.w*.8)&&(!e.ground||a.tiles.safeStep(e,e.face))?e.face*125:0;
       if(e.cool<=0&&visible&&Math.abs(dx)<120&&Math.abs(dy)<80&&e.ground&&canStart){
+        if(stage>=3){
+          const vx=e.face*clamp(Math.abs(dx)/.35,145,290);
+          if(!jumpLanding(e,a,vx,-330)){e.cool=.14;break}
+          jumpPlan.set(e,vx);
+        }
         e.enter('windup',.3);e.vx=0;
       }
       break;
     }
     case 'windup':
       e.vx=0;e.timer-=dt;
-      if(e.timer<=0){e.enter('air',0);e.vy=-330;e.vx=e.face*290}
+      if(e.timer<=0){e.enter('air',0);e.vy=-330;e.vx=stage<3?e.face*290:jumpPlan.get(e)??e.face*290;jumpPlan.delete(e)}
       break;
     case 'air':
       if(e.ground&&e.vy===0){e.enter('chase',0);e.cool=1.3;e.vx=0;e.recoverAt=e.time}

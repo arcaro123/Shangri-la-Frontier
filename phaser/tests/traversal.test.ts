@@ -15,7 +15,7 @@ const base:Fixture=JSON.parse(readFileSync('phaser-audit/fixture.json','utf8'));
 // Use route nodes as waypoints. The driver reads the simulation but only
 // acts through movement, combat and interaction controls available in play.
 // The player uses strong training gear to isolate route accessibility.
-function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campaign),routeLayout:RouteLayout='classic'){
+function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campaign),routeLayout:RouteLayout='classic',fieldTactics=false){
   const armored=n===5||n===6, rest=n===5&&seed===31749;
   const distance=rest?72:armored?65:78;
   const r=generateRegion(rules,n,seed,journey,routeLayout);
@@ -26,6 +26,7 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
   // extra training health so it checks traversability, not encounter balance.
   if(modern||n===7)fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
   const g=new Expedition(fixture,r,[...journey.completed].join(','),journey,modern),a=g.arena,p=a.p;
+  a.enemyPolish=fieldTactics;
   let last=new Set<Action>(),waypoint=1,timeout=0;
   const path=[...r.main,'portal'];
   let returning:[number,number]|undefined;
@@ -151,6 +152,17 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
       if(!g.fighting)keys.clear();
       if(!a.skills.cooldowns[1])keys.add('skill2');
     }
+    const fracture=a.hazards.find(h=>h.visual==='demolition'&&((h.delay??0)>0||h.life>.0));
+    if(fracture){
+      const box=fracture.box(),boss=a.director!;
+      const [left,right]=boss.arena,margin=p.w*.5+7;
+      const escapes=[box.x-margin,box.x+box.w+margin].filter(x=>x>=left+margin&&x<=right-margin);
+      keys.clear();
+      if(p.cx+p.w/2>box.x-2&&p.cx-p.w/2<box.x+box.w+2&&escapes.length){
+        const x=escapes.reduce((a,b)=>Math.abs(a-p.cx)<Math.abs(b-p.cx)?a:b);
+        keys.add(x>p.cx?'right':'left');
+      }
+    }
     if(++timeout>6500)throw Error('Stuck between '+prev+' and '+current+' at '+p.cx+', '+p.cy);
     g.step(1/60,{held:keys,pressed:new Set([...keys].filter(k=>!last.has(k)))});
     last=keys;
@@ -218,5 +230,5 @@ for(const seed of seeds)for(let n=0;n<8;n++)for(const type of ['compact-flat','c
 // Test the new biome-shaped layouts through the real movement driver.
 for(let n=0;n<8;n++)for(const type of ['compact-flat-biome','compact-flat-biome-alt'] as const)
   it('walks themed '+type+' / '+n+' from entry to portal',()=>{
-    walk(31749,n,n===5||n===6?'gran':'guadanya',undefined,type);
+    walk(31749,n,n===5||n===6?'gran':'guadanya',undefined,type,true);
   },30000);
