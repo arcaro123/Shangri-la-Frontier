@@ -22,14 +22,15 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
   const q=new URLSearchParams('classe=tanc&j='+sword+'&k=tom_llamps&e=barrera&r=cura&mode=legend');
   const modern=routeLayout!=='classic',sparse=hasFlatArenas(routeLayout);
   const fixture=worldFixture({...fromQuery(base,q),movementProfile:'agile',weaponFootwork:modern},r,q);
-  // New route geometry can change boss arrival timing; give the test driver
-  // extra training health so it checks traversability, not encounter balance.
-  if(modern||n===7)fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
+  // This driver checks routes, not encounter balance. Use the same
+  // training health in classic rooms as in the modern layouts.
+  fixture.modifiers={...fixture.modifiers,hearts:(fixture.modifiers?.hearts??0)+20};
   const g=new Expedition(fixture,r,[...journey.completed].join(','),journey,modern),a=g.arena,p=a.p;
   a.enemyPolish=fieldTactics;
   let last=new Set<Action>(),waypoint=1,timeout=0;
   const path=[...r.main,'portal'];
   let returning:[number,number]|undefined;
+  let dropEdge:{x:number;from:number;waypoint:number}|undefined;
   const key=r.exitKey;
   let seekingKey=key?.node===r.main[0];
   const combatProgress=new Map<number,number>();
@@ -59,6 +60,18 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
       }
     }
     if(p.hp<=0)throw Error('Defeated between '+prev+' and '+current);
+    if(dropEdge&&(feet>dropEdge.from+22||dropEdge.waypoint!==waypoint||g.active))dropEdge=undefined;
+    if(!dropEdge&&timeout>180&&!g.active&&p.ground&&dy>28&&Math.abs(dx)<6*TILE&&
+      a.tiles.solid(p.cx,feet+2)){
+      // Down only drops through one-way decks, never through an earth
+      // shelf. Find a reachable lip and stay over it until below the shelf.
+      for(let d=8;d<=6*TILE&&!dropEdge;d+=8)for(const dir of [-1,1]){
+        const left=p.x+dir*d;
+        if(!a.tiles.fits(p,left,p.y)||!a.tiles.fits(p,left,p.y+10))continue;
+        if(!Array.from({length:d/8},(_,i)=>i*8).every(step=>a.tiles.fits(p,p.x+dir*step,p.y)))continue;
+        dropEdge={x:p.cx+dir*d,from:feet,waypoint};break;
+      }
+    }
     if(p.hp<p.maxHp*.7&&!a.skills.cooldowns[1]&&!last.has('skill2'))keys.add('skill2');
     if(!a.skills.cooldowns[0]&&g.fighting&&!last.has('skill1'))keys.add('skill1');
     if(g.active){
@@ -75,7 +88,11 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
       const dd=e.cx-p.cx,vert=e.cy-p.cy;
       const dist=Math.abs(dd);
       if(dist>distance||dd*p.face<0)keys.add(dd>0?'right':'left');
-      if(p.ground&&vert<-100&&dist<170||last.has('jump')&&p.vy<0)keys.add('jump');
+      if(timeout>300&&vert< -90&&dist<195){
+        // Reach a guardian stranded on an upper ledge with both jumps.
+        if(p.ground&&!last.has('jump')||!p.ground&&p.airJump>0&&p.vy>=-45&&!last.has('jump')||
+          last.has('jump')&&p.vy<(p.airJump>0?-65:0))keys.add('jump');
+      }else if(p.ground&&vert< -100&&dist<170||last.has('jump')&&p.vy<0)keys.add('jump');
       if(dd*p.face>=-3){
         if(dist<(armored?88:95)&&Math.abs(vert)<e.h/2+40)keys.add('attack');
         else if(dist<=256&&Math.abs(vert)<140&&(p.ammo.tom_llamps??6)>=1)keys.add('attack2');
@@ -92,6 +109,10 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         expect(g.hasExitKey).toBe(true);
         seekingKey=false;timeout=0;
       }else if(Math.abs(key.x-p.cx)>7)keys.add(key.x>p.cx?'right':'left');
+    }else if(!g.transit.riding&&dropEdge){
+      const offset=dropEdge.x-p.cx;
+      if(Math.abs(offset)>3)keys.add(offset>0?'right':'left');
+      keys.add('down');
     }else if(!g.transit.riding&&returning){
       const [rx,ry]=returning,sx=rx-p.cx,sy=ry-feet;
       if(Math.abs(sx)>7)keys.add(sx>0?'right':'left');
@@ -120,6 +141,9 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
           const t=(look-climb.high)/(climb.low-climb.high);
           const target=x+Math.round(climb.bend*Math.sin(Math.PI*t)**2)*TILE;
           if(Math.abs(target-p.cx)>8)keys.add(target>p.cx?'right':'left');
+        }else if(climb&&Math.abs(dx)>8){
+          // A fight can push the driver off the connector's centerline.
+          keys.add(dx>0?'right':'left');
         }
         if(!climb){if(Math.abs(dy)>64&&p.ground)g.use(Math.sign(dy))}
         else if(dy<-5&&p.ground&&!last.has('jump'))keys.add('jump');
@@ -133,12 +157,17 @@ function walk(seed:number,n:number,sword:string,journey=new Journey(rules.campai
         const target=x+Math.round(lower.bend!*Math.sin(Math.PI*t)**2)*TILE;
         if(Math.abs(target-p.cx)>8)keys.add(target>p.cx?'right':'left');
         if(p.ground&&!last.has('jump'))keys.add('jump');
-      }else if(modern&&r.points[prev][0]!==tx&&Math.abs(dx)<14&&dy>5&&r.climbs?.some(l=>
-        l.x===x&&l.low>=y&&l.high<=p.y+p.h)){
-        // A guardian can pull the player onto a side stair before dying.
-        if(dy>Math.max(3,Math.max(0,p.vy)/60+1))keys.add('down');
+      }else if(modern&&r.points[prev][0]!==tx&&Math.abs(dx)<6*TILE&&dy>5&&r.climbs?.some(l=>
+        l.x===x&&l.low===y&&l.high<=feet)){
+        // The side stair can start off-centre. Follow the bent shaft
+        // down instead of jumping back onto the shelf it goes around.
+        const lower=r.climbs.find(l=>l.x===x&&l.low===y&&l.high<=feet)!;
+        const t=Math.max(0,Math.min(1,(feet+42-lower.high)/(lower.low-lower.high)));
+        const target=x+Math.round((lower.bend??0)*Math.sin(Math.PI*t)**2)*TILE;
+        if(Math.abs(target-p.cx)>7)keys.add(target>p.cx?'right':'left');
+        keys.add('down');
       }else if(Math.abs(dx)>5)keys.add(dx>0?'right':'left');
-      if(p.ground&&p.hitWall&&Math.abs(dx)>20)keys.add('jump');
+      if(p.ground&&p.hitWall&&Math.abs(dx)>20&&!keys.has('down'))keys.add('jump');
       if(!via&&last.has('jump')&&p.vy<0)keys.add('jump');
     }
     if(!g.transit.riding&&!g.active){
